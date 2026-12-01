@@ -1,7 +1,11 @@
 # Runs on every pull request and every push to main.
-# - Pull requests: branch protection requires the checks listed in repository settings.
+# - Pull requests: branch protection requires the checks listed in repository settings. A pull request
+#   that changes what the backend image is built from also builds that image and scans it with the
+#   deploy's gate, so a vulnerable dependency is caught before merge, not at deploy time.
 # - main: the same checks, then the backend is deployed, but only once its tests have passed and only
 #   if something the backend is built from changed (a deploy restarts the single backend instance).
+#   The repository variable PRODUCTION_PAUSED=true stops these automatic deploys while production is
+#   deliberately off (ADR 0006).
 #
 # Third-party actions are pinned to full commit SHAs (tags can be moved; see docs/adr/0007).
 name: CI
@@ -133,7 +137,6 @@ jobs:
 
   changes:
     name: Detect backend changes
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -145,9 +148,10 @@ jobs:
           persist-credentials: false
       - id: diff
         env:
-          BEFORE: ${{ github.event.before }}
+          # A push compares with the previous tip of main; a pull request with its base
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          # Unknown previous commit (first push, force push): deploy to be safe
+          # Unknown previous commit (first push, force push): build, scan and deploy to be safe
           if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             echo "backend=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -160,9 +164,54 @@ jobs:
             echo "backend=false" >> "$GITHUB_OUTPUT"
           fi
 
+  image-scan:
+    name: Backend · image scan
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A pass means nothing unless the gate can fail: a known-vulnerable image must be rejected
+      - name: Positive control (the gate rejects a known-vulnerable image)
+        run: bash .github/scripts/test-scan-image.sh
+
+      - name: Build the image
+        working-directory: backend
+        run: docker build -f Dockerfile.backend --build-arg APP_COMMIT="$GITHUB_SHA" -t shunyalink-backend:pr .
+
+      # The deploy's gate: fixable CRITICAL findings fail the check; HIGH ones are listed in the summary
+      - name: Scan the image (Trivy)
+        run: bash .github/scripts/scan-image.sh shunyalink-backend:pr
+
   deploy-backend:
     name: Deploy backend
     needs: [backend, changes]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.backend == 'true'
+    # PRODUCTION_PAUSED stops automatic deploys only; a manual run of the deploy workflow still works
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.backend == 'true' && vars.PRODUCTION_PAUSED != 'true'
     uses: ./.github/workflows/deploy-backend-azure.yml
     secrets: inherit
+
+  # A skipped deploy must be visible: this job says the commit was tested but not deployed, and why
+  deploy-paused:
+    name: Deploy backend · paused
+    needs: [backend, changes]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.backend == 'true' && vars.PRODUCTION_PAUSED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record that this commit was not deployed
+        run: |
+          echo "::notice title=Deploy paused::PRODUCTION_PAUSED is true: $GITHUB_SHA passed the backend tests but was not deployed."
+          {
+            echo "### Backend deploy paused"
+            echo
+            echo "The repository variable \`PRODUCTION_PAUSED\` is \`true\`, so \`$GITHUB_SHA\` passed the backend tests but was **not deployed**."
+            echo "Production keeps serving whatever it served before the pause."
+            echo
+            echo "**To resume:** set the variable to \`false\` (or delete it), then merge a change that touches the backend."
+            echo "Deploys are triggered by backend changes, so commits merged during the pause go out with that next change."
+          } >> "$GITHUB_STEP_SUMMARY"
