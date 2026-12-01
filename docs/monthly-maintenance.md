@@ -19,14 +19,15 @@ not cover build tools or backend dependencies.
 
 Build and scan the reviewed source revision with the same pinned scanner and policy as deployment.
 The Bash commands below run from the repository root with Docker available (for example, Linux or
-WSL). Reports go to a temporary directory. The first scan deliberately includes reviewed exceptions;
-the second applies the deployment gate. Neither scan deploys an image.
+WSL). Reports go to a temporary directory. The first scan deliberately includes reviewed exceptions
+and unfixed findings; the second is `.github/scripts/scan-image.sh`, the exact gate that pull requests
+and deploys run. Neither scan deploys an image.
 
 ```bash
 task_dir=$(mktemp -d)
 source_commit=$(git rev-parse HEAD)
 image="shunyalink-maintenance:$source_commit"
-trivy_image=$(awk '$1 == "TRIVY_IMAGE:" {print $2; exit}' .github/workflows/deploy-backend-azure.yml)
+trivy_image=$(sed -n 's/^TRIVY_IMAGE=//p' .github/scripts/scan-image.sh)
 test -n "$trivy_image" || exit 1
 docker build -f backend/Dockerfile.backend --build-arg "APP_COMMIT=$source_commit" -t "$image" backend || exit 1
 
@@ -36,12 +37,7 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
   --severity HIGH,CRITICAL --format table "$image" > "$task_dir/trivy-report.txt"
 report_status=$?
 
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-  -v shunyalink-trivy-cache:/root/.cache/trivy \
-  -v "$PWD/.github/trivy-exceptions.yaml:/policy/exceptions.yaml:ro" \
-  "$trivy_image" image --timeout 20m --scanners vuln --ignore-unfixed \
-  --severity CRITICAL --exit-code 1 --ignorefile /policy/exceptions.yaml \
-  "$image" > "$task_dir/trivy-gate.txt"
+bash .github/scripts/scan-image.sh "$image" > "$task_dir/trivy-gate.txt" 2>&1
 gate_status=$?
 printf 'Report exit: %s; gate exit: %s; reports: %s\n' "$report_status" "$gate_status" "$task_dir"
 test "$report_status" -eq 0 && test "$gate_status" -eq 0

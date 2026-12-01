@@ -34,8 +34,6 @@ env:
   PUBLIC_URL: https://sl.madhavv.me
   # A real short link that must keep redirecting. Override with the repository variable SMOKE_SHORT_ID.
   SMOKE_SHORT_ID: ${{ vars.SMOKE_SHORT_ID || 'ce' }}
-  # Official image pinned by digest, not the trivy-action (its tags were hijacked in March 2026)
-  TRIVY_IMAGE: aquasec/trivy:0.76.0@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222
 
 jobs:
   deploy:
@@ -113,23 +111,13 @@ jobs:
         run: docker build -f Dockerfile.backend --build-arg APP_COMMIT="$GITHUB_SHA" -t "$IMAGE" .
 
       # Gate: fixable CRITICAL vulnerabilities block the release. HIGH ones are reported, not blocking.
+      # The same script already gated the pull request; this run covers the exact image being pushed,
+      # with that day's vulnerability database.
       - name: Scan the image (Trivy)
         if: steps.target.outputs.build == 'true'
         env:
           IMAGE: ${{ steps.target.outputs.image }}
-        run: |
-          trivy() {
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" \
-              -v "$GITHUB_WORKSPACE/.github/trivy-exceptions.yaml:/policy/exceptions.yaml:ro" \
-              "$TRIVY_IMAGE" image --timeout 20m --quiet --scanners vuln --ignore-unfixed "$@" "$IMAGE"
-          }
-          {
-            echo "### Image scan (HIGH and CRITICAL with a fix available)"
-            echo '```'
-            trivy --severity HIGH,CRITICAL --format table
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          trivy --severity CRITICAL --exit-code 1 --format table --ignorefile /policy/exceptions.yaml
+        run: bash .github/scripts/scan-image.sh "$IMAGE"
 
       - name: Push the image
         if: steps.target.outputs.build == 'true'
