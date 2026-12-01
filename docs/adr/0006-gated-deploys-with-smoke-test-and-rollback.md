@@ -77,3 +77,46 @@ properties, so the body began with `"components"`, not `"status"`. The smoke tes
 `{"status":"UP"` and rolled the build back. It now parses responses with `jq` (the top-level `status`, and
 `app.commit`), and `test-smoke-test.sh` runs it in CI against a stub backend. The gate is code that decides
 whether a deploy stays, so it gets tests like any other code. Details in ADR 0028.
+
+## Update (Dec 2, 2026): production can be paused, and the image gate runs before merge
+
+**Context.**
+- Production was stopped on purpose on Dec 1 and stays off until the LinkGuard release.
+- Every backend merge would still start a deploy, fail against the stopped app and turn `main` red. A red that means
+  nothing teaches people to ignore red.
+- Separately, the image gate ran only at deploy time. A vulnerable dependency was therefore found after merge, and
+  while production is paused it would not be found at all.
+
+**Decision.**
+1. **Pause switch.** The repository variable `PRODUCTION_PAUSED=true` skips the automatic deploy. A
+   `Deploy backend · paused` job then says, in the run and in its summary, that the commit passed its tests but was not
+   deployed. A skipped deploy must not be silent.
+2. **The image gate runs before merge.** A pull request that changes what the image is built from gets
+   `Backend · image scan`: it builds the image and runs `.github/scripts/scan-image.sh`. The deploy and the monthly
+   review run the same script, so there is one Trivy pin and one policy.
+3. **Positive control.** Before trusting a pass, the job runs `test-scan-image.sh`.
+   - The gate must reject a digest-pinned `alpine:3.12.0` and name `CVE-2021-36159`.
+   - A pass alone can't tell a clean image from a broken gate.
+   - Two mutations were checked locally, and both fail the control: a gate with `--exit-code 0`, and an exceptions
+     file that isn't mounted (the scanner errors out).
+
+**Options for the pause.**
+
+| Option | For | Against |
+|---|---|---|
+| Disable the workflow in GitHub settings | No code | Also disables every PR check; nothing in the repository shows it |
+| Commit `if: false` on the deploy job | Visible in the code | Two PRs to pause and resume; easy to forget |
+| **A repository variable, plus a job that reports the pause** | One setting to pause or resume, no code change; each run says it is paused | The setting lives outside the repository, which is why the job reports it |
+
+**Consequences.**
+- (+) `main` stays green while production is off, and each run says why nothing was deployed.
+- (+) A fixable CRITICAL finding now blocks the merge, not just the deploy. HIGH findings appear in the PR's job
+  summary.
+- (−) Backend PRs take longer, because the image is built and scanned.
+- (−) The vulnerability database changes daily, so a PR can fail on a new CVE in a dependency it didn't touch. That is
+  the gate working. The fix is an upgrade, or a time-boxed exception (ADR 0007).
+- (−) **Resuming needs a backend change.** Deploys are triggered by backend changes, so after the variable is set back
+  to `false`, the first deploy comes with the next backend merge; it includes everything merged during the pause. A
+  manual run can only redeploy existing images (ADR 0010), and no images are built while production is paused.
+- The deploy still scans its own image, because the PR scan ran on a different build with an older database.
+- Making the new check required in branch protection is a repository setting, so it is left to the owner.

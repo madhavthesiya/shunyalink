@@ -251,9 +251,10 @@ Branch protection requires these checks before merging a pull request into `main
 | **Frontend · types, lint & build** | `tsc`, ESLint and a production build. New lint violations fail; the pre-existing ones are baselined and can only shrink |
 | **Workflows · actionlint** | Workflow expressions are valid and every shell step passes shellcheck |
 | **Dependencies · review** | The PR adds no runtime dependency with a known high or critical advisory |
+| **Backend · image scan** | For PRs that change what the backend image is built from: the image is built and scanned with the deploy's Trivy gate, after a positive control proves the gate rejects a known-vulnerable image |
 | **CodeQL** | Static security analysis of the Java, TypeScript and workflow code |
 
-Changes to the backend or its pipeline on `main` trigger a backend deploy (Vercel deploys the frontend). The deploy checks the new build and, when a previous commit-tagged image is available, attempts to restore it on failure:
+Changes to the backend or its pipeline on `main` trigger a backend deploy (Vercel deploys the frontend). While the repository variable `PRODUCTION_PAUSED` is `true`, that deploy is skipped and the run says so. The deploy checks the new build and, when a previous commit-tagged image is available, attempts to restore it on failure:
 
 ```mermaid
 flowchart LR
