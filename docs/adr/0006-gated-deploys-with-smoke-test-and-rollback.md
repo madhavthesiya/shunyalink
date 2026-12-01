@@ -119,4 +119,20 @@ whether a deploy stays, so it gets tests like any other code. Details in ADR 002
   to `false`, the first deploy comes with the next backend merge; it includes everything merged during the pause. A
   manual run can only redeploy existing images (ADR 0010), and no images are built while production is paused.
 - The deploy still scans its own image, because the PR scan ran on a different build with an older database.
-- Making the new check required in branch protection is a repository setting, so it is left to the owner.
+- With the owner's approval, `Backend · image scan` became the 9th required check on `main` (Dec 2). A frontend-only
+  PR skips it, and GitHub counts a skipped required check as passing; this was confirmed when PR #57 merged.
+
+### The frontend is paused the same way (Dec 2, 2026)
+
+Vercel deploys the frontend on every merge to `main`, and nothing in our workflows controls that. While the backend is
+off, a revamped page could go live whose API calls all fail. So `frontend/vercel.json` sets
+`git.deploymentEnabled.main = false`.
+- Merges to `main` no longer deploy to production.
+- Pull requests still get preview deploys for review.
+- At go-live, removing that one setting resumes production deploys.
+
+Unlike the backend switch, this is a committed file, not a variable. Vercel reads its Git settings from the project or
+from `vercel.json`, and the project settings need dashboard access. A committed file is also visible in review. The
+cost is two PRs, one to pause and one to resume; the resume happens in the go-live PR anyway.
+
+The truthful-claims fix (#57) was deployed first, so the frozen public site no longer makes false security claims.
