@@ -55,7 +55,7 @@ const features = [
   {
     icon: Search,
     title: "Global Dashboard Search",
-    body: "Instantly search all your links by title, short ID, original URL, or custom tags. Powered by a PostgreSQL full-text join query.",
+    body: "Instantly search all your links by title, short ID, original URL, or custom tags.",
     className: "md:col-span-1 md:row-span-1 bg-gradient-to-t from-amber-500/10 via-white dark:via-[#0a0a0f] to-transparent",
     iconColor: "text-amber-600 dark:text-amber-400",
     gradient: "from-amber-500/20 to-orange-500/20",
@@ -87,7 +87,7 @@ const features = [
   {
     icon: ShieldCheck,
     title: "AI Phishing Detection",
-    body: "Every URL is screened by Gemini AI before shortening. Malicious and typosquatting links are blocked in real-time before they can be created.",
+    body: "Every URL is checked against Google Safe Browsing before it's created, so known-malicious links are refused. An AI review runs right after, and a link it flags is blocked within seconds.",
     className: "md:col-span-1 md:row-span-1 bg-gradient-to-br from-green-500/10 via-white dark:via-[#0a0a0f] to-transparent",
     iconColor: "text-green-600 dark:text-green-400",
     gradient: "from-green-500/20 to-emerald-500/20"

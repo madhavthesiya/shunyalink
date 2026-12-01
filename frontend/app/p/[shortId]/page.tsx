@@ -67,7 +67,7 @@ export default function PasswordPage() {
         <div className="text-center space-y-3 mb-10">
             <h1 className="text-3xl font-bold tracking-tight text-foreground">Link Protected</h1>
             <p className="text-muted-foreground text-sm leading-relaxed max-w-[280px] mx-auto">
-                This link is encrypted for security. Please enter the password to proceed.
+                This link is password-protected. Enter the password to continue.
             </p>
         </div>
         
