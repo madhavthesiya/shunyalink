@@ -8,6 +8,26 @@ pass `BASE_URL` explicitly.
 |---|---|
 | `redirect-smoke.js` | One short link under a 20 → 50 VU ramp, with p95 and error-rate thresholds |
 | `redirect-top20.js` | Redirects spread across the 20 most-clicked links |
+| `redirect-baseline.js` | The reproducible baseline (below): 50 VUs, no think time, a warm hot set or a cold wide set |
+
+## Reproducible baseline
+
+```bash
+bash loadtest/baseline/run.sh [label]   # label defaults to the current short commit
+```
+
+This starts its own copy of the cluster (`loadtest/baseline/compose.yml`: PostgreSQL, Redis, 3 backend replicas and
+nginx). It uses no published ports and no fixed names, so it doesn't collide with your own `docker compose up`, and it
+generates throwaway secrets for each run. It then:
+- seeds `lt1`…`lt2000`;
+- runs k6 **inside the cluster's network**;
+- warm: 3 runs over 20 cached links; cold: 3 runs over 2,000 links after a Redis flush;
+- writes the k6 summaries, an environment manifest and `results.md` to `loadtest/results/baseline-<label>/`.
+
+No third-party API is called: the AI, Safe Browsing and scraper settings are empty.
+
+These numbers compare **builds on the same machine**. They are not a production capacity claim: one host runs every
+container and k6 too.
 
 ```bash
 # Local cluster
