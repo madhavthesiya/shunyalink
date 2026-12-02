@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -80,11 +81,13 @@ class SafeUrlFetcherTest {
     private HttpServer server;
     private SafeUrlFetcher fetcher;
     private String base;
+    private final AtomicInteger pageHits = new AtomicInteger();
 
     @BeforeEach
     void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/page", exchange -> {
+            pageHits.incrementAndGet();
             byte[] body = "<html><head><title>Hello</title></head></html>".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
             exchange.sendResponseHeaders(200, body.length);
@@ -148,6 +151,39 @@ class SafeUrlFetcherTest {
     void fetch_redirectToPrivateNetwork_isBlocked() {
         assertThatThrownBy(() -> fetcher.fetch(base + "/to-private", 5000))
                 .isInstanceOf(BlockedUrlException.class);
+    }
+
+    // ─── DNS rebinding: the address checked must be the address connected to ─────
+
+    @Test
+    void fetch_dnsRebinding_neverConnectsToTheInternalAddress() {
+        // An attacker's DNS server answers "public" to the first lookup (the check) and loopback to every
+        // later one (the connection). The production address policy applies; only the port is relaxed so
+        // the test server's random port is reachable if the guard fails.
+        AtomicInteger lookups = new AtomicInteger();
+        SafeUrlFetcher guarded = new SafeUrlFetcher(InternalAddresses::isInternal, port -> true,
+                host -> lookups.getAndIncrement() == 0
+                        ? new InetAddress[]{InetAddress.getByName("93.184.215.14")}
+                        : new InetAddress[]{InetAddress.getLoopbackAddress()});
+        String rebindingUrl = "http://localhost:" + server.getAddress().getPort() + "/page";
+
+        assertThatThrownBy(() -> guarded.fetch(rebindingUrl, 5000)).isInstanceOf(BlockedUrlException.class);
+        assertThat(pageHits).as("requests that reached the internal server").hasValue(0);
+    }
+
+    @Test
+    void fetch_connectsOnlyToAddressesTheGuardResolved() throws Exception {
+        // The connection must use the guard's resolver, not the system's: "only-in-fake-dns.test" exists
+        // nowhere but in this resolver, and it points at the (test-allowed) loopback server.
+        SafeUrlFetcher viaGuardDns = new SafeUrlFetcher(a -> InternalAddresses.isInternal(a) && !a.isLoopbackAddress(),
+                port -> true, host -> host.equals("only-in-fake-dns.test")
+                        ? new InetAddress[]{InetAddress.getLoopbackAddress()}
+                        : fakeResolve(host));
+
+        var document = viaGuardDns.fetch("http://only-in-fake-dns.test:" + server.getAddress().getPort() + "/page", 5000);
+
+        assertThat(document.title()).isEqualTo("Hello");
+        assertThat(pageHits).hasValue(1);
     }
 
     @Test

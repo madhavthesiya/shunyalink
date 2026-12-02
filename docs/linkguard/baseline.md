@@ -80,6 +80,6 @@ answers "public" at check time and "internal" at connect time gets through (DNS 
 1. The AI review queue lives in memory and is lost on restart.
 2. `status` mixes lifecycle and security.
 3. A cached `ACTIVE` entry can outlive a block for up to 24 h if both evictions are lost: there's no version fence.
-4. DNS rebinding is open on outbound fetches.
+4. DNS rebinding is open on outbound fetches. **Closed by PR 1** (ADR 0032).
 5. The full URL, including any secret in its query string, goes to AI providers.
 6. There was no deploy pause switch. **Closed by PR #56** (`PRODUCTION_PAUSED`) and PR #58 (Vercel).

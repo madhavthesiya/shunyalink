@@ -36,6 +36,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0029](0029-public-responses-are-allowlists.md) | Public responses are allowlists (a protected link's destination leaked through the public profile) | Accepted |
 | [0030](0030-links-work-at-once-ai-check-after-creation.md) | A link works at once; the AI check runs after it exists, and can block it | Accepted |
 | [0031](0031-linkguard-in-the-monolith-with-a-postgres-job-queue.md) | LinkGuard lives in the monolith, and its work runs on a PostgreSQL job queue | Accepted |
+| [0032](0032-connect-only-to-the-address-the-guard-checked.md) | Connect only to the address the SSRF guard checked (DNS rebinding closed) | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.
