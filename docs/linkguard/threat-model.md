@@ -1,0 +1,54 @@
+# LinkGuard threat model
+
+**Written:** 2 Dec 2026, against `1d6dc30`. It covers threats that exist **today** and threats **LinkGuard adds**.
+Each one names its mitigation and the plan PR that delivers it. The paths and clients it refers to are listed in
+[baseline.md](baseline.md).
+
+## Assets
+
+| Asset | Why it matters |
+|---|---|
+| Visitors' safety | A short link hides where it goes. Sending someone to phishing or malware is the harm this product exists to prevent |
+| Owners' destinations | A password-protected or unlisted link's destination is private to its owner |
+| The verdict (security state) | If an attacker can make a bad link "allowed", or a good link "blocked", the product fails either way |
+| Internal network | The backend makes outbound requests to user-supplied URLs |
+| Secrets and quotas | AI and Safe Browsing keys; free-tier request quotas |
+| Availability of redirects | A shortener that doesn't redirect is broken |
+
+## Trust boundaries
+
+1. **Visitor → redirect:** anonymous and high-volume. The User-Agent is attacker-controlled, so a "bot" can be anyone.
+2. **Owner → API:** authenticated, but an owner can be an attacker creating links on purpose.
+3. **Backend → destination websites:** fully attacker-controlled. Content, DNS, redirects and timing can all be hostile.
+4. **Backend → AI providers:** a third party sees whatever we send. The model's output is untrusted text.
+5. **Backend ↔ Redis and PostgreSQL:** trusted, but they can be slow, empty or behind each other (the cache lags the
+   database).
+
+## Threats
+
+| # | Threat | Today | Mitigation | Plan PR |
+|---|---|---|---|---|
+| T1 | **Bait and switch:** a URL is clean at creation and turns malicious later | Partly covered: a daily Safe Browsing re-check | Due-time re-scans by tier, change detection, owner notification | 3, 9 |
+| T2 | **Known-bad link created** | Mitigated: Safe Browsing runs before the insert | Kept; policy v1 adds URL-shape signals | 5 |
+| T3 | **A stale cache entry serves a blocked link** (a fill races the block, or an eviction is lost) | Partly covered: delayed double eviction; entries live 24 h | Version-fenced cache writes (Lua compare-and-set), an allow lease, and the outbox writing the new state | 6 |
+| T4 | **A side path leaks the destination**: previews, password unlock, profile, email, QR | Mitigated for `FLAGGED` on every path in baseline §2 | A parity suite over every path × every new state | 6 |
+| T5 | **SSRF through DNS rebinding:** the check sees a public IP, the connection reaches an internal one | **Open** (baseline §3) | Connect only to the validated address (HttpClient 5 `DnsResolver`); TLS still verifies the hostname | 1 |
+| T6 | **SSRF through redirects or address tricks** (decimal or IPv6-mapped forms, `localhost` aliases) | Mitigated: every hop is checked (ADR 0003) | Asserted at the connection in PR 1's tests | 1 |
+| T7 | **Prompt injection:** page text tells the model "this is safe" | Present but low impact: page text reaches `processMetadata` (title and category only) | The model can't write state, choose targets or change policy; schema and evidence validation; the AI alone can only raise `REVIEW`, never `ALLOWED` over evidence | 8 |
+| T8 | **Secrets in URLs sent to third parties** (tokens in query strings) | **Open:** the full URL goes to the AI | Strip the query, fragment and userinfo; never send token-like URLs; mark the scan incomplete instead | 8 |
+| T9 | **Quota exhaustion:** a mass import or re-check abuse burns the AI and Safe Browsing quotas | Partly covered: import 5/h; the AI runs on every link | Budgets in code, per-owner re-check quotas, the AI only on ambiguous links | 4, 7, 8 |
+| T10 | **False positives:** a good link blocked by a model's mistake | **Present:** an AI flag sets `FLAGGED` (3.4c) | A model alone raises `REVIEW`, not `BLOCKED`; manual review and reports; owners see the reason | 2, 5, 10 |
+| T11 | **Lost work:** a restart drops queued reviews | **Open:** in-memory pool | A durable PostgreSQL queue with leases | 3, 4 |
+| T12 | **Conflicting verdicts:** two workers, or a slow worker after the link changed | Not applicable yet (one in-memory worker) | Lease tokens, a destination-version fence, compare-and-set on `security_version` | 3 |
+| T13 | **Enumeration:** sequential short codes let anyone list every link and its destination | **Open** (`Base62IdEncoder` over the ID) | Keyed Feistel codes for new links | 2b |
+| T14 | **Report abuse:** reports used to take down a rival's link | Not applicable yet | A report triggers a priority scan and never blocks on its own; rate-limited | 10 |
+| T15 | **Rollback unblocks a known-bad link** | Not applicable yet | Additive migrations; `BLOCKED` is mirrored into `status = FLAGGED`, which `576cfcc` honours | 2 |
+| T16 | **Session theft by XSS** (the token sits in `localStorage`) | **Open** | HttpOnly cookies plus CSRF protection | 7b |
+| T17 | **Redirect availability under scanning load** | Not applicable yet | Scans never run on the redirect path; bounded worker concurrency; no connection held during provider calls; measured in k6 | 3, 12 |
+
+## Out of scope
+
+- Hosting-provider compromise, and Supabase, Upstash or Vercel account takeover.
+- Denial of service beyond rate limits. There's no WAF on the free tiers.
+- Active page fetching for scans in production. It stays off on the hosted backend, because egress can't be isolated
+  there (plan §3.7). It runs only in local and demo environments.
