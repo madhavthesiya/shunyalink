@@ -31,6 +31,10 @@ public class UrlStatsResponse {
     private LinkStatus status = LinkStatus.ACTIVE;
     public LinkStatus getStatus() { return status; }
     public void setStatus(LinkStatus status) { this.status = status; }
+    /** For the owner: what LinkGuard last concluded about the destination (ADR 0033). Added beside status, not instead. */
+    private com.shunyalink.safety.SecurityState securityState = com.shunyalink.safety.SecurityState.LEGACY;
+    public com.shunyalink.safety.SecurityState getSecurityState() { return securityState; }
+    public void setSecurityState(com.shunyalink.safety.SecurityState state) { securityState = state; }
     public void setCollectedTotals(long clicks, Instant last) { clickCount = clicks; lastAccessedTime = last; }
 
     public Long getBotClicks() { return botClicks; }

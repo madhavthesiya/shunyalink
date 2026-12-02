@@ -23,14 +23,18 @@ public interface UrlRepository extends JpaRepository<UrlEntity, Long>, UrlReposi
     List<String> findShortIdsOwnedBy(@Param("shortIds") Collection<String> shortIds, @Param("userId") Long userId);
 
     /**
-     * Flags a link found unsafe after creation. Only an ACTIVE link changes, so a repeated or late verdict is a no-op;
-     * returns 1 if this call flagged it.
+     * Blocks a link found unsafe after creation: the security state becomes BLOCKED and, in the same statement, the
+     * lifecycle status its mirror FLAGGED, so the rollback build (which only reads status) blocks it too. The
+     * security version goes up by one (ADR 0033; the database enforces the mirror, V20). A link that is already
+     * BLOCKED doesn't change, so a repeated or late verdict is a no-op; a link the rollback build flagged by status
+     * alone is brought up to BLOCKED. Returns 1 if this call blocked it.
      */
     @Modifying
     @Transactional
-    @Query("UPDATE UrlEntity u SET u.status = com.shunyalink.url.LinkStatus.FLAGGED "
-            + "WHERE u.shortId = :shortId AND u.status = com.shunyalink.url.LinkStatus.ACTIVE")
-    int flagIfActive(@Param("shortId") String shortId);
+    @Query("UPDATE UrlEntity u SET u.securityState = com.shunyalink.safety.SecurityState.BLOCKED, "
+            + "u.status = com.shunyalink.url.LinkStatus.FLAGGED, u.securityVersion = u.securityVersion + 1 "
+            + "WHERE u.shortId = :shortId AND u.securityState <> com.shunyalink.safety.SecurityState.BLOCKED")
+    int block(@Param("shortId") String shortId);
 
     /**
      * One page of links that still redirect (active, not expired), after {@code afterId} in id order: keyset pagination,

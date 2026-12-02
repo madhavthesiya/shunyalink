@@ -78,10 +78,11 @@ public class LinkSafetyReview {
 
     /**
      * Blocks a link found unsafe after creation, by the AI check or the daily Safe Browsing re-check ({@code source}).
-     * Returns false if it was no longer active (already flagged, or deleted meanwhile).
+     * Sets the security state to BLOCKED and its mirror status FLAGGED in one statement ({@link UrlRepository#block}).
+     * Returns false if it was already blocked, or deleted meanwhile.
      */
     public boolean flag(String shortId, String url, String source) {
-        if (links.flagIfActive(shortId) == 0) {
+        if (links.block(shortId) == 0) {
             return false;
         }
         metrics.counter("shunyalink.links.flagged", "source", source).increment();

@@ -46,6 +46,37 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
     @Autowired private StringRedisTemplate redis;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper json;
+    @Autowired private LinkSafetyReview review;
+
+    private java.util.Map<String, Object> securityOf(String shortId) {
+        return jdbc.queryForMap("SELECT status, security_state, security_version FROM urls WHERE short_id = ?", shortId);
+    }
+
+    @Test
+    void flaggingALink_blocksIt_inBothStatusAndSecurityState_atomically() throws Exception {
+        String alias = "it-block-" + suffix;
+        shorten("https://example.com/turns-bad-" + suffix, alias, null).andExpect(status().isOk());
+        assertThat(securityOf(alias)).containsEntry("security_state", "LEGACY").containsEntry("security_version", 0L);
+
+        assertThat(review.flag(alias, "https://example.com/turns-bad-" + suffix, "safe_browsing")).isTrue();
+
+        assertThat(securityOf(alias)).containsEntry("status", "FLAGGED").containsEntry("security_state", "BLOCKED")
+                .containsEntry("security_version", 1L);
+        assertThat(review.flag(alias, "https://example.com/turns-bad-" + suffix, "safe_browsing"))
+                .as("a repeated verdict changes nothing").isFalse();
+        assertThat(securityOf(alias)).containsEntry("security_version", 1L);
+    }
+
+    @Test
+    void aLinkFlaggedByTheRollbackBuild_isFullyBlocked_byTheNextVerdict() throws Exception {
+        // 576cfcc flags with status alone; after a roll-forward the security state must catch up
+        String alias = "it-rolled-" + suffix;
+        shorten("https://example.com/rolled-" + suffix, alias, null).andExpect(status().isOk());
+        jdbc.update("UPDATE urls SET status = 'FLAGGED' WHERE short_id = ?", alias);
+
+        assertThat(review.flag(alias, "https://example.com/rolled-" + suffix, "safe_browsing")).isTrue();
+        assertThat(securityOf(alias)).containsEntry("security_state", "BLOCKED").containsEntry("security_version", 1L);
+    }
 
     private final String suffix = UUID.randomUUID().toString().substring(0, 8);
 
@@ -56,6 +87,11 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
             Thread.sleep(3_000); // the AI providers take seconds
             return false;
         });
+
+        // Warm the shorten path first: when this test runs first in a fresh JVM, the first request also pays for
+        // JIT and first-query costs (8.8 s measured on a loaded machine, on unchanged code), which is not what this
+        // test is about. It asserts the request doesn't wait for the 3 s AI check.
+        shorten("https://warm-up.example/" + suffix, null, null).andExpect(status().isOk());
 
         long started = System.nanoTime();
         shorten(url, null, null).andExpect(status().isOk());
@@ -115,8 +151,8 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
                 Long.class, alias + "@safety.example");
         shorten(url, alias, "open-sesame").andExpect(status().isOk());
         jdbc.update("UPDATE urls SET user_id = ? WHERE short_id = ?", owner, alias);
-        assertThat(links.flagIfActive(alias)).isEqualTo(1);
-        assertThat(links.flagIfActive(alias)).as("a repeated verdict changes nothing").isZero();
+        assertThat(links.block(alias)).isEqualTo(1);
+        assertThat(links.block(alias)).as("a repeated verdict changes nothing").isZero();
 
         String body = http.perform(post("/api/v1/url/resolve/" + alias)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -127,7 +163,10 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
 
         assertThat(urls.getMyLinks(owner, null, PageRequest.of(0, 10)).getContent())
                 .singleElement()
-                .satisfies(link -> assertThat(link.getStatus()).isEqualTo(LinkStatus.FLAGGED));
+                .satisfies(link -> {
+                    assertThat(link.getStatus()).isEqualTo(LinkStatus.FLAGGED);
+                    assertThat(link.getSecurityState()).isEqualTo(SecurityState.BLOCKED);
+                });
         jdbc.update("DELETE FROM urls WHERE user_id = ?", owner);
         jdbc.update("DELETE FROM users WHERE id = ?", owner);
     }

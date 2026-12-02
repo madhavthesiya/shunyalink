@@ -42,7 +42,7 @@ Each one names its mitigation and the plan PR that delivers it. The paths and cl
 | T12 | **Conflicting verdicts:** two workers, or a slow worker after the link changed | Not applicable yet (one in-memory worker) | Lease tokens, a destination-version fence, compare-and-set on `security_version` | 3 |
 | T13 | **Enumeration:** sequential short codes let anyone list every link and its destination | **Open** (`Base62IdEncoder` over the ID) | Keyed Feistel codes for new links | 2b |
 | T14 | **Report abuse:** reports used to take down a rival's link | Not applicable yet | A report triggers a priority scan and never blocks on its own; rate-limited | 10 |
-| T15 | **Rollback unblocks a known-bad link** | Not applicable yet | Additive migrations; `BLOCKED` is mirrored into `status = FLAGGED`, which `576cfcc` honours | 2 |
+| T15 | **Rollback unblocks a known-bad link** | **Mitigated** by PR 2: the database refuses BLOCKED without FLAGGED (ADR 0033) | Additive migrations; `BLOCKED` is mirrored into `status = FLAGGED`, which `576cfcc` honours | 2 |
 | T16 | **Session theft by XSS** (the token sits in `localStorage`) | **Open** | HttpOnly cookies plus CSRF protection | 7b |
 | T17 | **Redirect availability under scanning load** | Not applicable yet | Scans never run on the redirect path; bounded worker concurrency; no connection held during provider calls; measured in k6 | 3, 12 |
 
