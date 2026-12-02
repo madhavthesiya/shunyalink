@@ -1,0 +1,56 @@
+# A self-contained copy of the local cluster for load-test baselines: PostgreSQL, Redis, 3 backend
+# replicas and nginx, with no published ports and no fixed container names, so it never collides with
+# a developer's own `docker compose up`. k6 runs inside this network (see run.sh). Secrets are
+# generated per run by run.sh; nothing here is a real credential.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: urlshortener
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d urlshortener"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.backend
+    deploy:
+      replicas: 3
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/urlshortener
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      APP_BASE_URL: http://nginx
+      JWT_SECRET: ${JWT_SECRET}
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET}
+      LINK_PASSWORD_KEY: ${LINK_PASSWORD_KEY}
+      MAIL_PASSWORD: unused
+      CLOUDINARY_URL: cloudinary://000000000000000:unused@unused
+      # No third-party calls during a load test
+      GEMINI_API_KEY: ""
+      GROQ_API_KEY: ""
+      SAFE_BROWSING_API_KEY: ""
+      SCRAPER_URL: http://scraper.invalid:3001
+
+  nginx:
+    build:
+      context: ../../nginx
+      dockerfile: Dockerfile.nginx
+    depends_on:
+      backend: { condition: service_started }
