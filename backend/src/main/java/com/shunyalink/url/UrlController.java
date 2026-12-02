@@ -69,7 +69,7 @@ public class UrlController {
     @PostMapping("/shorten")
     public ShortenResponse shorten(@Valid @RequestBody ShortenRequest request, HttpServletRequest httpRequest,
                                    @CurrentUser(required = false) Long userId) {
-        rateLimiterService.checkLimit("rate:shorten:" + clientIpResolver.resolve(httpRequest), 10, 60);
+        rateLimiterService.checkLimit("rate:shorten:" + clientIpResolver.rateLimitSubject(httpRequest), 10, 60);
         if (userId != null) {
             authService.requireVerifiedEmail(userId); // anonymous links are allowed; accounts must be verified
         }
@@ -148,7 +148,7 @@ public class UrlController {
     public ResponseEntity<?> bulkImport(@RequestParam("file") MultipartFile file, HttpServletRequest httpRequest,
                                         @CurrentUser Long userId) {
         authService.requireVerifiedEmail(userId);
-        rateLimiterService.checkLimit("rate:import:" + clientIpResolver.resolve(httpRequest), 5, 3600); // 5 imports per hour max
+        rateLimiterService.checkLimit("rate:import:" + clientIpResolver.rateLimitSubject(httpRequest), 5, 3600); // 5 imports per hour max
         return ResponseEntity.ok(csvImportService.importCsv(file, userId));
     }
 
@@ -185,7 +185,7 @@ public class UrlController {
         String ip = clientIpResolver.resolve(request);
         // The per-client limit stops a single guesser; the per-link ceiling bounds guessing
         // spread across many IPs. Both run before any password comparison.
-        rateLimiterService.checkLimit("rate:resolve:" + shortId + ":" + ip, 5, 60);
+        rateLimiterService.checkLimit("rate:resolve:" + shortId + ":" + clientIpResolver.rateLimitSubject(request), 5, 60);
         rateLimiterService.checkLimit("rate:resolve:" + shortId, 100, 3600);
 
         // Throws 401 on a wrong password; verification (and legacy upgrade) lives in the service

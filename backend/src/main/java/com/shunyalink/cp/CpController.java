@@ -87,7 +87,7 @@ public class CpController {
     @GetMapping("/{username}/roast")
     public ResponseEntity<Map<String, String>> getRoast(@PathVariable String username, HttpServletRequest request) {
         // Each uncached roast is a paid LLM call
-        rateLimiterService.checkLimit("rate:roast:" + clientIpResolver.resolve(request), 5, 3600);
+        rateLimiterService.checkLimit("rate:roast:" + clientIpResolver.rateLimitSubject(request), 5, 3600);
 
         String roast = roastService.roast(username);
         return ResponseEntity.ok(Map.of("roast", roast != null ? roast : ROAST_UNAVAILABLE));
@@ -97,7 +97,7 @@ public class CpController {
     @GetMapping("/{username}")
     public ResponseEntity<Map<String, Object>> getPortfolio(@PathVariable String username, HttpServletRequest request) {
         // Fans out to five external services (one is a headless browser) per uncached view
-        rateLimiterService.checkLimit("rate:portfolio:" + clientIpResolver.resolve(request), 30, 60);
+        rateLimiterService.checkLimit("rate:portfolio:" + clientIpResolver.rateLimitSubject(request), 30, 60);
 
         UserEntity user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new BadRequestException("User not found"));

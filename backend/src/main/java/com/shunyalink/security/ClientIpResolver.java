@@ -4,7 +4,10 @@ import com.shunyalink.util.InternalAddresses;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Component;
 
+import java.net.Inet6Address;
 import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.Arrays;
 
 /**
  * Resolves the real client IP for rate limiting and analytics.
@@ -18,6 +21,27 @@ import java.net.InetAddress;
  */
 @Component
 public class ClientIpResolver {
+
+    /**
+     * What a rate limit counts by. An IPv4 address is one client. An IPv6 subscriber is usually given a
+     * whole /64 (2^64 addresses), so counting per address would let one client rotate past every limit:
+     * an IPv6 client is its /64 network. An IPv4-mapped IPv6 address counts as its IPv4 address.
+     */
+    public String rateLimitSubject(HttpServletRequest request) {
+        String ip = resolve(request);
+        InetAddress address = InternalAddresses.parseLiteral(ip);
+        if (address instanceof Inet6Address) {
+            byte[] network = address.getAddress();
+            Arrays.fill(network, 8, 16, (byte) 0);
+            try {
+                return InetAddress.getByAddress(network).getHostAddress() + "/64";
+            } catch (UnknownHostException e) {
+                return ip; // unreachable for a 16-byte array
+            }
+        }
+        // Canonical form, so "::ffff:203.0.113.7" and "203.0.113.7" share one budget
+        return address != null ? address.getHostAddress() : ip;
+    }
 
     public String resolve(HttpServletRequest request) {
         String forwardedFor = request.getHeader("X-Forwarded-For");

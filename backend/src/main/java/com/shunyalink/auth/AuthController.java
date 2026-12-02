@@ -41,7 +41,7 @@ public class AuthController {
     @Operation(summary = "Register a new user", description = "Creates a new user account and sends a verification email.")
     @PostMapping("/register")
     public AuthResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
-        String ip = clientIpResolver.resolve(httpRequest);
+        String ip = clientIpResolver.rateLimitSubject(httpRequest);
         rateLimiterService.checkLimit("rate:register:" + ip, 5, 60);
         return authService.register(request);
     }
@@ -49,7 +49,7 @@ public class AuthController {
     @Operation(summary = "Authenticate user", description = "Returns a JWT token if credentials are valid.")
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
-        String ip = clientIpResolver.resolve(httpRequest);
+        String ip = clientIpResolver.rateLimitSubject(httpRequest);
         rateLimiterService.checkLimit("rate:login:" + ip, 10, 60);
         return authService.login(request);
     }
@@ -95,7 +95,7 @@ public class AuthController {
      * address (many callers flooding one inbox), protecting both users and the mail quota.
      */
     private void limitEmailSending(String action, String email, HttpServletRequest httpRequest) {
-        rateLimiterService.checkLimit("rate:" + action + ":ip:" + clientIpResolver.resolve(httpRequest), 5, 3600);
+        rateLimiterService.checkLimit("rate:" + action + ":ip:" + clientIpResolver.rateLimitSubject(httpRequest), 5, 3600);
         rateLimiterService.checkLimit("rate:" + action + ":email:" + AuthService.normalizeEmail(email), 3, 3600);
     }
 

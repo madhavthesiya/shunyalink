@@ -18,6 +18,31 @@ class ClientIpResolverTest {
         return request;
     }
 
+    // ─── rateLimitSubject: what a rate limit counts by ───────────────
+
+    @Test
+    void rateLimitSubject_ipv4_isTheAddress() {
+        assertThat(resolver.rateLimitSubject(request("203.0.113.7", null))).isEqualTo("203.0.113.7");
+    }
+
+    @Test
+    void rateLimitSubject_ipv6_isTheSlash64_soRotatingAddressesInItIsOneClient() {
+        String a = resolver.rateLimitSubject(request("2001:db8:1:2::1", null));
+        String b = resolver.rateLimitSubject(request("2001:db8:1:2:ffff:ffff:ffff:ffff", null));
+        assertThat(a).isEqualTo(b).endsWith("/64");
+    }
+
+    @Test
+    void rateLimitSubject_neighbouringSlash64_isADifferentClient() {
+        assertThat(resolver.rateLimitSubject(request("2001:db8:1:2::1", null)))
+                .isNotEqualTo(resolver.rateLimitSubject(request("2001:db8:1:3::1", null)));
+    }
+
+    @Test
+    void rateLimitSubject_ipv4MappedIpv6_countsAsTheIpv4Address() {
+        assertThat(resolver.rateLimitSubject(request("::ffff:203.0.113.7", null))).isEqualTo("203.0.113.7");
+    }
+
     @Test
     void noForwardedHeader_usesTheSocketAddress() {
         assertThat(resolver.resolve(request("203.0.113.7", null))).isEqualTo("203.0.113.7");
