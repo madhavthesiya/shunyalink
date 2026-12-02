@@ -158,6 +158,29 @@ class UrlIntegrationTest extends BaseIntegrationTest {
         shortenFrom("2001:db8:1:3::1").andExpect(status().isOk());
     }
 
+    @Test
+    void linksCreatedInARow_getCodesThatRevealNeitherOrderNorCount() throws Exception {
+        // Sequential codes (b, c, d, ...) let anyone walk every link and read its destination (threat T13)
+        java.util.List<String> codes = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            ShortenRequest request = new ShortenRequest();
+            request.setLongUrl("https://example.com/in-a-row/" + i + "/" + System.nanoTime()); // distinct: no reuse
+            String body = mockMvc.perform(post("/api/v1/url/shorten")
+                            .header("X-Forwarded-For", "198.51.100." + (20 + i)) // a fresh client, clear of the limit
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            codes.add(objectMapper.readTree(body).path("shortId").asString());
+        }
+
+        assertThat(codes).doesNotHaveDuplicates().allSatisfy(code -> assertThat(code)
+                .as("7 characters, starting with an uppercase letter, so it can never equal a lowercase custom alias")
+                .matches("[A-Z][A-Za-z0-9]{6}"));
+        // Consecutive links share no common prefix beyond chance: their codes look unrelated
+        assertThat(codes.get(0).substring(0, 3)).isNotEqualTo(codes.get(1).substring(0, 3));
+        assertThat(codes.get(1).substring(0, 3)).isNotEqualTo(codes.get(2).substring(0, 3));
+    }
+
     private ResultActions shortenFrom(String clientIp) throws Exception {
         ShortenRequest request = new ShortenRequest();
         request.setLongUrl("https://example.com/v6");

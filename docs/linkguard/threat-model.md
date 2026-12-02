@@ -40,7 +40,7 @@ Each one names its mitigation and the plan PR that delivers it. The paths and cl
 | T10 | **False positives:** a good link blocked by a model's mistake | **Present:** an AI flag sets `FLAGGED` (3.4c) | A model alone raises `REVIEW`, not `BLOCKED`; manual review and reports; owners see the reason | 2, 5, 10 |
 | T11 | **Lost work:** a restart drops queued reviews | **Open:** in-memory pool | A durable PostgreSQL queue with leases | 3, 4 |
 | T12 | **Conflicting verdicts:** two workers, or a slow worker after the link changed | Not applicable yet (one in-memory worker) | Lease tokens, a destination-version fence, compare-and-set on `security_version` | 3 |
-| T13 | **Enumeration:** sequential short codes let anyone list every link and its destination | **Open** (`Base62IdEncoder` over the ID) | Keyed Feistel codes for new links | 2b |
+| T13 | **Enumeration:** sequential short codes let anyone list every link and its destination | **Mitigated** by PR 2b for new links (ADR 0034); old codes stay as created | Keyed Feistel codes for new links | 2b |
 | T14 | **Report abuse:** reports used to take down a rival's link | Not applicable yet | A report triggers a priority scan and never blocks on its own; rate-limited | 10 |
 | T15 | **Rollback unblocks a known-bad link** | **Mitigated** by PR 2: the database refuses BLOCKED without FLAGGED (ADR 0033) | Additive migrations; `BLOCKED` is mirrored into `status = FLAGGED`, which `576cfcc` honours | 2 |
 | T16 | **Session theft by XSS** (the token sits in `localStorage`) | **Open** | HttpOnly cookies plus CSRF protection | 7b |

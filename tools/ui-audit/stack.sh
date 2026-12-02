@@ -40,7 +40,8 @@ up() {
     -e DB_USERNAME=ui -e DB_PASSWORD=ui -e SPRING_DATASOURCE_URL=jdbc:postgresql://ui-postgres:5432/urlshortener \
     -e SPRING_DATA_REDIS_HOST=ui-redis -e SPRING_DATA_REDIS_PORT=6379 \
     -e JWT_SECRET="$(openssl rand -hex 32)" -e ENCRYPTION_SECRET="$(openssl rand -hex 16)" \
-    -e LINK_PASSWORD_KEY="$(openssl rand -base64 32)" -e MAIL_PASSWORD=unused \
+    -e LINK_PASSWORD_KEY="$(openssl rand -base64 32)" -e SHORTCODE_SECRET="$(openssl rand -hex 32)" \
+    -e MAIL_PASSWORD=unused \
     -e CLOUDINARY_URL=cloudinary://000000000000000:unused@unused \
     -e GEMINI_API_KEY= -e GROQ_API_KEY= -e SAFE_BROWSING_API_KEY= -e SCRAPER_URL=http://scraper.invalid:3001 \
     -e APP_BASE_URL="$API" -e ALLOWED_ORIGIN="$WEB" -e FRONTEND_URL="$WEB" \

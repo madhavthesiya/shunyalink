@@ -38,6 +38,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0031](0031-linkguard-in-the-monolith-with-a-postgres-job-queue.md) | LinkGuard lives in the monolith, and its work runs on a PostgreSQL job queue | Accepted |
 | [0032](0032-connect-only-to-the-address-the-guard-checked.md) | Connect only to the address the SSRF guard checked (DNS rebinding closed) | Accepted |
 | [0033](0033-security-state-separate-from-lifecycle-status.md) | A link's security state is separate from its lifecycle status; a block is mirrored for rollback | Accepted |
+| [0034](0034-unguessable-short-codes-keyed-feistel.md) | Automatic short codes are a keyed permutation of the id | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.

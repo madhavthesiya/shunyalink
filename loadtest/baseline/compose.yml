@@ -40,6 +40,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       ENCRYPTION_SECRET: ${ENCRYPTION_SECRET}
       LINK_PASSWORD_KEY: ${LINK_PASSWORD_KEY}
+      SHORTCODE_SECRET: ${SHORTCODE_SECRET}
       MAIL_PASSWORD: unused
       CLOUDINARY_URL: cloudinary://000000000000000:unused@unused
       # No third-party calls during a load test
