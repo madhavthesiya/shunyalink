@@ -96,3 +96,10 @@ Evidence:
 - An integration test against real PostgreSQL: only active, unexpired links are sent; a listed one flips to
   `FLAGGED`. Mutation: without the `status = ACTIVE` condition, an already-blocked link is sent to Google, and the test
   fails.
+
+## Update (Dec 3, 2026): a block now sets the security state too
+
+`UrlRepository.flagIfActive` became `UrlRepository.block` (ADR 0033). One statement sets `security_state = BLOCKED`,
+sets its mirror `status = FLAGGED`, and increments `security_version`. Everything this record describes, from the
+redirect and cache to previews, the password unlock and the bio filter, still reads `status`, so behaviour is
+unchanged.
