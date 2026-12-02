@@ -1,13 +1,6 @@
-vulnerabilities:
-  # Spring rates this medium; this API has no XSLT view configuration.
-  - id: CVE-2026-47884
-    purls:
-      - pkg:maven/org.springframework/spring-webmvc
-    expired_at: 2027-02-07
-    statement: Reassess with the Spring Framework 7 migration; see ADR 0007.
-  # Spring rates this low; this API does not send SSE view fragments.
-  - id: CVE-2026-47890
-    purls:
-      - pkg:maven/org.springframework/spring-webmvc
-    expired_at: 2027-02-07
-    statement: Reassess with the Spring Framework 7 migration; see ADR 0007.
+# Reviewed, time-boxed exceptions to the image gate (ADR 0007). Each entry needs an id, a package
+# scope (purls), an expiry and a statement of why it does not apply.
+#
+# Empty since Dec 2, 2026: the two Spring MVC exceptions (CVE-2026-47884, CVE-2026-47890) covered
+# spring-webmvc 6.2.19. Spring Boot 4.1.2 ships spring-webmvc 7.0.10, past the 7.0.9 fix.
+vulnerabilities: []

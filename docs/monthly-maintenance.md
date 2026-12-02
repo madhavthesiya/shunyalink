@@ -47,8 +47,8 @@ Do not use `--skip-db-update` for the monthly review. Record the image/source re
 version and database freshness with the findings. Review HIGH findings and relevant unfixed issues
 even though the deployment gate blocks only fixable CRITICAL findings. Read every exception's
 package scope, applicability and expiry in `.github/trivy-exceptions.yaml`; do not extend an expiry
-just to make a scan pass. The current Spring MVC exceptions expire on **2027-02-07**; plan their
-removal through the framework migration described in ADR 0007.
+just to make a scan pass. The list has been empty since Dec 2, 2026 (ADR 0007 update). Also check
+that every exception still matches a package version in the image; remove any that don't.
 
 ## GeoIP data and pinned inputs
 

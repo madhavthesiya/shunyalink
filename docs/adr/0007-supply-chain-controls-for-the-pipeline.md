@@ -65,5 +65,17 @@ image passes it. These findings and their severities can change as vulnerability
 - (+) A moved tag cannot silently replace a pinned action, and fixable critical image findings stop deployment.
 - (+) The two reviewed findings remain visible in the summary and automatically return to the gate on expiry.
 - (−) A major Spring migration remains outstanding; the exceptions accept residual uncertainty until then.
+  **Resolved:** see the update below.
+
+## Update (Dec 2, 2026): both exceptions removed
+
+The Spring Boot 4.1.2 upgrade (ADR 0028) brought `spring-webmvc` 7.0.10, past the 7.0.9 fix for both CVEs. That was
+checked by listing the jars inside the built image. The exceptions should have been removed with that upgrade, and
+weren't. A stale exception is a hidden hole: if a later change reintroduced an affected version, the gate would stay
+silent.
+
+`.github/trivy-exceptions.yaml` is now an empty list. The pull request that removed the entries ran the image gate
+without them (`Backend · image scan`, a required check since ADR 0006's Dec 2 update), after its positive control.
+That proves the image passes with no exceptions.
 - (−) A cold Trivy database download and image scan add deployment time and depend on registry availability.
 - (−) Dependency review and image scanning cover different inputs and neither proves absence of vulnerabilities.

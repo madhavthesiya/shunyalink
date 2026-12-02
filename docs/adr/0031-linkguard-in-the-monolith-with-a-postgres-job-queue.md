@@ -1,0 +1,67 @@
+# ADR 0031: LinkGuard lives in the monolith, and its work runs on a PostgreSQL job queue
+
+- **Status:** Accepted (2 Dec 2026). The architecture is decided here; the queue is built in plan PR 3.
+- **Code:** `com.shunyalink.safety` (new subpackages `job`, `scan`, `policy`, `ai`, `api`); the migration that adds
+  `link_scan_job` and `link_scan_result` (PR 3). Settings live under `app.linkguard.*`, metrics under
+  `shunyalink.linkguard.*`.
+- **Evidence it rests on:** `docs/linkguard/baseline.md` and `docs/linkguard/threat-model.md`.
+
+## Context
+
+LinkGuard keeps checking every link's destination after creation, not just once (threat T1). That needs background
+work that:
+- **survives a restart.** Today's AI review runs on an in-memory pool and is lost when the process stops (gap 1, T11);
+- **is safe with several workers.** Locally there are three replicas, and a slow worker must not publish a verdict
+  about a destination that has since changed (T12);
+- **fits the limits:** a 2-connection database pool to Sydney, and a planned free host with a tenth of a CPU
+  (baseline §5);
+- **adds no new service to run.** It's one developer, on free tiers.
+
+## Options
+
+| Option | For | Against |
+|---|---|---|
+| Keep Spring `@Async` (today) | Already there | Not durable: a restart loses work. No retries, no visibility |
+| Kafka, or a separate worker service | The industry-standard name | No workload here needs it. It adds a service to host, secure and monitor on free tiers. The hard part (fencing results) would still be ours to write |
+| Redis Streams (as the analytics pipeline does, ADR 0014) | Already used | The verdict belongs in PostgreSQL, the source of truth. A stream would need its own exactly-once bridge into the database for every result |
+| A job library (JobRunr, db-scheduler, Quartz JDBC) | Durable retries, built and tested | None of them fences a result by destination version or lease token; we'd write that anyway. Plus a dependency, its tables and its threads, under a 2-connection pool |
+| **A PostgreSQL table as the queue, claimed with `FOR UPDATE SKIP LOCKED`** | Durable, in the same database and transactions as the verdict; about 200 lines we fully understand; nothing new to host | We own the code, so it must be tested hard: crashes, leases, races, stale results |
+
+## Decision
+
+1. **A modular monolith.** LinkGuard is a package inside the existing backend, not a service.
+2. **The queue is a table** (`link_scan_job`), and each job moves through **claim → work → publish**:
+   - **Claim** in one short transaction: `SKIP LOCKED`, a new `lease_token`, `lease_until`, and the attempt count + 1.
+   - **Work with no transaction and no connection held.** Provider calls take seconds, and the pool has 2 connections.
+   - **Publish** in one short transaction, and only if:
+     - the job still holds the same lease token;
+     - the link still exists and hasn't expired;
+     - its `destination_version` hasn't changed.
+
+     Publishing writes one `link_scan_result` (unique per job), updates the security state with a compare-and-set on
+     `security_version`, and writes outbox rows. A stale result is cancelled and counted, never applied.
+3. **At-least-once execution, idempotent publication.** A provider call can repeat after a crash, and that's budgeted.
+   A result is applied at most once.
+4. **Failure never means "allowed".** After 3 attempts with capped, jittered backoff, a job is `FAILED`:
+   - a link with no earlier verdict becomes `UNKNOWN`;
+   - a blocked link stays blocked.
+5. **One outstanding job per (link, destination version),** enforced by a partial unique index, so a duplicate enqueue
+   is a no-op.
+
+## Consequences
+
+- (+) Work survives restarts, can be inspected with SQL, and the verdict commits atomically with its evidence.
+- (+) Nothing new to host. That matters on free tiers, and it's the honest scale for this project.
+- (−) Polling adds latency (a few seconds). An after-commit nudge starts a new link's scan at once.
+- (−) We own the queue's correctness. PR 3 must prove it against real PostgreSQL:
+  - two workers on one queue: no double publication;
+  - a crash after claiming: the lease expires and the job is reclaimed;
+  - a late worker with a stale lease token is rejected;
+  - a destination change mid-scan is fenced out;
+  - retries end in `FAILED`, never `ALLOWED`;
+  - a duplicate enqueue is a no-op;
+  - no connection is held while a slow stage runs, on a 2-connection pool.
+- (−) Every claim and publish is a round trip to Sydney. The batch size and worker count start small (2) and are tuned
+  from measurements.
+- If a real workload ever outgrows one database table, the claim/publish contract maps onto a broker. That's a
+  decision to revisit with numbers, not now.

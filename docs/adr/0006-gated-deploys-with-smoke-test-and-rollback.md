@@ -136,3 +136,9 @@ from `vercel.json`, and the project settings need dashboard access. A committed 
 cost is two PRs, one to pause and one to resume; the resume happens in the go-live PR anyway.
 
 The truthful-claims fix (#57) was deployed first, so the frozen public site no longer makes false security claims.
+
+**Verified:**
+- #58's merge commit (`1d6dc30`) created no `Production` deployment in the 4 minutes after merge (GitHub deployments
+  API), so the setting applies from the very commit that adds it.
+- Production stayed on `21cc680`.
+- #58's own pull request still got its preview deploy.
