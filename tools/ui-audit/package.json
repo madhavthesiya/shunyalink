@@ -1,0 +1,15 @@
+{
+  "name": "shunyalink-ui-audit",
+  "private": true,
+  "description": "Screenshots, axe and Lighthouse for the UI revamp's before/after (plan U0 and U9). Not part of the app.",
+  "type": "module",
+  "scripts": {
+    "capture": "node capture.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.1",
+    "chrome-launcher": "1.1.2",
+    "lighthouse": "12.3.0",
+    "playwright": "1.49.1"
+  }
+}
