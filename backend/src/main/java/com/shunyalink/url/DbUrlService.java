@@ -447,6 +447,7 @@ public class DbUrlService implements UrlService {
     private static UrlStatsResponse withStatus(UrlStatsResponse response, UrlEntity entity) {
         if (response != null) {
             response.setStatus(entity.getStatus());
+            response.setSecurityState(entity.getSecurityState());
         }
         return response;
     }

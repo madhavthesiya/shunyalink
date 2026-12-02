@@ -40,11 +40,11 @@ class LinkSafetyReviewTest {
     @Test
     void aLinkTheAiFlags_isFlagged_andItsCachedRedirectIsDroppedNow_andAgainShortlyAfter() {
         when(ai.isPhishing(URL)).thenReturn(true);
-        when(links.flagIfActive("evil")).thenReturn(1);
+        when(links.block("evil")).thenReturn(1);
 
         review.reviewAfterCreation("evil", URL);
 
-        verify(links).flagIfActive("evil");
+        verify(links).block("evil");
         verify(redirectCache).forgetQuietly("evil");
         // A redirect that read the link just before the flag may still write a stale ACTIVE entry: evict once more
         assertThat(laterEvictions).hasSize(1);
@@ -66,7 +66,7 @@ class LinkSafetyReviewTest {
     @Test
     void aLinkAlreadyFlaggedOrDeleted_isNotTouchedAgain() {
         when(ai.isPhishing(URL)).thenReturn(true);
-        when(links.flagIfActive("gone")).thenReturn(0);
+        when(links.block("gone")).thenReturn(0);
 
         review.reviewAfterCreation("gone", URL);
 
@@ -89,7 +89,7 @@ class LinkSafetyReviewTest {
     @Test
     void aDatabaseErrorWhileFlagging_isCounted_notThrownIntoThePool() {
         when(ai.isPhishing(URL)).thenReturn(true);
-        when(links.flagIfActive("evil")).thenThrow(new org.springframework.dao.QueryTimeoutException("slow"));
+        when(links.block("evil")).thenThrow(new org.springframework.dao.QueryTimeoutException("slow"));
 
         assertThatCode(() -> review.reviewAfterCreation("evil", URL)).doesNotThrowAnyException();
 

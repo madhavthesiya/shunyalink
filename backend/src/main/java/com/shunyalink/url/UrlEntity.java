@@ -1,6 +1,9 @@
 package com.shunyalink.url;
 
+import com.shunyalink.safety.SecurityState;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.Set;
@@ -57,6 +60,33 @@ public class UrlEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private LinkStatus status = LinkStatus.ACTIVE;
+
+    // ─── LinkGuard (V20, ADR 0033): security state, separate from lifecycle status ───
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "security_state", nullable = false, length = 16)
+    private SecurityState securityState = SecurityState.LEGACY;
+
+    /** +1 on every change that matters for enforcement; cache writes are fenced by it (plan PR 6). */
+    @Column(name = "security_version", nullable = false)
+    private long securityVersion = 0;
+
+    /** +1 when the destination changes; a scan of an older destination is never published (plan PR 3). */
+    @Column(name = "destination_version", nullable = false)
+    private int destinationVersion = 1;
+
+    // timestamptz columns: mapped explicitly, because Instants default to plain timestamp here (ADR 0027)
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_UTC)
+    @Column(name = "last_assessed_at")
+    private Instant lastAssessedAt;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_UTC)
+    @Column(name = "verdict_valid_until")
+    private Instant verdictValidUntil;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_UTC)
+    @Column(name = "next_scan_at")
+    private Instant nextScanAt;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "url_tags", joinColumns = @JoinColumn(name = "url_id"))
@@ -172,6 +202,18 @@ public class UrlEntity {
     public LinkStatus getStatus() { return status; }
 
     public void setStatus(LinkStatus status) { this.status = status; }
+
+    public SecurityState getSecurityState() { return securityState; }
+
+    public long getSecurityVersion() { return securityVersion; }
+
+    public int getDestinationVersion() { return destinationVersion; }
+
+    public Instant getLastAssessedAt() { return lastAssessedAt; }
+
+    public Instant getVerdictValidUntil() { return verdictValidUntil; }
+
+    public Instant getNextScanAt() { return nextScanAt; }
 
     public Set<String> getTags() { return tags; }
 
