@@ -209,6 +209,12 @@
 			<artifactId>jsoup</artifactId>
 			<version>1.24.1</version>
 		</dependency>
+		<!-- SafeUrlFetcher connects only to the addresses its SSRF guard resolved (a DnsResolver hook);
+		     jsoup only parses. Version managed by Spring Boot. ADR 0032. -->
+		<dependency>
+			<groupId>org.apache.httpcomponents.client5</groupId>
+			<artifactId>httpclient5</artifactId>
+		</dependency>
 
 		<!-- Approximate unique-visitor sketches for the future analytics pipeline. -->
 		<dependency>

@@ -1,14 +1,29 @@
 package com.shunyalink.url;
 
 import com.shunyalink.util.InternalAddresses;
-import org.jsoup.Connection;
+import org.apache.hc.client5.http.DnsResolver;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.http.HttpHeaders;
+import org.apache.hc.core5.util.Timeout;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.parser.Parser;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
+import java.nio.charset.Charset;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
@@ -21,9 +36,11 @@ import java.util.function.Predicate;
  * redirects are followed manually so each hop is re-validated (a public page redirecting to
  * 169.254.169.254 is the classic bypass).
  *
- * <p>Known limitation: Jsoup resolves the host again when connecting, so a DNS-rebinding attacker
- * who flips the record between the check and the connection is not covered. Closing that requires
- * connecting to the validated IP directly.
+ * <p>DNS rebinding is closed (ADR 0032): the HTTP client resolves hosts only through {@link GuardedDns},
+ * which applies the same address check and hands the connection exactly the addresses it approved. A
+ * second lookup can't swap in an internal address between the check and the connect. TLS still
+ * verifies the certificate against the hostname, because only name-to-address resolution is replaced.
+ * Jsoup only parses the bytes.
  */
 @Component
 public class SafeUrlFetcher {
@@ -58,29 +75,104 @@ public class SafeUrlFetcher {
 
     public Document fetch(String url, int timeoutMs) throws IOException {
         URI current = validate(url);
-        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
-            Connection.Response response = Jsoup.connect(current.toString())
-                    .userAgent(USER_AGENT)
-                    .timeout(timeoutMs)
-                    .maxBodySize(MAX_BODY_BYTES)
-                    .followRedirects(false)
-                    .ignoreHttpErrors(true)
-                    // Without this, an "application/xml" response makes jsoup switch to its XML parser:
-                    // the remote server would choose the parser. Previews only need HTML metadata, and the
-                    // XML tree builder had a memory-exhaustion flaw (CVE-2026-75140).
-                    .parser(Parser.htmlParser())
-                    .execute();
-            int status = response.statusCode();
-            if (status >= 300 && status < 400 && response.hasHeader("Location")) {
-                current = validate(resolveRedirect(current, response.header("Location")));
-                continue;
+        try (CloseableHttpClient client = newClient(timeoutMs)) {
+            for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+                URI requested = current;
+                HttpGet get = new HttpGet(requested);
+                get.setHeader(HttpHeaders.USER_AGENT, USER_AGENT);
+                Hop result = client.execute(get, response -> readHop(requested, response));
+                if (result.redirect() == null) {
+                    return result.document();
+                }
+                current = validate(resolveRedirect(requested, result.redirect()));
             }
-            if (status >= 400) {
-                throw new IOException("HTTP " + status + " from " + current.getHost());
-            }
-            return response.parse();
+        } catch (GuardedDns.BlockedAddress e) {
+            throw new BlockedUrlException(e.getMessage());
         }
         throw new IOException("Too many redirects (max " + MAX_REDIRECTS + ")");
+    }
+
+    /** One response: either a redirect target to validate next, or the parsed page. */
+    private record Hop(String redirect, Document document) { }
+
+    private static Hop readHop(URI requested, ClassicHttpResponse response) throws IOException {
+        int status = response.getCode();
+        Header location = response.getFirstHeader(HttpHeaders.LOCATION);
+        if (status >= 300 && status < 400 && location != null) {
+            return new Hop(location.getValue(), null);
+        }
+        if (status >= 400) {
+            throw new IOException("HTTP " + status + " from " + requested.getHost());
+        }
+        HttpEntity entity = response.getEntity();
+        if (entity == null) {
+            return new Hop(null, Document.createShell(requested.toString()));
+        }
+        ContentType contentType = ContentType.parseLenient(entity.getContentType());
+        Charset charset = contentType == null ? null : contentType.getCharset(); // null: jsoup reads <meta charset>
+        byte[] body;
+        try (InputStream in = entity.getContent()) {
+            body = in.readNBytes(MAX_BODY_BYTES); // the rest is never read: a cap, also on decompressed size
+        }
+        // Always the HTML parser: an "application/xml" response must not let the remote server choose
+        // jsoup's XML parser (previews only need HTML metadata; its tree builder had CVE-2026-75140).
+        return new Hop(null, Jsoup.parse(new ByteArrayInputStream(body), charset == null ? null : charset.name(),
+                requested.toString(), Parser.htmlParser()));
+    }
+
+    private CloseableHttpClient newClient(int timeoutMs) {
+        Timeout timeout = Timeout.ofMilliseconds(timeoutMs);
+        return HttpClients.custom()
+                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                        .setDnsResolver(new GuardedDns(resolver, addressBlocked))
+                        .setDefaultConnectionConfig(ConnectionConfig.custom()
+                                .setConnectTimeout(timeout).setSocketTimeout(timeout).build())
+                        .build())
+                .setDefaultRequestConfig(RequestConfig.custom().setResponseTimeout(timeout).build())
+                .disableRedirectHandling() // each hop is validated above
+                .disableCookieManagement()
+                .disableAutomaticRetries()
+                .disableAuthCaching()
+                .build(); // no useSystemProperties(): no proxy from the environment
+    }
+
+    /**
+     * The only way the HTTP client turns a hostname into addresses. Every address must pass the guard,
+     * and the connection gets exactly these, so the checked address is the connected address.
+     */
+    static final class GuardedDns implements DnsResolver {
+
+        /** An UnknownHostException, because that is what a DnsResolver may throw. */
+        static final class BlockedAddress extends UnknownHostException {
+            BlockedAddress(String message) {
+                super(message);
+            }
+        }
+
+        private final HostResolver resolver;
+        private final Predicate<InetAddress> addressBlocked;
+
+        GuardedDns(HostResolver resolver, Predicate<InetAddress> addressBlocked) {
+            this.resolver = resolver;
+            this.addressBlocked = addressBlocked;
+        }
+
+        @Override
+        public InetAddress[] resolve(String host) throws UnknownHostException {
+            String bare = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+            InetAddress[] addresses = resolver.resolve(bare);
+            for (InetAddress address : addresses) {
+                if (addressBlocked.test(address)) {
+                    throw new BlockedAddress("URL resolves to an internal address");
+                }
+            }
+            return addresses;
+        }
+
+        @Override
+        public String resolveCanonicalHostname(String host) {
+            return host; // never needed for plain http(s); no reverse lookups
+        }
     }
 
     URI validate(String url) throws BlockedUrlException {
