@@ -42,3 +42,19 @@ one thing across the codebase.
   Verified after deploy by checking that a real click is geolocated to the right country.
 - (−) An IPv6 client controls a whole /64 and can rotate addresses; keying IPv6 limits by /64 is a
   possible next step.
+
+## Update (Dec 2, 2026): IPv6 rate limits count per /64
+
+The next step named above is done (LinkGuard plan PR 1b). `ClientIpResolver.rateLimitSubject` is what every rate-limit
+key now counts by:
+- the client's IPv4 address, in canonical form, so `::ffff:203.0.113.7` and `203.0.113.7` share one budget;
+- or, for IPv6, the client's /64 network.
+
+Analytics still records the full address (`resolve`).
+
+- **Why /64:** a subscriber is normally assigned at least a /64, so it's the IPv6 equivalent of one IPv4 address
+  behind NAT. Counting per address let one client rotate through 2^64 addresses.
+- **Red → green:** 10 shortens from different addresses in `2001:db8:1:2::/64`, then an 11th. Before, it was `200`;
+  now it's `429`. A neighbouring /64 still gets `200`.
+- **Trade-off:** a provider that puts several subscribers in one /64 would make them share a budget. That's rare, and
+  it's the same trade-off IPv4 NAT already makes.
