@@ -35,6 +35,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0028](0028-spring-boot-4-upgrade-proven-by-tests.md) | Spring Boot 4.1 as a version bump on its own, proven by the tests rather than by the compiler | Accepted |
 | [0029](0029-public-responses-are-allowlists.md) | Public responses are allowlists (a protected link's destination leaked through the public profile) | Accepted |
 | [0030](0030-links-work-at-once-ai-check-after-creation.md) | A link works at once; the AI check runs after it exists, and can block it | Accepted |
+| [0031](0031-linkguard-in-the-monolith-with-a-postgres-job-queue.md) | LinkGuard lives in the monolith, and its work runs on a PostgreSQL job queue | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.
