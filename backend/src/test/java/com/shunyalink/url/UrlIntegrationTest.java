@@ -147,6 +147,27 @@ class UrlIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void anonymousShorten_rotatingIpv6AddressesInOneSlash64_isStillOneClient() throws Exception {
+        // One IPv6 subscriber typically gets a whole /64 (2^64 addresses), so a per-address key is no limit
+        // at all: every request can come from a new address. The /64 is the client, as one IPv4 address is.
+        for (int i = 1; i <= 10; i++) {
+            shortenFrom("2001:db8:1:2::" + Integer.toHexString(i)).andExpect(status().isOk());
+        }
+        shortenFrom("2001:db8:1:2:ffff:ffff:ffff:ff").andExpect(status().isTooManyRequests());
+        // The neighbouring /64 is a different subscriber and keeps its own budget
+        shortenFrom("2001:db8:1:3::1").andExpect(status().isOk());
+    }
+
+    private ResultActions shortenFrom(String clientIp) throws Exception {
+        ShortenRequest request = new ShortenRequest();
+        request.setLongUrl("https://example.com/v6");
+        return mockMvc.perform(post("/api/v1/url/shorten")
+                .header("X-Forwarded-For", clientIp)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)));
+    }
+
+    @Test
     void twoIdenticalAnonymousShortensAtOnce_bothGetTheSameLink_andNoPreviewIsQueuedForALinkThatWasRolledBack()
             throws Exception {
         // Production, Nov 20: two requests for the same URL both saw "no link yet". The unique index rejected the
