@@ -23,9 +23,10 @@ mkdir -p "$out"
 
 K6_IMAGE=grafana/k6:1.0.0
 export COMPOSE_PROJECT_NAME=lgbaseline
-export DB_USERNAME=lt DB_PASSWORD JWT_SECRET ENCRYPTION_SECRET LINK_PASSWORD_KEY
+export DB_USERNAME=lt DB_PASSWORD JWT_SECRET ENCRYPTION_SECRET LINK_PASSWORD_KEY SHORTCODE_SECRET
 DB_PASSWORD=$(openssl rand -hex 12); JWT_SECRET=$(openssl rand -hex 32)
 ENCRYPTION_SECRET=$(openssl rand -hex 16); LINK_PASSWORD_KEY=$(openssl rand -base64 32)
+SHORTCODE_SECRET=$(openssl rand -hex 32)
 compose_file="$(hostpath "$here")/compose.yml"
 dc() { docker compose -f "$compose_file" "$@"; }
 trap 'dc down -v --remove-orphans >/dev/null 2>&1 || true' EXIT
