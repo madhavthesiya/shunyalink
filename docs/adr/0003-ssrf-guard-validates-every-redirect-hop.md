@@ -37,3 +37,10 @@ A blocked URL is not retried by the fallback scraper. It is the only class allow
   to the already-validated IP (custom socket factory) or an egress proxy.
 - (−) Sites on non-standard ports (e.g. `:8080`) no longer get automatic titles. Acceptable: titles
   are a convenience and the link itself still works.
+
+## Update (Dec 2, 2026): DNS rebinding closed
+
+The rebinding limitation above is closed by [ADR 0032](0032-connect-only-to-the-address-the-guard-checked.md).
+The fetch now goes through Apache HttpClient 5, whose only DNS resolver is the guard itself, so the address that was
+checked is the address that gets connected to. A test reproduces the attack (public at check time, loopback at connect
+time): it reached the internal server before the fix and is refused after it.
