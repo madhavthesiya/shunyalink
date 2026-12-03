@@ -117,3 +117,7 @@ The AI check is no longer a task on the in-memory async pool, which a restart lo
 - `shunyalink.phishing.reviews` is replaced by `shunyalink.linkguard.scan.jobs{outcome}`.
   `shunyalink.phishing.checks` and `shunyalink.links.flagged{source=ai}` stay.
 - Part 2 (the daily Safe Browsing re-check) is unchanged; it moves to due-time scheduling in plan PR 9.
+
+## Update (Dec 3, 2026): the delayed double delete is gone
+
+A cached redirect is now re-checked after a minute (ADR 0038), so the second, delayed delete in point 5 isn't needed.
