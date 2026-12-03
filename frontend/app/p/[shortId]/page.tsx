@@ -7,7 +7,7 @@ import { Lock, ArrowRight, Loader2, AlertCircle, Eye, EyeOff } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+import { api } from "@/lib/api";
 
 export default function PasswordPage() {
   const { shortId } = useParams();
@@ -25,29 +25,10 @@ export default function PasswordPage() {
     setError("");
 
     try {
-      const response = await fetch(`${API_URL}/api/v1/url/resolve/${shortId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        // Redirect to the actual destination
-        window.location.href = data.longUrl;
-      } else if (response.status === 429) {
-        setError("Too many attempts. Please wait a minute and try again.");
-      } else if (response.status === 410) {
-        setError("This link has expired.");
-      } else if (response.status === 403) {
-        setError("This link was blocked: our safety checks flagged its destination as unsafe.");
-      } else if (response.status === 404) {
-        setError("This link doesn't exist.");
-      } else {
-        setError("Incorrect password. Please try again.");
-      }
+      const link = await api<{ longUrl: string }>(`/api/v1/url/resolve/${shortId}`, { method: "POST", json: { password } });
+      window.location.href = link.longUrl;
     } catch (err) {
-      setError("Failed to verify password. Please check your connection.");
+      setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setIsLoading(false);
     }

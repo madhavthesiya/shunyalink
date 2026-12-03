@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "api-types": "openapi-typescript openapi.json -o lib/api-types.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -48,6 +49,7 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.5",
     "jsdom": "31.0.1",
+    "openapi-typescript": "7.13.0",
     "playwright-core": "1.65.1",
     "postcss": "^8.5",
     "tailwindcss": "^4.2.0",

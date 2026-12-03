@@ -2,22 +2,44 @@
   "app/[username]/_client.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
+    },
+    "no-restricted-globals": {
+      "count": 2
+    }
+  },
+  "app/[username]/page.tsx": {
+    "no-restricted-globals": {
+      "count": 1
     }
   },
   "app/cp/[username]/_client.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
+    },
+    "no-restricted-globals": {
+      "count": 2
+    }
+  },
+  "app/cp/[username]/page.tsx": {
+    "no-restricted-globals": {
+      "count": 1
     }
   },
   "app/dashboard/insights/[shortId]/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     },
+    "no-restricted-globals": {
+      "count": 2
+    },
     "react-hooks/immutability": {
       "count": 1
     }
   },
   "app/dashboard/page.tsx": {
+    "no-restricted-globals": {
+      "count": 22
+    },
     "react-hooks/immutability": {
       "count": 3
     },
@@ -26,8 +48,16 @@
     }
   },
   "app/page.tsx": {
+    "no-restricted-globals": {
+      "count": 2
+    },
     "react-hooks/set-state-in-effect": {
       "count": 1
+    }
+  },
+  "components/bio-links-reorder.tsx": {
+    "no-restricted-globals": {
+      "count": 2
     }
   },
   "components/cp/AtCoderWidget.tsx": {
@@ -55,12 +85,23 @@
       "count": 1
     }
   },
+  "components/cp/RoastWidget.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
   "components/dashboard/dashboard-import-modal.tsx": {
+    "no-restricted-globals": {
+      "count": 2
+    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
   "components/edit-metadata-modal.tsx": {
+    "no-restricted-globals": {
+      "count": 5
+    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
@@ -71,21 +112,33 @@
     }
   },
   "components/qr-modal.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
   "components/shortener-form.tsx": {
+    "no-restricted-globals": {
+      "count": 3
+    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
   "components/stats-modal.tsx": {
+    "no-restricted-globals": {
+      "count": 3
+    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
   "components/user-profile-settings.tsx": {
+    "no-restricted-globals": {
+      "count": 9
+    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }

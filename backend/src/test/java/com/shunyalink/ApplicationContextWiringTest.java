@@ -33,7 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 + "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration,"
                 + "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration,"
                 + "org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration",
-        "app.scheduling.enabled=false"
+        "app.scheduling.enabled=false",
+        "springdoc.writer-with-order-by-keys=true" // a stable order, so updating openapi.json shows only real changes
 })
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
@@ -64,6 +65,21 @@ class ApplicationContextWiringTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    /**
+     * The frontend's types are generated from this file (ADR 0037), so an API change that isn't in it would break pages
+     * with no warning. To update it: run this test with -Dopenapi.update=true, then "npm run api-types" in frontend/.
+     */
+    @Test
+    void theApiDescription_isTheOneTheFrontendsTypesComeFrom() throws Exception {
+        var json = tools.jackson.databind.json.JsonMapper.shared();
+        var current = json.readTree(mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString());
+        var committed = java.nio.file.Path.of("../frontend/openapi.json");
+        if (Boolean.getBoolean("openapi.update")) {
+            java.nio.file.Files.writeString(committed, json.writerWithDefaultPrettyPrinter().writeValueAsString(current) + "\n");
+        }
+        assertThat(json.readTree(java.nio.file.Files.readString(committed))).isEqualTo(current);
+    }
 
     @Test
     void applicationContextStarts() {

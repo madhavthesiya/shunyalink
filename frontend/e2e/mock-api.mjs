@@ -30,6 +30,9 @@ http.createServer((req, res) => {
   if (req.method === "OPTIONS") return res.writeHead(204).end();
   const { pathname } = new URL(req.url, "http://mock");
   if (pathname === "/api/v1/profile/outage") return res.writeHead(503).end();
+  if (pathname === "/api/v1/url/resolve/Pd3Lw8t") {
+    return res.writeHead(401, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 401, detail: "Incorrect password" }));
+  }
   const body = routes[`${req.method} ${pathname}`];
   res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body ?? { title: "Not Found", status: 404, message: "Not found" }));

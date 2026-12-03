@@ -1,3 +1,6 @@
 # Shell scripts must keep LF endings on every checkout. With core.autocrlf=true (the Git for Windows
 # default), they were checked out with CRLF, and bash then fails on the carriage returns.
 *.sh text eol=lf
+# Generated: CI compares it byte for byte
+frontend/lib/api-types.ts text eol=lf
+frontend/openapi.json text eol=lf

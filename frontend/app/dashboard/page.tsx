@@ -31,6 +31,8 @@ import { DashboardLinksPanel } from "@/components/dashboard/dashboard-links-pane
 import type { DashboardUrlData } from "@/components/dashboard/types";
 
 import { SystemStatus } from "@/components/dashboard/system-status";
+import { api } from "@/lib/api";
+import { endSession } from "@/lib/session";
 import { API_URL } from "@/lib/site";
 
 interface ShortenResponse {
@@ -248,19 +250,11 @@ function DashboardContent() {
 
   const handleLogout = async () => {
     try {
-      const token = localStorage.getItem("authToken");
-      if (token) {
-        await fetch(`${API_URL}/api/v1/auth/logout`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      }
+      await api("/api/v1/auth/logout", { method: "POST", auth: true });
     } catch (err) {
       console.error("Logout error:", err);
     } finally {
-      localStorage.removeItem("authToken");
-      localStorage.removeItem("userEmail");
-      localStorage.removeItem("userName");
+      endSession();
       router.push("/login");
     }
   };

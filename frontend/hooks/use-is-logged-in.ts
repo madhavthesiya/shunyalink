@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { getToken } from "@/lib/session";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("storage", onChange); // logging in or out in another tab
@@ -9,7 +10,7 @@ const subscribe = (onChange: () => void) => {
 export function useIsLoggedIn() {
   return useSyncExternalStore(
     subscribe,
-    () => localStorage.getItem("authToken") !== null,
+    () => getToken() !== null,
     () => false,
   );
 }
