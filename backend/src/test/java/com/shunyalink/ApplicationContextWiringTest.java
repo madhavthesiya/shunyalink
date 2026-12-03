@@ -50,6 +50,8 @@ class ApplicationContextWiringTest {
     @MockitoBean
     private PasswordResetTokenRepository passwordResetTokenRepository;
     @MockitoBean
+    private com.shunyalink.safety.job.ScanJobRepository scanJobRepository;
+    @MockitoBean
     private RedisConnectionFactory redisConnectionFactory;
     @MockitoBean
     private StringRedisTemplate stringRedisTemplate;
