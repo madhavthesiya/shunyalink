@@ -70,6 +70,11 @@ class DbUrlServiceTest {
     @Mock
     private org.springframework.beans.factory.ObjectProvider<com.shunyalink.safety.job.ScanWorker> scanWorker;
 
+    /** The real gate (spied so Mockito injects it), only observing, as by default. */
+    @Spy
+    private com.shunyalink.safety.VisitorGate gate = new com.shunyalink.safety.VisitorGate(
+            com.shunyalink.safety.VisitorGate.Enforcement.OBSERVE, new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+
     private static final long SAVED_ID = 42L;
 
     /** What saveAndFlush does: the row exists, so the link has an id (the scan job references it). */

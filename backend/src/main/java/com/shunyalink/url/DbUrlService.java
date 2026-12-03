@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import com.shunyalink.exception.UnauthorizedException;
+import com.shunyalink.safety.VisitorGate;
 import com.shunyalink.security.LinkPasswordCipher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -41,7 +42,10 @@ public class DbUrlService implements UrlService {
     private final IdEncoder idEncoder;
     private final RedisTemplate<String, String> redisTemplate;
     private static final Logger log = LoggerFactory.getLogger(DbUrlService.class);
-    static final String BLOCKED_MESSAGE = "This link was blocked: our safety checks flagged its destination as unsafe.";
+    private static final Map<VisitorGate.Visit, String> STOPPED = Map.of(
+            VisitorGate.Visit.BLOCKED, "This link was blocked: our safety checks flagged its destination as unsafe.",
+            VisitorGate.Visit.CHECKING, "We're checking that this link's destination is safe. Try again in a few minutes.",
+            VisitorGate.Visit.DELAYED, "We couldn't finish checking this link's destination. Try again later.");
     private final com.shunyalink.analytics.GlobalStatsRepository globalStatsRepository;
     private final MetadataService metadataService;
     private final com.shunyalink.util.EncryptionUtils encryptionUtils;
@@ -52,6 +56,7 @@ public class DbUrlService implements UrlService {
     private final TransactionOperations transactions;
     private final com.shunyalink.cache.RedirectCache redirectCache;
     private final com.shunyalink.safety.job.ScanJobRepository scanJobs;
+    private final VisitorGate gate;
     private final org.springframework.beans.factory.ObjectProvider<com.shunyalink.safety.job.ScanWorker> scanWorker;
 
     public DbUrlService(UrlRepository urlRepository,
@@ -66,9 +71,10 @@ public class DbUrlService implements UrlService {
                         LinkPasswordCipher linkPasswordCipher,
                         TransactionOperations transactions,
                         com.shunyalink.cache.RedirectCache redirectCache,
-                        com.shunyalink.safety.job.ScanJobRepository scanJobs,
+                        com.shunyalink.safety.job.ScanJobRepository scanJobs, VisitorGate gate,
                         org.springframework.beans.factory.ObjectProvider<com.shunyalink.safety.job.ScanWorker> scanWorker) {
         this.scanJobs = scanJobs;
+        this.gate = gate;
         this.scanWorker = scanWorker;
         this.transactions = transactions;
         this.redirectCache = redirectCache;
@@ -318,9 +324,10 @@ public class DbUrlService implements UrlService {
         if (entity.getExpiryTime() != null && entity.getExpiryTime().isBefore(Instant.now())) {
             throw new GoneException("Short URL has expired");
         }
-        // The right password must not unlock a blocked destination either (3.4c)
-        if (entity.getStatus() == LinkStatus.FLAGGED) {
-            throw new com.shunyalink.exception.ForbiddenException(BLOCKED_MESSAGE);
+        // The right password must not lead past the safety decision either (3.4c, ADR 0038)
+        String stopped = STOPPED.get(gate.visit(entity.getStatus(), entity.getSecurityState()));
+        if (stopped != null) {
+            throw new com.shunyalink.exception.ForbiddenException(stopped);
         }
 
         String stored = entity.getPassword();
@@ -522,9 +529,10 @@ public class DbUrlService implements UrlService {
 
     @Override
     public List<UrlStatsResponse> getBioLinks(Long userId) {
-        // A public page: a blocked link is not listed at all (its owner still sees it, marked, in the dashboard)
+        // A public page: a link visitors can't open is not listed (its owner still sees it, marked, in the dashboard)
         List<UrlEntity> entities = urlRepository.findByUserIdAndShowOnBioTrueOrderByOrderIndexAscCreatedAtDesc(userId)
-                .stream().filter(link -> link.getStatus() == LinkStatus.ACTIVE).toList();
+                .stream()
+                .filter(link -> gate.decide(link.getStatus(), link.getSecurityState()) == VisitorGate.Visit.OPEN).toList();
         if (durableAnalyticsReader != null) {
             return List.copyOf(durableAnalyticsReader.summaries(entities).values());
         }

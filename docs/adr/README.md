@@ -42,6 +42,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0035](0035-policy-v1-deterministic-rules-ai-advisory.md) | Policy v1: deterministic first-match rules decide, and the AI is advisory | Accepted |
 | [0036](0036-design-tokens-on-tailwind-and-radix.md) | One design language through tokens, with old pages restyled by a bridge | Accepted |
 | [0037](0037-one-api-client-with-types-from-the-backend.md) | One way to call the backend, with types generated from it | Accepted |
+| [0038](0038-one-visitor-gate-and-a-cache-that-is-rechecked.md) | One gate for visitors, and a redirect cache that's re-checked every minute | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.

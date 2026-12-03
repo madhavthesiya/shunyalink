@@ -27,7 +27,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(RedirectController.class)
 @Import({SecurityConfig.class, ClientIpResolver.class, com.shunyalink.cache.RedisGuard.class,
-        com.shunyalink.cache.RedirectCache.class})
+        com.shunyalink.cache.RedirectCache.class, com.shunyalink.safety.VisitorGate.class,
+        io.micrometer.core.instrument.simple.SimpleMeterRegistry.class})
 class RedirectControllerTest {
 
     private static final String WHATSAPP_UA = "WhatsApp/2.23.20.0 A";
@@ -68,12 +69,39 @@ class RedirectControllerTest {
         when(redisTemplate.opsForValue()).thenReturn(mock(org.springframework.data.redis.core.ValueOperations.class));
     }
 
+    /** When the cached copy was read from PostgreSQL: now, unless a test says otherwise. */
+    private long readAt = System.currentTimeMillis();
+
+    @Test
+    void aMinuteOldCopy_isCheckedAgain_butKeepsWorkingWhileTheDatabaseIsDown() throws Exception {
+        readAt = System.currentTimeMillis() - 61_000;
+        cached("hot", "https://example.com/hot", false, "Hot");
+        when(redisTemplate.opsForValue().setIfAbsent(anyString(), anyString(), org.mockito.ArgumentMatchers.<java.time.Duration>notNull())).thenReturn(true);
+        when(urlRepository.findByShortId("hot")).thenThrow(new org.springframework.transaction.CannotCreateTransactionException("pool timed out"));
+
+        mockMvc.perform(get("/hot")).andExpect(header().string("Location", "https://example.com/hot"));
+
+        verify(urlRepository).findByShortId("hot");
+    }
+
+    @Test
+    void aMinuteOldCopy_isCheckedByOneRequest_theOthersDontAllAskTheDatabase() throws Exception {
+        readAt = System.currentTimeMillis() - 61_000;
+        cached("hot", "https://example.com/hot", false, "Hot");
+        when(redisTemplate.opsForValue().setIfAbsent(anyString(), anyString(), org.mockito.ArgumentMatchers.<java.time.Duration>notNull())).thenReturn(false); // another request is on it
+
+        mockMvc.perform(get("/hot")).andExpect(header().string("Location", "https://example.com/hot"));
+
+        verifyNoInteractions(urlRepository);
+    }
+
     private void cached(String shortId, String longUrl, boolean hasPassword, String title) {
         cached(shortId, longUrl, hasPassword, title, "ACTIVE");
     }
 
     private void cached(String shortId, String longUrl, boolean hasPassword, String title, String status) {
         when(hashOps.entries("url:entity:" + shortId)).thenReturn(Map.of(
+                "securityState", "LEGACY", "readAt", String.valueOf(readAt),
                 "urlId", "42",
                 "longUrl", longUrl,
                 "hasPassword", String.valueOf(hasPassword),
@@ -179,6 +207,7 @@ class RedirectControllerTest {
     @Test
     void redirect_expiredLink_returns410() throws Exception {
         UrlEntity entity = new UrlEntity("oldlink", "https://google.com", false);
+        org.springframework.test.util.ReflectionTestUtils.setField(entity, "id", 43L);
         entity.setExpiryTime(java.time.Instant.now().minus(java.time.Duration.ofDays(1)));
         when(urlRepository.findByShortId("oldlink")).thenReturn(Optional.of(entity));
 

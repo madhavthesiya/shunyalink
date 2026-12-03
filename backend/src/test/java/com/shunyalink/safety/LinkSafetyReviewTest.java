@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,7 +17,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -29,9 +27,7 @@ class LinkSafetyReviewTest {
     private final UrlRepository links = mock(UrlRepository.class);
     private final RedirectCache redirectCache = mock(RedirectCache.class);
     private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
-    /** The delayed second eviction, captured so the test decides when it runs. */
-    private final List<Runnable> laterEvictions = new ArrayList<>();
-    private final LinkSafetyReview review = new LinkSafetyReview(links, redirectCache, metrics, laterEvictions::add);
+    private final LinkSafetyReview review = new LinkSafetyReview(links, redirectCache, metrics);
 
     private double flagged(String source) {
         var counter = metrics.find("shunyalink.links.flagged").tag("source", source).counter();
@@ -39,17 +35,13 @@ class LinkSafetyReviewTest {
     }
 
     @Test
-    void flaggingALink_blocksIt_andDropsItsCachedRedirectNow_andAgainShortlyAfter() {
+    void flaggingALink_blocksIt_andDropsItsCachedRedirect() {
         when(links.block("evil")).thenReturn(1);
 
         assertThat(review.flag("evil", URL, "safe_browsing")).isTrue();
 
         verify(links).block("evil");
         verify(redirectCache).forgetQuietly("evil");
-        // A redirect that read the link just before the flag may still write a stale ACTIVE entry: evict once more
-        assertThat(laterEvictions).hasSize(1);
-        laterEvictions.getFirst().run();
-        verify(redirectCache, times(2)).forgetQuietly("evil");
         assertThat(flagged("safe_browsing")).isEqualTo(1);
     }
 
@@ -60,7 +52,6 @@ class LinkSafetyReviewTest {
         assertThat(review.flag("gone", URL, "safe_browsing")).isFalse();
 
         verify(redirectCache, never()).forgetQuietly("gone");
-        assertThat(laterEvictions).isEmpty();
     }
 
     @Test
@@ -69,8 +60,6 @@ class LinkSafetyReviewTest {
 
         verifyNoInteractions(links); // the queue already wrote the state, fenced
         verify(redirectCache).forgetQuietly("evil");
-        laterEvictions.getFirst().run();
-        verify(redirectCache, times(2)).forgetQuietly("evil");
         assertThat(flagged("ai")).isEqualTo(1);
     }
 
@@ -79,7 +68,6 @@ class LinkSafetyReviewTest {
         review.published(job("fine"), verdict(SecurityState.ALLOWED));
 
         verifyNoInteractions(links, redirectCache);
-        assertThat(laterEvictions).isEmpty();
     }
 
     private static ClaimedJob job(String shortId) {

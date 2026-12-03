@@ -6,6 +6,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +18,9 @@ import java.util.concurrent.ThreadLocalRandom;
  *
  * <ul>
  *   <li>{@code url:entity:{shortId}}: a hash of the fields a redirect needs. PostgreSQL stays the source of truth.
- *       It lives 24 h ± 30 min, so links cached together (a warmup, a viral moment) don't all expire at once.</li>
+ *       It lives 24 h ± 30 min, so links cached together (a warmup, a viral moment) don't all expire at once. It's
+ *       trusted for {@link #FRESH_FOR} after PostgreSQL was read, then checked again: a block takes effect within about
+ *       a minute even if the message that drops the entry is lost (ADR 0038).</li>
  *   <li>{@code url:404:{shortId}}: "PostgreSQL had no such link a moment ago", kept 60 s. Scanning for or
  *       mistyping short links is then one query per ID per minute, not one per request.</li>
  * </ul>
@@ -32,6 +35,9 @@ public class RedirectCache {
     static final Duration TTL = Duration.ofHours(24);
     static final long JITTER_SECONDS = 30 * 60;
     static final Duration MISSING_TTL = Duration.ofSeconds(60);
+    static final Duration FRESH_FOR = Duration.ofSeconds(60);
+    static final String REFRESHING = "url:refresh:";
+    static final Duration REFRESH_TTL = Duration.ofSeconds(5);
 
     private final RedisTemplate<String, String> redis;
     private final RedisGuard guard;
@@ -56,19 +62,35 @@ public class RedirectCache {
         guard.run(() -> redis.opsForValue().set(MISSING + shortId, "1", MISSING_TTL));
     }
 
-    /** Best-effort: if it fails, the next redirect reads PostgreSQL again. */
-    public void storeQuietly(UrlEntity link) {
-        guard.run(() -> store(link));
+    /** True while the entry may be used without asking PostgreSQL. Entries from before this rule have no time: not fresh. */
+    public boolean isFresh(Map<Object, Object> entries) {
+        return entries.get("readAt") instanceof String readAt
+                && System.currentTimeMillis() - Long.parseLong(readAt) < FRESH_FOR.toMillis();
+    }
+
+    /**
+     * True for the one request that should re-read a link whose entry is no longer fresh. The others keep using the entry
+     * meanwhile: a popular link must not send all its clicks to a 2-connection pool at once, every minute.
+     */
+    public boolean claimRefresh(String shortId) {
+        return guard.call(() -> !Boolean.FALSE.equals(redis.opsForValue().setIfAbsent(REFRESHING + shortId, "1", REFRESH_TTL)), () -> true);
+    }
+
+    /** Best-effort: if it fails, the next redirect reads PostgreSQL again. {@code readAt} is when that read began. */
+    public void storeQuietly(UrlEntity link, Instant readAt) {
+        guard.run(() -> store(link, readAt));
     }
 
     /** Throws on a Redis failure, for callers that stop at the first one (the startup warmup). */
-    public void store(UrlEntity link) {
+    public void store(UrlEntity link, Instant readAt) {
         String key = ENTRY + link.getShortId();
         Map<String, String> fields = new HashMap<>();
         fields.put("urlId", link.getId().toString());
         fields.put("longUrl", link.getLongUrl());
         fields.put("hasPassword", String.valueOf(link.getPassword() != null));
         fields.put("status", link.getStatus().name()); // a FLAGGED link must stay blocked from the cache too (3.4c)
+        fields.put("securityState", link.getSecurityState().name());
+        fields.put("readAt", String.valueOf(readAt.toEpochMilli()));
         fields.put("title", link.getTitle() != null ? link.getTitle() : "");
         fields.put("expiryTime", link.getExpiryTime() != null ? com.shunyalink.util.UtcTimes.format(link.getExpiryTime()) : ""); // same text as before: rollback-safe
         redis.opsForHash().putAll(key, fields);

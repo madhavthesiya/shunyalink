@@ -9,12 +9,7 @@ import com.shunyalink.url.UrlRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.concurrent.TimeUnit;
 
 /**
  * What happens when a link is found unsafe after it was created (roadmap 3.4c), whoever found it:
@@ -32,24 +27,15 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class LinkSafetyReview implements ScanPublicationListener {
     private static final Logger log = LoggerFactory.getLogger(LinkSafetyReview.class);
-    static final long SECOND_EVICTION_DELAY_SECONDS = 5;
 
     private final UrlRepository links;
     private final RedirectCache redirectCache;
     private final MeterRegistry metrics;
-    private final Executor secondEviction;
 
-    @Autowired
     public LinkSafetyReview(UrlRepository links, RedirectCache redirectCache, MeterRegistry metrics) {
-        this(links, redirectCache, metrics,
-                CompletableFuture.delayedExecutor(SECOND_EVICTION_DELAY_SECONDS, TimeUnit.SECONDS));
-    }
-
-    LinkSafetyReview(UrlRepository links, RedirectCache redirectCache, MeterRegistry metrics, Executor secondEviction) {
         this.links = links;
         this.redirectCache = redirectCache;
         this.metrics = metrics;
-        this.secondEviction = secondEviction;
     }
 
     /**
@@ -85,9 +71,8 @@ public class LinkSafetyReview implements ScanPublicationListener {
         metrics.counter("shunyalink.links.flagged", "source", source).increment();
         log.warn("Link flagged after creation: shortId={} host={} source={}",
                 LogSafe.value(shortId), LogSafe.host(url), source);
-        // A redirect that read the link just before the block can still be writing its cache entry. Drop the entry
-        // now, and again a few seconds later, so a stale ACTIVE copy cannot keep redirecting for the cache's 24 hours.
+        // At once for nearly everyone. If this is lost, or a redirect is just writing an older copy, the cache re-checks the
+        // link within a minute anyway (RedirectCache.FRESH_FOR).
         redirectCache.forgetQuietly(shortId);
-        secondEviction.execute(() -> redirectCache.forgetQuietly(shortId));
     }
 }
