@@ -598,6 +598,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/url/{shortId}/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See a link's safety
+         * @description Its state, whether a check is running, and the latest checks.
+         */
+        get: operations["security"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/url/{shortId}/security/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a link again
+         * @description Up to 5 times a day per link and 20 per account. While a check is waiting or running, this changes nothing.
+         */
+        post: operations["recheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/url/{shortId}/tags": {
         parameters: {
             query?: never;
@@ -650,12 +690,25 @@ export interface components {
         BioVisibilityRequest: {
             showOnBio: boolean;
         };
+        Check: {
+            /** Format: date-time */
+            checkedAt?: string;
+            reasons?: string[];
+            /** @enum {string} */
+            result?: "LEGACY" | "PENDING" | "ALLOWED" | "REVIEW" | "BLOCKED" | "UNKNOWN";
+        };
         EmailRequest: {
             /** Format: email */
             email: string;
         };
         GoogleTokenRequest: {
             idToken: string;
+        };
+        LinkSecurity: {
+            checking?: boolean;
+            checks?: components["schemas"]["Check"][];
+            /** @enum {string} */
+            state?: "LEGACY" | "PENDING" | "ALLOWED" | "REVIEW" | "BLOCKED" | "UNKNOWN";
         };
         LoginRequest: {
             /** Format: email */
@@ -1278,6 +1331,7 @@ export interface operations {
             query: {
                 userId: number;
                 search?: string;
+                blocked?: boolean;
                 pageable: components["schemas"]["Pageable"];
             };
             header?: never;
@@ -1566,6 +1620,54 @@ export interface operations {
                     "*/*": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    security: {
+        parameters: {
+            query: {
+                userId: number;
+            };
+            header?: never;
+            path: {
+                shortId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LinkSecurity"];
+                };
+            };
+        };
+    };
+    recheck: {
+        parameters: {
+            query: {
+                userId: number;
+            };
+            header?: never;
+            path: {
+                shortId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LinkSecurity"];
                 };
             };
         };

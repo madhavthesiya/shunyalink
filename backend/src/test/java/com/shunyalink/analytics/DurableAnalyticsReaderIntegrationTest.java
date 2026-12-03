@@ -100,7 +100,7 @@ class DurableAnalyticsReaderIntegrationTest extends BaseIntegrationTest {
     void allSurfacesIgnoreLegacyCountersAndEnforceOwnership() {
         redis.opsForHash().put("analytics:click_counts", alias, "99");
         assertThat(service.getStats(alias, owner, 0).getClickCount()).isEqualTo(4);
-        assertThat(service.getMyLinks(owner, null, PageRequest.of(0, 10)).getContent().getFirst().getClickCount()).isEqualTo(4);
+        assertThat(service.getMyLinks(owner, null, false, PageRequest.of(0, 10)).getContent().getFirst().getClickCount()).isEqualTo(4);
         assertThat(concrete.getBioLinks(owner).getFirst().getClickCount()).isEqualTo(4);
         assertThatThrownBy(() -> service.getStats(alias, owner + 10_000, 0))
                 .isInstanceOf(com.shunyalink.exception.NotFoundException.class);
@@ -110,6 +110,6 @@ class DurableAnalyticsReaderIntegrationTest extends BaseIntegrationTest {
     void readsAreRefusedUntilACollectionIsEstablished() {
         jdbc.update("UPDATE analytics_pipeline_state SET collection_started_at=NULL, collection_id=NULL WHERE id=1");
         assertThatThrownBy(() -> service.getStats(alias, owner, 0)).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> service.getMyLinks(owner, null, PageRequest.of(0, 10))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.getMyLinks(owner, null, false, PageRequest.of(0, 10))).isInstanceOf(IllegalStateException.class);
     }
 }

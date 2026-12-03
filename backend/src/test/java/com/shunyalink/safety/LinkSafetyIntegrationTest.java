@@ -260,7 +260,7 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("paypa1-login");
 
-        assertThat(urls.getMyLinks(owner, null, PageRequest.of(0, 10)).getContent())
+        assertThat(urls.getMyLinks(owner, null, false, PageRequest.of(0, 10)).getContent())
                 .singleElement()
                 .satisfies(link -> {
                     assertThat(link.getStatus()).isEqualTo(LinkStatus.FLAGGED);

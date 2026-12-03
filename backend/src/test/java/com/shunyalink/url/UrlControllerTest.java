@@ -451,7 +451,7 @@ class UrlControllerTest {
         mockMvc.perform(get("/api/v1/url/my-links").param("size", "100000").with(asUser(OWNER_ID)))
                 .andExpect(status().isOk());
 
-        verify(urlService).getMyLinks(eq(OWNER_ID), any(),
+        verify(urlService).getMyLinks(eq(OWNER_ID), any(), eq(false),
                 argThat((org.springframework.data.domain.Pageable page) -> page.getPageSize() == 200));
     }
 

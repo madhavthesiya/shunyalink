@@ -475,12 +475,13 @@ public class DbUrlService implements UrlService {
     }
 
     @Override
-    public Page<UrlStatsResponse> getMyLinks(Long userId, String search, Pageable pageable) {
+    public Page<UrlStatsResponse> getMyLinks(Long userId, String search, boolean onlyBlocked, Pageable pageable) {
+        List<LinkStatus> statuses = onlyBlocked ? List.of(LinkStatus.FLAGGED) : List.of(LinkStatus.values());
         Page<UrlEntity> entities;
         if (search != null && !search.trim().isEmpty()) {
-            entities = urlRepository.searchByUserIdAndKeyword(userId, search.trim(), pageable);
+            entities = urlRepository.searchByUserIdAndKeyword(userId, search.trim(), statuses, pageable);
         } else {
-            entities = urlRepository.findByUserId(userId, pageable);
+            entities = urlRepository.findByUserIdAndStatusIn(userId, statuses, pageable);
         }
         if (durableAnalyticsReader != null) {
             var summaries = durableAnalyticsReader.summaries(entities.getContent());

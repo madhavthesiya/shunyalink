@@ -1,5 +1,6 @@
 package com.shunyalink.safety.job;
 
+import com.shunyalink.safety.LinkSecurity;
 import com.shunyalink.safety.SecurityState;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -12,6 +13,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -69,6 +71,37 @@ public class ScanJobRepository {
                 SELECT id, destination_version, ? FROM urls WHERE id = ?
                 ON CONFLICT (url_id, destination_version) WHERE state IN ('QUEUED', 'RUNNING') DO NOTHING
                 """, trigger.name(), urlId) == 1;
+    }
+
+    /** {@link #enqueue(long, ScanTrigger)}, for a caller that knows the link by its address. */
+    public boolean enqueue(String shortId, ScanTrigger trigger) {
+        return jdbc.query("SELECT id FROM urls WHERE short_id = ?", (rs, row) -> rs.getLong(1), shortId).stream()
+                .anyMatch(id -> enqueue(id, trigger));
+    }
+
+    /**
+     * A link's safety as its owner sees it; empty if this user has no such link. The state and "is a check running" come from
+     * one statement: read separately, a check finishing in between would look like a finished check with the old state, and
+     * a page that then stops asking would keep it.
+     */
+    public Optional<LinkSecurity> securityOf(String shortId, long ownerId) {
+        return jdbc.query("""
+                SELECT u.id, u.security_state,
+                       EXISTS (SELECT 1 FROM link_scan_job j WHERE j.url_id = u.id AND j.state IN ('QUEUED', 'RUNNING')) AS checking
+                  FROM urls u WHERE u.short_id = ? AND u.user_id = ?
+                """, (rs, row) -> new LinkSecurity(SecurityState.valueOf(rs.getString("security_state")),
+                        rs.getBoolean("checking"), recentChecks(rs.getLong("id"))), shortId, ownerId).stream().findFirst();
+    }
+
+    private List<LinkSecurity.Check> recentChecks(long urlId) {
+        return jdbc.query("""
+                SELECT j.finished_at, COALESCE(r.decision, 'UNKNOWN') AS result, COALESCE(r.reason_codes, '[]') AS reasons
+                  FROM link_scan_job j LEFT JOIN link_scan_result r ON r.job_id = j.id
+                 WHERE j.url_id = ? AND j.state IN ('SUCCEEDED', 'FAILED')
+                 ORDER BY j.finished_at DESC, j.id DESC LIMIT 20
+                """, (rs, row) -> new LinkSecurity.Check(rs.getObject("finished_at", OffsetDateTime.class).toInstant(),
+                        SecurityState.valueOf(rs.getString("result")),
+                        List.of(JSON.readValue(rs.getString("reasons"), String[].class))), urlId);
     }
 
     /**

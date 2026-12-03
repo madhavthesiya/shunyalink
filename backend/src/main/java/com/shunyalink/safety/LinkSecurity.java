@@ -1,0 +1,18 @@
+package com.shunyalink.safety;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * What an owner sees about a link's safety. Reasons are stable codes the page puts into words; the evidence behind them stays
+ * on the server.
+ *
+ * @param checking a check is waiting or running
+ * @param checks   the latest finished checks, newest first
+ */
+public record LinkSecurity(SecurityState state, boolean checking, List<Check> checks) {
+
+    /** One finished check. {@code UNKNOWN} without reasons: it couldn't finish, which says nothing about the link. */
+    public record Check(Instant checkedAt, SecurityState result, List<String> reasons) {
+    }
+}
