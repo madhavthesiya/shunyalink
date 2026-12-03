@@ -77,8 +77,9 @@ public class QrController {
                 if (resource.exists()) {
                     BufferedImage logo = ImageIO.read(resource.getInputStream());
                     
-                    // Calculate logo size (approx 20-25% of QR size)
-                    int logoSize = size / 4;
+                    // A quarter of the code itself, not of the image: a small code leaves a wide margin, and a logo sized
+                    // from the image covered too much of it to scan (at 100 px)
+                    int logoSize = matrix.getEnclosingRectangle()[2] / 4;
                     int x = (size - logoSize) / 2;
                     int y = (size - logoSize) / 2;
 
