@@ -98,9 +98,14 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
+      # This build is only for the browser tests (Vercel makes its own), so it points at their stand-in API
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:18081
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
 
   workflows:
     name: Workflows · actionlint

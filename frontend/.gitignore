@@ -11,3 +11,7 @@ node_modules/
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Test output
+test-results/
+playwright-report/
