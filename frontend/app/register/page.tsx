@@ -2,25 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { AuthPage } from "@/components/auth-page";
 import { Field, FormError, PasswordField } from "@/components/form";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/button";
+import { useSkipIfLoggedIn } from "@/hooks/use-is-logged-in";
 import { useSubmit } from "@/hooks/use-submit";
 import { api, type Schema } from "@/lib/api";
 import { startSession } from "@/lib/session";
 
 export default function RegisterPage() {
   const router = useRouter();
+  useSkipIfLoggedIn();
   const signUp = async (path: string, json: object) => {
     startSession(await api<Schema<"AuthResponse">>(path, { method: "POST", json }));
     router.push("/dashboard");
   };
-  const { busy, error, run, onSubmit } = useSubmit(async (form) => {
-    await signUp("/api/v1/auth/register", Object.fromEntries(form));
-    toast("We sent you an email. Open the link in it to verify your address.");
-  });
+  const { busy, error, run, onSubmit } = useSubmit((form) => signUp("/api/v1/auth/register", Object.fromEntries(form)));
 
   return (
     <AuthPage title="Create your account">

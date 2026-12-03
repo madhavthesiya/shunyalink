@@ -1,3 +1,4 @@
+import { CopyButton } from "@/components/copy-button";
 import { StateChip } from "@/components/links/link-state";
 import { linkState, type LinkData } from "@/lib/links";
 import { cn } from "@/lib/utils";
@@ -6,10 +7,11 @@ import { cn } from "@/lib/utils";
  * The dashboard's main screen: the list, and beside it the open link. It holds no data of its own. The home page gives it example
  * links, so what visitors see there is the product itself.
  */
-export function LinksScreen({ links, openId, onOpen, picked, search, onSearch, searchRef, action, footer, panel, narrow, children }: {
+export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onSearch, searchRef, action, footer, panel, narrow, children }: {
   links: LinkData[];
   openId?: string;
   onOpen: (link: LinkData) => void;
+  onCopy: (link: LinkData) => Promise<boolean> | void;
   /** While several links are being picked: the picked ones. `onOpen` then picks. */
   picked?: string[];
   search: string;
@@ -38,9 +40,9 @@ export function LinksScreen({ links, openId, onOpen, picked, search, onSearch, s
               const state = linkState(link);
               const isPicked = picked?.includes(link.shortId ?? "");
               return (
-                <li key={link.shortId} className="border-b">
+                <li key={link.shortId} className={cn("flex items-center border-b hover:bg-muted", (picked ? isPicked : link.shortId === openId) && (narrow && !picked ? "@3xl:bg-muted" : "bg-muted"))}>
                   <button type="button" {...(picked ? { role: "checkbox", "aria-checked": isPicked } : { "aria-pressed": link.shortId === openId })} onClick={() => onOpen(link)}
-                    className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3 text-left -outline-offset-3 hover:bg-muted aria-checked:bg-muted @lg:grid-cols-[minmax(0,1fr)_3.5rem_9rem]", narrow ? "@3xl:aria-pressed:bg-muted" : "aria-pressed:bg-muted")}>
+                    className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-3 pr-1 pl-4 text-left -outline-offset-3 @lg:grid-cols-[minmax(0,1fr)_3.5rem_9rem]">
                     <span className="flex min-w-0 items-center gap-3">
                       {picked && <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-xs border-[1.5px] border-foreground text-sm leading-none", isPicked && "bg-foreground text-background")}>{isPicked && "✓"}</span>}
                       <span className="min-w-0">
@@ -53,6 +55,7 @@ export function LinksScreen({ links, openId, onOpen, picked, search, onSearch, s
                     </span>
                     <span className="justify-self-end">{state && <StateChip state={state} />}</span>
                   </button>
+                  {!picked && <CopyButton onCopy={() => onCopy(link)} name={link.title || link.shortId} className="mr-2" />}
                 </li>
               );
             })}

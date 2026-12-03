@@ -2,25 +2,28 @@
 
 import { useState } from "react";
 import { everyDay, shortDay } from "@/lib/links";
+import { cn } from "@/lib/utils";
 
 const clicks = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "click" : "clicks"}`;
 
-/** Clicks per day. Pointing at a day, or tabbing to it, shows that day's number. */
-export function ClickChart({ series }: { series: Record<string, number> }) {
+/** Clicks per day, or per week over a long time. Pointing at a bar, or tabbing to it, shows its number. */
+export function ClickChart({ series, tall }: { series: Record<string, number>; tall?: boolean }) {
   const [at, setAt] = useState<number>();
   const days = everyDay(series);
-  if (!days.length) return <p className="text-muted-foreground">No clicks in the last 30 days.</p>;
+  if (!days.length) return <p className="text-muted-foreground">No clicks yet.</p>;
 
-  const max = Math.max(...days.map(([, n]) => n), 1);
+  const step = days.length > 92 ? 7 : 1;
+  const bars = days.flatMap(([iso], i) => (i % step ? [] : [{ name: step === 1 ? shortDay(iso) : `Week from ${shortDay(iso)}`, n: days.slice(i, i + step).reduce((sum, [, n]) => sum + n, 0) }]));
+  const max = Math.max(...bars.map(({ n }) => n), 1);
   const total = days.reduce((sum, [, n]) => sum + n, 0);
-  const day = at === undefined ? undefined : days[at];
+  const bar = at === undefined ? undefined : bars[at];
 
   return (
     <div>
-      <p className="mb-2 text-lg font-semibold">{day ? `${shortDay(day[0])}: ${clicks(day[1])}` : `${clicks(total)} in ${days.length} days`}</p>
-      <div className="flex h-36 items-end gap-1 border-b border-muted-foreground" onMouseLeave={() => setAt(undefined)}>
-        {days.map(([iso, n], i) => (
-          <button key={iso} type="button" aria-label={`${shortDay(iso)}: ${clicks(n)}`} className="group flex h-full min-w-0 flex-1 items-end"
+      <p className="mb-2 text-lg font-semibold">{bar ? `${bar.name}: ${clicks(bar.n)}` : `${clicks(total)} in ${days.length} days`}</p>
+      <div className={cn("flex items-end border-b border-muted-foreground", tall ? "h-64" : "h-36", bars.length > 40 ? "gap-px" : "gap-1")} onMouseLeave={() => setAt(undefined)}>
+        {bars.map(({ name, n }, i) => (
+          <button key={i} type="button" aria-label={`${name}: ${clicks(n)}`} className="group flex h-full min-w-0 flex-1 items-end"
             onMouseEnter={() => setAt(i)} onFocus={() => setAt(i)} onBlur={() => setAt(undefined)}>
             <span className="w-full rounded-t-xs bg-safe group-hover:bg-foreground group-focus-visible:bg-foreground" style={{ height: `max(2px, ${(n / max) * 100}%)` }} />
           </button>
@@ -37,7 +40,7 @@ export function TopList({ counts, limit = 3 }: { counts: Record<string, number>;
   return (
     <ul className="flex flex-col gap-2">
       {top.map(([name, n]) => (
-        <li key={name} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-3">
+        <li key={name} className="grid grid-cols-[minmax(5.5rem,34%)_1fr_auto] items-center gap-3">
           <span className="truncate">{name}</span>
           <span className="h-3 rounded-r-xs bg-safe" style={{ width: `${Math.max((n / top[0][1]) * 100, 1)}%` }} />
           <span className="min-w-9 text-right tabular-nums">{n.toLocaleString("en-IN")}</span>

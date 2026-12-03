@@ -15,15 +15,15 @@ function calls(page: Page, part: string) {
 
 test("a blocked link is marked with a word, not only a colour", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("button", { name: "Old campaign" }).getByText("Blocked")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Old campaign/ }).getByText("Blocked")).toBeVisible();
 });
 
 test("typing a search asks the server once, after the typing stops", async ({ page }) => {
   await open(page);
   const sent = calls(page, "/my-links");
   await page.getByLabel("Search your links").pressSequentially("notes", { delay: 60 });
-  await expect(page.getByRole("button", { name: "My GitHub" })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Private notes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^My GitHub/ })).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Private notes/ })).toBeVisible();
   expect(sent).toEqual(["?page=0&size=20&search=notes"]);
 });
 
@@ -39,16 +39,16 @@ test("making a link opens it", async ({ page }) => {
   await dialog.getByLabel("Source").fill("instagram");
   await dialog.getByRole("button", { name: "Make link" }).click();
   await expect(page).toHaveURL("/dashboard?link=Kx9Qa2m");
+  await expect(page.getByRole("dialog", { name: "Your link is ready" }).getByRole("button", { name: "Copy link" })).toBeFocused();
   expect(JSON.parse(sent[0])).toEqual({ longUrl: "https://example.com/page?a=1&utm_source=instagram", tags: ["dev", "fest"], useAutoTitle: true });
 });
 
 test("a deleted link comes back with Undo, and the server never hears about it", async ({ page }) => {
   await open(page);
   const sent = calls(page, "/bulk-delete");
-  const row = page.getByRole("button", { name: "Private notes" });
+  const row = page.getByRole("button", { name: /^Private notes/ });
   await row.click();
-  await page.getByRole("button", { name: "Details" }).click();
-  await page.getByRole("button", { name: "Delete this link" }).click();
+  await page.getByRole("button", { name: "Delete" }).click();
   await expect(row).toBeHidden();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(row).toBeVisible();
@@ -61,7 +61,7 @@ test("leaving right after deleting still deletes", async ({ page, request }) => 
   await page.getByRole("button", { name: "Pick several" }).click();
   await page.getByRole("checkbox", { name: "Private notes" }).click();
   await page.getByRole("checkbox", { name: "Old campaign" }).click();
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete 2 links" }).click();
   await expect(page.getByText("2 links deleted")).toBeVisible();
   await page.goto("/login");
   // Ask the server: the browser doesn't report requests of a page that is gone
@@ -93,7 +93,7 @@ test("links can be put in order with the keyboard", async ({ page }) => {
 test("on a phone a link fills the screen, and the back button returns to the list", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await open(page);
-  const row = page.getByRole("button", { name: "My GitHub" });
+  const row = page.getByRole("button", { name: /^My GitHub/ });
   await row.click();
   await expect(row).toBeHidden();
   await expect(page.getByRole("heading", { name: "My GitHub" })).toBeVisible();
@@ -123,4 +123,12 @@ test("an edit changes the link it was opened for, and leaves its password alone"
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   expect(edits).toEqual([["/api/v1/url/first/metadata", { title: "Better title" }], ["/api/v1/url/first/tags", { tags: [] }]]);
+});
+
+test("a link can be copied from the list, without opening it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  await page.getByRole("button", { name: "Copy Private notes" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("http://127.0.0.1:18081/Pd3Lw8t");
 });

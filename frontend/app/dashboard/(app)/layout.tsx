@@ -39,8 +39,8 @@ function Frame({ children }: { children: React.ReactNode }) {
 
   return (
     <AppFrame className="min-h-dvh"
-      menu={MENU.map(({ name, href }) => <Link key={name} href={href} aria-current={path === href ? "page" : undefined} className={menuItem}>{name}</Link>)}
-      end={<><ThemeToggle /><Button variant="ghost" size="icon" aria-label="Log out" onClick={logOut}><LogOut aria-hidden /></Button></>}>
+      menu={MENU.map(({ name, href }) => <Link key={name} href={href} aria-current={path === href || (name === "Links" && path.startsWith("/dashboard/insights")) ? "page" : undefined} className={menuItem}>{name}</Link>)}
+      end={<><ThemeToggle /><Button variant="ghost" className="px-3.5 @5xl:px-2" onClick={logOut}><LogOut aria-hidden className="@5xl:hidden" /><span className="sr-only @5xl:not-sr-only">Log out</span></Button></>}>
       <main className="flex h-full flex-col">
         {profile?.emailVerified === false && <ConfirmEmail email={profile.email} />}
         {children}

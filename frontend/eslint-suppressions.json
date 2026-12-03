@@ -25,17 +25,6 @@
       "count": 1
     }
   },
-  "app/dashboard/insights/[shortId]/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-restricted-globals": {
-      "count": 2
-    },
-    "react-hooks/immutability": {
-      "count": 1
-    }
-  },
   "components/cp/AtCoderWidget.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1

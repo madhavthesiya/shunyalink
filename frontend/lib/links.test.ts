@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { everyDay, last30Days, linkState, shortDay, withCampaign } from "./links";
+import { everyDay, lastDays, linkState, shortDay, withCampaign } from "./links";
 
 describe("linkState", () => {
   it("claims nothing about a link that was never assessed", () => {
@@ -28,7 +28,7 @@ describe("everyDay", () => {
 });
 
 it("shows 30 days even when clicks came on one of them, and never the 31st the API touches", () => {
-  const days = Object.entries(last30Days({ "2026-11-03": 9, "2026-11-30": 5 }, Date.parse("2026-12-03T18:00:00Z")));
+  const days = Object.entries(lastDays(30, { "2026-11-03": 9, "2026-11-30": 5 }, Date.parse("2026-12-03T18:00:00Z")));
   expect(days).toHaveLength(30);
   expect([days[0], days[26], days[29]]).toEqual([["2026-11-04", 0], ["2026-11-30", 5], ["2026-12-03", 0]]);
 });

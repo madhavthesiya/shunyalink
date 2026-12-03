@@ -39,7 +39,7 @@ describe("api", () => {
     answer(401, "", "text/plain");
     expect((await failure(api("/x", { auth: true }))).status).toBe(401);
     expect(localStorage.length).toBe(0);
-    expect(assign).toHaveBeenCalledWith("/login");
+    expect(assign).toHaveBeenCalledWith("/login?expired");
   });
 
   it("never logs anyone out over a wrong password", async () => {

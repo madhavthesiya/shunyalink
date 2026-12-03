@@ -45,7 +45,7 @@ http.createServer((req, res) => {
     routes["GET /api/v1/url/my-links"] = { content, totalPages: 1, totalElements: content.length, number: 0 };
   }
   const stats = links.find((link) => pathname === `/api/v1/url/stats/${link.shortId}`);
-  if (stats) routes[`GET ${pathname}`] = { ...stats, timeSeries: { "2026-11-30": 5, "2026-12-01": 7 }, countries: { India: 9, USA: 3 } };
+  if (stats) routes[`GET ${pathname}`] = { ...stats, timeSeries: { "2026-11-30": 5, "2026-12-01": 7 }, countries: { India: 9, USA: 3 }, devices: { Android: 8, Windows: 4 }, referrers: { "instagram.com": 7, "Opened directly": 5 } };
   const body = routes[`${req.method} ${pathname}`];
   res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body ?? { title: "Not Found", status: 404, message: "Not found" }));

@@ -43,7 +43,7 @@ export async function api<T = void>(path: string, { json, form, auth = false, bl
 
   if (response.status === 401 && token) {
     endSession();
-    window.location.assign("/login");
+    window.location.assign("/login?expired");
   }
   throw new ApiError(problemMessage(response, text), response.status);
 }

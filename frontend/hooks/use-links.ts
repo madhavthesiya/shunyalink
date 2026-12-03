@@ -18,11 +18,11 @@ export function useLinks(search: string, page: number) {
   });
 }
 
-/** One link with its clicks from the last 30 days. */
-export function useLink(shortId = "") {
+/** One link with its clicks. */
+export function useLink(shortId = "", range: "7d" | "30d" | "all" = "30d") {
   return useQuery({
-    queryKey: ["link", shortId],
-    queryFn: ({ signal }) => api<LinkData>(`/api/v1/url/stats/${encodeURIComponent(shortId)}?range=30d`, { auth: true, signal }),
+    queryKey: ["link", shortId, range],
+    queryFn: ({ signal }) => api<LinkData>(`/api/v1/url/stats/${encodeURIComponent(shortId)}?range=${range}`, { auth: true, signal }),
     enabled: shortId !== "",
   });
 }
@@ -34,7 +34,7 @@ export const useProfile = () =>
 function patch(client: QueryClient, shortId: string | undefined, change: Partial<LinkData>) {
   const apply = (link: LinkData) => (link.shortId === shortId ? { ...link, ...change } : link);
   client.setQueriesData<Page>({ queryKey: ["links"] }, (page) => page && { ...page, content: page.content?.map(apply) });
-  client.setQueryData<LinkData>(["link", shortId], (link) => link && apply(link));
+  client.setQueriesData<LinkData>({ queryKey: ["link", shortId] }, (link) => link && apply(link));
 }
 
 /** Shows or hides a link on the bio page. The switch moves at once, and moves back if the server refuses. */

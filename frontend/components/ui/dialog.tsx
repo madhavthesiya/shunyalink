@@ -12,7 +12,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         <Primitive.Overlay className="fixed inset-0 z-50 bg-black/55" />
         <Primitive.Content aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
-            const first = (event.currentTarget as HTMLElement).querySelector("input"); // not the close button, which comes first
+            const first = (event.currentTarget as HTMLElement).querySelector<HTMLElement>("input, div > button:not([aria-label=Close])"); // not the close button, which comes first
             if (first) event.preventDefault();
             first?.focus();
           }}
