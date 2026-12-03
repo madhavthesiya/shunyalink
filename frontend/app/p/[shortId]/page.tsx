@@ -102,7 +102,7 @@ export default function PasswordPage() {
 
         <div className="mt-10 pt-6 border-t border-primary/5 text-center space-y-2">
             <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">
-                Securely powered by <span className="text-primary/60">ShunyaLink</span>
+                Securely powered by <span className="font-semibold">ShunyaLink</span>
             </p>
             <Link
                 href="/"

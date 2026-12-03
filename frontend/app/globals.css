@@ -4,58 +4,85 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design language: "Zero" (docs/ui/design-system.md, ADR 0036).
- * Paper, ink and one signal colour. The signal is only ever a background, with ink on top of it: as text on paper it
- * would fail contrast. Dark mode swaps paper and ink; the signal stays.
+ * Design language: "The chain" (docs/ui/design-system.md, ADR 0039).
+ * Leaf green, white, and one orange. Green means safe. Orange means blocked, or the main action on a page.
  */
 :root {
   --paper: #ffffff;
-  --ink: #0a0a0a;
-  --wash: #f1f1f1;
-  --ink-soft: #525252;
-  --signal: #ff4f00;
-  --signal-ink: #0a0a0a;
+  --ink: #10211b;
+  --ink-soft: #51635b;
+  --wash: #edf2ee;
+  --line: #d9e2dc;
+  --field: #7a8d84; /* the edge of an input: 3:1 against paper */
+
+  --deep: #0d3b2e; /* the big green panels, the same in both themes */
+  --deep-ink: #f3f8f4;
+  --deep-soft: #cfe0d7;
+  --deep-line: #2c5f4f;
+  --peach: #f7b690;
+  --peach-ink: #3b1505;
+  --signal: #d63a08;
+  --signal-ink: #ffffff;
+
+  --safe: #157a4c;
+  --safe-ink: #116b41;
+  --safe-wash: #dff3e7;
+  --blocked-ink: #b02c04;
+  --blocked-wash: #ffe8de;
+  --checking-ink: #805300;
+  --checking-wash: #fdf0d2;
 
   /* Roles the components use */
   --background: var(--paper);
   --foreground: var(--ink);
   --card: var(--paper);
   --card-foreground: var(--ink);
-  --popover: var(--paper);
+  --popover: var(--card);
   --popover-foreground: var(--ink);
-  --primary: var(--ink);
-  --primary-foreground: var(--paper);
+  --primary: var(--deep);
+  --primary-foreground: var(--deep-ink);
   --secondary: var(--wash);
   --secondary-foreground: var(--ink);
   --muted: var(--wash);
   --muted-foreground: var(--ink-soft);
   --accent: var(--wash);
   --accent-foreground: var(--ink);
-  /* Errors are words and an icon in ink, never colour alone; a destructive button is the signal (button.tsx) */
-  --destructive: var(--ink);
+  --destructive: var(--blocked-ink);
   --destructive-foreground: var(--paper);
-  --success: var(--ink);
+  --success: var(--safe-ink);
   --success-foreground: var(--paper);
-  --border: var(--ink);
-  --input: var(--ink);
+  --border: var(--line);
+  --input: var(--field);
   --ring: var(--ink);
-  --chart-1: var(--ink);
+  --chart-1: var(--safe);
   --chart-2: var(--signal);
-  --chart-3: #8a8a8a;
-  --chart-4: #c4c4c4;
-  --chart-5: #525252;
+  --chart-3: #7c9a8b;
+  --chart-4: #b9cbc1;
+  --chart-5: var(--ink-soft);
 }
 
 .dark {
-  --paper: #0a0a0a;
-  --ink: #ffffff;
-  --wash: #1f1f1f;
-  --ink-soft: #b8b8b8;
+  --paper: #0c1512;
+  --ink: #eef4f0;
+  --ink-soft: #a3b5ac;
+  --wash: #1b2a23;
+  --line: #2a3b33;
+  --field: #70857b;
+  --card: #14201b;
+  --primary: #eef4f0;
+  --primary-foreground: #10211b;
+
+  --safe: #35a870;
+  --safe-ink: #6ddba4;
+  --safe-wash: #133626;
+  --blocked-ink: #ff9a73;
+  --blocked-wash: #3d1a0d;
+  --checking-ink: #f0b94b;
+  --checking-wash: #352708;
 }
 
 @theme inline {
-  --font-sans: var(--font-archivo), system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-sans: var(--font-anek), system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -80,21 +107,34 @@
   --color-ring: var(--ring);
   --color-signal: var(--signal);
   --color-signal-ink: var(--signal-ink);
+  --color-deep: var(--deep);
+  --color-deep-ink: var(--deep-ink);
+  --color-deep-soft: var(--deep-soft);
+  --color-deep-line: var(--deep-line);
+  --color-peach: var(--peach);
+  --color-peach-ink: var(--peach-ink);
+  --color-safe: var(--safe);
+  --color-safe-ink: var(--safe-ink);
+  --color-safe-wash: var(--safe-wash);
+  --color-blocked-ink: var(--blocked-ink);
+  --color-blocked-wash: var(--blocked-wash);
+  --color-checking-ink: var(--checking-ink);
+  --color-checking-wash: var(--checking-wash);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
-  /* Square corners and no shadows: the only round thing is the zero (rounded-full still works) */
-  --radius-xs: 0px;
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
-  --radius-4xl: 0px;
+  /* One corner for controls, one for panels. No shadows. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 14px;
+  --radius-3xl: 14px;
+  --radius-4xl: 14px;
   --shadow-2xs: 0 0 #0000;
   --shadow-xs: 0 0 #0000;
   --shadow-sm: 0 0 #0000;
@@ -119,7 +159,7 @@
 
 /* One focus style everywhere. Unlayered, so it also wins over components that set outline-none. */
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--focus, var(--ink));
   outline-offset: 2px;
 }
 
@@ -134,20 +174,26 @@
   }
 }
 
-/* Page titles and the hero: condensed capitals. Body text never uses this. */
+/* Titles */
 @utility display {
-  font-weight: 800;
-  font-stretch: 75%;
-  line-height: 0.94;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
-/* The name: the same family at its widest. */
-@utility wordmark {
-  font-weight: 900;
-  font-stretch: 125%;
-  letter-spacing: 0.02em;
+/* A green panel, with focus outlines that show up on it */
+@utility deep {
+  background-color: var(--deep);
+  color: var(--deep-ink);
+  --focus: #ffffff;
+}
+
+/* Anything that sits on a green panel but has its own background */
+@utility surface {
+  background-color: var(--card);
+  color: var(--ink);
+  --focus: var(--ink);
 }
 
 /*

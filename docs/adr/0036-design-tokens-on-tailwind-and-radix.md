@@ -1,6 +1,7 @@
 # ADR 0036: One design language through tokens, with old pages restyled by a bridge
 
 - **Status:** Accepted (3 Dec 2026; plan U2). The owner chose the direction (U1).
+  The look was replaced the same day (ADR 0039); the token approach stays.
 - **Code:** `frontend/app/globals.css`, `components/header.tsx`, `components/footer.tsx`, `components/ui/`,
   `docs/ui/design-system.md`.
 

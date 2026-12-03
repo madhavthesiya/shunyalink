@@ -6,9 +6,9 @@ const LINKS = [
 
 export function Footer() {
   return (
-    <footer className="mt-auto border-t-3">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-10 gap-y-4 px-4 py-8 sm:px-6">
-        <p className="max-w-prose">Shunya is Sanskrit for zero. Built by Madhav Thesiya.</p>
+    <footer className="mt-auto border-t">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-baseline justify-between gap-x-10 gap-y-4 px-4 py-8 sm:px-8">
+        <p className="max-w-prose">ShunyaLink, built by Madhav Thesiya</p>
         <ul className="flex flex-wrap gap-x-6">
           {LINKS.map(({ label, href }) => (
             <li key={href}>
