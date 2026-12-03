@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import { Archivo, IBM_Plex_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
-import { GoogleProvider } from '@/components/google-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { SITE_URL } from '@/lib/site'
@@ -13,9 +12,7 @@ const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '600'], var
 
 export const metadata: Metadata = {
   title: 'ShunyaLink',
-  description: 'AI-secured short links with real-time Geo-IP analytics and professional developer portfolios. Build your digital legacy with ShunyaLink.',
-  keywords: ['ShunyaLink', 'URL Shortener', 'Bio Link', 'Link Management', 'Geo Analytics', 'Distributed Systems'],
-  generator: 'ShunyaLink Engine',
+  description: 'Short links that are checked for safety, and checked again every day.',
   icons: {
     icon: [
       { url: '/icon.svg', type: 'image/svg+xml' }, // follows the browser's light or dark theme
@@ -29,8 +26,8 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   openGraph: {
-    title: 'ShunyaLink | Smart URL Shortener & Digital Identity',
-    description: 'AI-secured short links with real-time Geo-IP analytics and professional developer portfolios. Build your digital legacy with ShunyaLink.',
+    title: 'ShunyaLink: short links, checked for safety',
+    description: 'Short links that are checked for safety, and checked again every day.',
     url: SITE_URL,
     siteName: 'ShunyaLink',
     images: [
@@ -47,7 +44,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'ShunyaLink',
-    description: 'The distributed URL management platform for professionals.',
+    description: 'Short links that are checked for safety, and checked again every day.',
     images: ['/logo-social.png'],
   },
 }
@@ -61,11 +58,9 @@ export default function RootLayout({
     <html lang="en" className={`${archivo.variable} ${plexMono.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased min-h-screen">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <GoogleProvider>
-            {children}
-            <Toaster position="top-right" />
-            <Analytics />
-          </GoogleProvider>
+          {children}
+          <Toaster position="top-right" />
+          <Analytics />
         </ThemeProvider>
       </body>
     </html>
