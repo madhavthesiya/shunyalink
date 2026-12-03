@@ -5,6 +5,7 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.json.webtoken.JsonWebSignature;
 import com.shunyalink.analytics.GlobalStatsRepository;
 import com.shunyalink.exception.BadRequestException;
+import com.shunyalink.exception.NotFoundException;
 import com.shunyalink.security.JwtBlacklistService;
 import com.shunyalink.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +65,12 @@ class AuthServiceTest {
     }
 
     // ─── Registration / login ────────────────────────────────────────
+
+    /** The public page turns a 404 into "nobody has this address". It used to get a 400, and couldn't. */
+    @Test
+    void getProfile_unknownUsername_isNotFound() {
+        assertThatThrownBy(() -> authService.getProfile("nobody")).isInstanceOf(NotFoundException.class);
+    }
 
     @Test
     void register_duplicateEmailInDifferentCase_isRejected() {

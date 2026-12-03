@@ -2,6 +2,7 @@ package com.shunyalink.auth;
 
 import com.shunyalink.exception.BadRequestException;
 import com.shunyalink.exception.ConflictException;
+import com.shunyalink.exception.NotFoundException;
 import com.shunyalink.exception.ForbiddenException;
 import com.shunyalink.security.JwtBlacklistService;
 import com.shunyalink.security.JwtService;
@@ -308,7 +309,7 @@ public class AuthService {
 
     public ProfileResponse getProfile(String username) {
         UserEntity user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new BadRequestException("User profile not found"));
+                .orElseThrow(() -> new NotFoundException("User profile not found"));
 
         return new ProfileResponse(
             user.getUsername(),
