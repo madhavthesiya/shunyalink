@@ -18,6 +18,7 @@ const routes = {
   "GET /api/v1/profile/me": { username: "demo", email: "demo@example.com", name: "Demo User", emailVerified: true },
   "GET /api/v1/profile/demo": { username: "demo", name: "Demo User", bioText: "Links I use every day.", links: [links[0]] },
   "GET /api/v1/url/my-links": { content: links, totalPages: 1, totalElements: links.length, number: 0 },
+  "POST /api/v1/url/shorten": { shortId: "Kx9Qa2m", shortUrl: "https://sl.example/Kx9Qa2m", longUrl: "https://example.com" },
   "POST /api/v1/auth/login": { token: "test-token", email: "demo@example.com", name: "Demo User" },
 };
 

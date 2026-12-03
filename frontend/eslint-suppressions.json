@@ -47,14 +47,6 @@
       "count": 1
     }
   },
-  "app/page.tsx": {
-    "no-restricted-globals": {
-      "count": 2
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "components/bio-links-reorder.tsx": {
     "no-restricted-globals": {
       "count": 2

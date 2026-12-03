@@ -1,190 +1,43 @@
 "use client";
 
-import { useState, FormEvent, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Loader2, Eye, EyeOff } from "lucide-react";
+import { Suspense } from "react";
+import { AuthPage } from "@/components/auth-page";
+import { Field, FormError, PasswordField } from "@/components/form";
+import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { GoogleLogin } from "@react-oauth/google";
-import { AuthPageLayout, AuthCard } from "@/components/shell/auth-page-layout";
-import { InlineAlert } from "@/components/shell/inline-alert";
-
+import { useSubmit } from "@/hooks/use-submit";
 import { api, type Schema } from "@/lib/api";
 import { startSession } from "@/lib/session";
 
 function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const isVerified = searchParams.get("verified") === "true";
+  const justVerified = useSearchParams().get("verified") === "true";
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setIsLoading(true);
-
-    try {
-      startSession(await api<Schema<"AuthResponse">>("/api/v1/auth/login", { method: "POST", json: { email, password } }));
-
-      router.push("/dashboard");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setIsLoading(false);
-    }
+  const logIn = async (path: string, json: object) => {
+    startSession(await api<Schema<"AuthResponse">>(path, { method: "POST", json }));
+    router.push("/dashboard");
   };
+  const { busy, error, run, onSubmit } = useSubmit((form) => logIn("/api/v1/auth/login", Object.fromEntries(form)));
 
   return (
-    <AuthCard>
-      <div className="text-center space-y-2">
-        <h1 className="text-3xl font-bold text-foreground">Welcome back</h1>
-        <p className="text-muted-foreground">Sign in to your ShunyaLink account</p>
-      </div>
-
-      {error != null && (
-        <InlineAlert variant="destructive">{error}</InlineAlert>
-      )}
-
-      {isVerified && error == null && (
-        <InlineAlert variant="success">
-          Email verified successfully! You can now sign in.
-        </InlineAlert>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="space-y-3">
-          <Label htmlFor="email" className="text-sm font-medium text-foreground">
-            Email Address
-          </Label>
-          <Input
-            id="email"
-            type="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={isLoading}
-            required
-            className="h-12 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground"
-          />
-        </div>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="password" className="text-sm font-medium text-foreground">
-              Password
-            </Label>
-            <Link
-              href="/forgot-password"
-              className="text-sm text-primary hover:underline font-semibold shrink-0"
-            >
-              Forgot password?
-            </Link>
-          </div>
-          <div className="relative">
-            <Input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={isLoading}
-              required
-              className="h-12 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground pr-12"
-            />
-            <button
-              type="button"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
-            >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        <Button
-          type="submit"
-          disabled={isLoading}
-          className="w-full h-12 text-base font-semibold rounded-xl bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary/80 text-primary-foreground btn-glow transition-all duration-300 mt-6"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-              Signing in...
-            </>
-          ) : (
-            <>
-              Sign In
-              <ArrowRight className="w-5 h-5 ml-2" />
-            </>
-          )}
-        </Button>
+    <>
+      {justVerified && <p role="status" className="border-2 px-4 py-3">Your email is verified. You can log in now.</p>}
+      <FormError>{error}</FormError>
+      <form onSubmit={onSubmit} className="flex flex-col gap-5">
+        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <PasswordField label="Password" name="password" autoComplete="current-password" required />
+        <Link href="/forgot-password" className="self-start underline underline-offset-4">I forgot my password</Link>
+        <Button type="submit" variant="signal" size="lg" disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
       </form>
-
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-border/50" />
-        </div>
-        <div className="relative flex justify-center text-sm">
-          <span className="px-2 bg-card text-muted-foreground">Or</span>
-        </div>
-      </div>
-
-      <div className="flex justify-center w-full overflow-x-auto">
-        <GoogleLogin
-          onSuccess={async (credentialResponse) => {
-            try {
-              setIsLoading(true);
-              setError(null);
-              const json = { idToken: credentialResponse.credential };
-              startSession(await api<Schema<"AuthResponse">>("/api/v1/auth/google", { method: "POST", json }));
-
-              router.push("/dashboard");
-            } catch (err) {
-              setError(err instanceof Error ? err.message : "Something went wrong");
-              setIsLoading(false);
-            }
-          }}
-          onError={() => {
-            setError("Google sign-in was unsuccessful.");
-          }}
-          theme="outline"
-          size="large"
-          width="350"
-          text="signin_with"
-        />
-      </div>
-
-      <p className="text-center text-sm text-muted-foreground">
-        Do not have an account?{" "}
-        <Link href="/register" className="text-primary hover:underline font-semibold">
-          Sign up
-        </Link>
-      </p>
-    </AuthCard>
+      <GoogleSignIn text="signin_with" onToken={(idToken) => run(() => logIn("/api/v1/auth/google", { idToken }))}
+        onError={() => run(() => Promise.reject(new Error("Google didn't log you in. Try again.")))} />
+      <p>New here? <Link href="/register" className="font-semibold underline underline-offset-4">Create an account</Link></p>
+    </>
   );
 }
 
 export default function LoginPage() {
-  return (
-    <AuthPageLayout>
-      <Suspense
-        fallback={
-          <div className="text-center py-12">
-            <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
-            <p className="mt-4 text-muted-foreground">Loading...</p>
-          </div>
-        }
-      >
-        <LoginForm />
-      </Suspense>
-    </AuthPageLayout>
-  );
+  return <AuthPage title="Log in"><Suspense><LoginForm /></Suspense></AuthPage>;
 }

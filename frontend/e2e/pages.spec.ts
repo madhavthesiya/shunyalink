@@ -4,9 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 // `shows` is content that appears only once the page has its data. Every check waits for it: measured earlier, a page
 // that is still loading passes everything.
 const pages = [
-  { name: "home", path: "/", shows: "9,120" },
-  { name: "log in", path: "/login", shows: "Welcome back" },
-  { name: "sign up", path: "/register", shows: "Full Name" },
+  { name: "home", path: "/", shows: "See an example page" },
+  { name: "log in", path: "/login", shows: "I forgot my password" },
+  { name: "sign up", path: "/register", shows: "At least 8 characters" },
   { name: "dashboard", path: "/dashboard", shows: "Old campaign", loggedIn: true },
   { name: "bio profile", path: "/@demo", shows: "Links I use every day." },
   { name: "password page", path: "/p/Pd3Lw8t", shows: "Link Protected" },
@@ -64,11 +64,29 @@ test("a blocked link is marked with a word, not only a colour", async ({ page })
   await expect(page.getByRole("switch", { name: "Show My GitHub on your bio page" }).first()).toBeVisible();
 });
 
+test("shortening a link from the home page", async ({ page }) => {
+  await open(page, "/");
+  const sent = page.waitForRequest("**/api/v1/url/shorten");
+  await page.getByLabel("Long link").fill("example.com/page");
+  await page.getByRole("button", { name: "Shorten" }).click();
+  expect((await sent).postDataJSON()).toEqual({ longUrl: "https://example.com/page" }); // people leave out https://
+  await expect(page.getByRole("link", { name: "sl.example/Kx9Qa2m" })).toBeVisible();
+});
+
+test("a dangerous link is refused, and the page says why", async ({ page }) => {
+  await page.route("**/api/v1/url/shorten", (route) =>
+    route.fulfill({ status: 400, contentType: "application/problem+json", body: '{"detail":"This URL has been flagged as malicious or phishing."}' }));
+  await open(page, "/");
+  await page.getByLabel("Long link").fill("https://bad.example");
+  await page.getByRole("button", { name: "Shorten" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "flagged as malicious" })).toBeVisible();
+});
+
 test("logging in opens the dashboard", async ({ page }) => {
   await open(page, "/login");
-  await page.getByLabel("Email Address").fill("demo@example.com");
+  await page.getByLabel("Email").fill("demo@example.com");
   await page.getByLabel("Password", { exact: true }).fill("Demo-pass-123");
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL("/dashboard");
   await expect(page.getByText("Old campaign").filter({ visible: true }).first()).toBeVisible();
 });
