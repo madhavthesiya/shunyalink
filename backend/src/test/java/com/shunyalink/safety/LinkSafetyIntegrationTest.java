@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,6 +91,26 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
         assertThat(jdbc.queryForList("SELECT j.trigger || ':' || j.state FROM link_scan_job j "
                 + "JOIN urls u ON u.id = j.url_id WHERE u.short_id = ?", String.class, alias))
                 .containsExactly("CREATED:QUEUED");
+    }
+
+    /**
+     * Policy v1 (plan PR 5): a lookalike of a well-known brand is held for review the moment it's created, by a rule
+     * that needs no AI, and the verdict says which rule fired and on what evidence. Before, every link waited for the
+     * AI, and nothing recorded why a link was judged the way it was.
+     */
+    @Test
+    void aBrandLookalike_isHeldForReviewAtCreation_byANamedRule_withoutWaitingForTheAi() throws Exception {
+        String alias = "it-look-" + suffix;
+        shorten("https://paypa1-secure.com/login/" + suffix, alias, null).andExpect(status().isOk());
+
+        assertThat(securityOf(alias)).as("decided synchronously, at creation").containsEntry("security_state", "REVIEW");
+
+        runScanJobs(); // the AI gives no verdict here (the mock's default): the deterministic rules still decide
+        Map<String, Object> result = jdbc.queryForMap("SELECT r.decision, r.policy_version, r.reason_codes::text AS reasons, "
+                + "r.evidence->>'rule' AS rule FROM link_scan_result r JOIN urls u ON u.id = r.url_id WHERE u.short_id = ?", alias);
+        assertThat(result).containsEntry("decision", "REVIEW").containsEntry("policy_version", "1")
+                .containsEntry("rule", "STRONG_SIGNAL");
+        assertThat((String) result.get("reasons")).contains("BRAND_LOOKALIKE");
     }
 
     @Test
