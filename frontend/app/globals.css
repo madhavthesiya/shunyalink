@@ -3,85 +3,60 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* ─── Design system: slate neutrals + indigo/violet accent (modern SaaS) ─── */
+/*
+ * Design language: "Zero" (docs/ui/design-system.md, ADR 0036).
+ * Paper, ink and one signal colour. The signal is only ever a background, with ink on top of it: as text on paper it
+ * would fail contrast. Dark mode swaps paper and ink; the signal stays.
+ */
 :root {
-  --background: #f4f6fb;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #4f46e5;
-  --primary-foreground: #ffffff;
-  --secondary: #e8ecf4;
-  --secondary-foreground: #0f172a;
-  --muted: #eef1f8;
-  --muted-foreground: #64748b;
-  --accent: #6366f1;
-  --accent-foreground: #ffffff;
-  --destructive: #e11d48;
-  --destructive-foreground: #ffffff;
-  --success: #059669;
-  --success-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #6366f1;
-  --chart-1: #4f46e5;
-  --chart-2: #059669;
-  --chart-3: #64748b;
-  --chart-4: #e11d48;
-  --chart-5: #d97706;
-  --radius: 0.875rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #4f46e5;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef1f8;
-  --sidebar-accent-foreground: #0f172a;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #6366f1;
+  --paper: #ffffff;
+  --ink: #0a0a0a;
+  --wash: #f1f1f1;
+  --ink-soft: #525252;
+  --signal: #ff4f00;
+  --signal-ink: #0a0a0a;
+
+  /* Roles the components use */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper);
+  --card-foreground: var(--ink);
+  --popover: var(--paper);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--wash);
+  --secondary-foreground: var(--ink);
+  --muted: var(--wash);
+  --muted-foreground: var(--ink-soft);
+  --accent: var(--wash);
+  --accent-foreground: var(--ink);
+  /* Errors are words and an icon in ink, never colour alone; a destructive button is the signal (button.tsx) */
+  --destructive: var(--ink);
+  --destructive-foreground: var(--paper);
+  --success: var(--ink);
+  --success-foreground: var(--paper);
+  --border: var(--ink);
+  --input: var(--ink);
+  --ring: var(--ink);
+  --chart-1: var(--ink);
+  --chart-2: var(--signal);
+  --chart-3: #8a8a8a;
+  --chart-4: #c4c4c4;
+  --chart-5: #525252;
 }
 
 .dark {
-  --background: #070b14;
-  --foreground: #f1f5f9;
-  --card: #0f141f;
-  --card-foreground: #f1f5f9;
-  --popover: #0f141f;
-  --popover-foreground: #f1f5f9;
-  --primary: #818cf8;
-  --primary-foreground: #0f172a;
-  --secondary: #1e293b;
-  --secondary-foreground: #f1f5f9;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #818cf8;
-  --accent-foreground: #0f172a;
-  --destructive: #fb7185;
-  --destructive-foreground: #0f172a;
-  --success: #34d399;
-  --success-foreground: #0f172a;
-  --border: #1e293b;
-  --input: #1e293b;
-  --ring: #818cf8;
-  --chart-1: #818cf8;
-  --chart-2: #34d399;
-  --chart-3: #94a3b8;
-  --chart-4: #fb7185;
-  --chart-5: #fbbf24;
-  --sidebar: #0f141f;
-  --sidebar-foreground: #f1f5f9;
-  --sidebar-primary: #818cf8;
-  --sidebar-primary-foreground: #0f172a;
-  --sidebar-accent: #1e293b;
-  --sidebar-accent-foreground: #f1f5f9;
-  --sidebar-border: #1e293b;
-  --sidebar-ring: #818cf8;
+  --paper: #0a0a0a;
+  --ink: #ffffff;
+  --wash: #1f1f1f;
+  --ink-soft: #b8b8b8;
 }
 
 @theme inline {
-  --font-sans: 'Geist', 'Geist Fallback';
-  --font-mono: 'Geist Mono', 'Geist Mono Fallback';
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -103,139 +78,103 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-signal: var(--signal);
+  --color-signal-ink: var(--signal-ink);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Square corners and no shadows: the only round thing is the zero (rounded-full still works) */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 0 #0000;
+  --shadow-xl: 0 0 #0000;
+  --shadow-2xl: 0 0 #0000;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground antialiased;
   }
   ::selection {
-    background: color-mix(in oklch, var(--primary) 28%, transparent);
+    background: var(--signal);
+    color: var(--signal-ink);
   }
 }
 
-/* Ambient mesh + soft grid */
-.gradient-bg {
-  background-color: var(--background);
-  background-image:
-    radial-gradient(ellipse 100% 80% at 50% -30%, rgba(79, 70, 229, 0.14), transparent 55%),
-    radial-gradient(ellipse 60% 50% at 100% 0%, rgba(139, 92, 246, 0.1), transparent 45%),
-    radial-gradient(ellipse 50% 40% at 0% 100%, rgba(79, 70, 229, 0.08), transparent 50%);
+/* One focus style everywhere. Unlayered, so it also wins over components that set outline-none. */
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
 }
 
-.dark .gradient-bg {
-  background-image:
-    radial-gradient(ellipse 100% 80% at 50% -30%, rgba(129, 140, 248, 0.18), transparent 55%),
-    radial-gradient(ellipse 60% 50% at 100% 0%, rgba(167, 139, 250, 0.12), transparent 45%),
-    radial-gradient(ellipse 50% 40% at 0% 100%, rgba(129, 140, 248, 0.1), transparent 50%);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-.grid-pattern {
-  background-image:
-    linear-gradient(rgba(79, 70, 229, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(79, 70, 229, 0.04) 1px, transparent 1px);
-  background-size: 56px 56px;
+/* Page titles and the hero: condensed capitals. Body text never uses this. */
+@utility display {
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 0.94;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
 }
 
-.dark .grid-pattern {
-  background-image:
-    linear-gradient(rgba(129, 140, 248, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(129, 140, 248, 0.06) 1px, transparent 1px);
+/* The name: the same family at its widest. */
+@utility wordmark {
+  font-weight: 900;
+  font-stretch: 125%;
+  letter-spacing: 0.02em;
 }
 
-/* Frosted surface */
-.glass-card {
-  background: color-mix(in oklch, var(--card) 88%, transparent);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 12px 40px -12px rgba(79, 70, 229, 0.08);
+/*
+ * ─── Bridge for pages not rebuilt yet (plan U4–U8) ───
+ * The old pages build their look from these classes. Giving them the new values here restyles every page at once; each
+ * class goes when the last page using it is rebuilt, and U9 deletes what is left.
+ */
+@layer components {
+  .gradient-bg,
+  .grid-pattern {
+    background-image: none;
+  }
+  .glass-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+  .nav-blur {
+    background: var(--paper);
+  }
+  .text-gradient {
+    color: inherit;
+  }
 }
 
-.dark .glass-card {
-  background: color-mix(in oklch, var(--card) 85%, transparent);
-  border-color: color-mix(in oklch, var(--border) 80%, transparent);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.2),
-    0 12px 40px -12px rgba(0, 0, 0, 0.45);
-}
-
-.text-gradient {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 45%, #6366f1 100%);
-  background-size: 200% 200%;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  animation: gradient-shift 10s ease infinite;
-}
-
-.dark .text-gradient {
-  background: linear-gradient(135deg, #a5b4fc 0%, #c4b5fd 50%, #818cf8 100%);
-  background-size: 200% 200%;
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
-@keyframes gradient-shift {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-
-.btn-glow {
-  box-shadow:
-    0 0 0 1px color-mix(in oklch, var(--primary) 25%, transparent),
-    0 2px 8px color-mix(in oklch, var(--primary) 15%, transparent),
-    0 12px 28px -8px color-mix(in oklch, var(--primary) 35%, transparent);
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
-}
-
-.btn-glow:hover {
-  box-shadow:
-    0 0 0 1px color-mix(in oklch, var(--primary) 35%, transparent),
-    0 6px 16px color-mix(in oklch, var(--primary) 20%, transparent),
-    0 20px 40px -10px color-mix(in oklch, var(--primary) 40%, transparent);
-  transform: translateY(-1px);
-}
-
-.premium-input {
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
-}
-
-.premium-input:focus {
-  box-shadow:
-    0 0 0 3px color-mix(in oklch, var(--primary) 18%, transparent),
-    0 1px 2px rgba(15, 23, 42, 0.06);
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-8px); }
-}
-
-.floating {
-  animation: float 6s ease-in-out infinite;
+/* Old decoration: blurred colour blobs behind the content */
+[class*='blur-['][class*='absolute'] {
+  display: none;
 }
 
 @keyframes celebrate {
@@ -243,31 +182,6 @@
   50% { opacity: 1; }
   100% { transform: scale(1) rotate(180deg) translateY(-150px) translateX(-50%); opacity: 0; }
 }
-
 .animate-celebrate {
   animation: celebrate 1.5s ease-out forwards;
-}
-
-@keyframes bounce-in {
-  0% { transform: scale(0.3); opacity: 0; }
-  50% { transform: scale(1.1); opacity: 1; }
-  80% { transform: scale(0.85); }
-  100% { transform: scale(1); }
-}
-
-.bounce-in {
-  animation: bounce-in 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-/* Nav / shell helpers */
-.nav-blur {
-  background: color-mix(in oklch, var(--background) 82%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-@supports (backdrop-filter: blur(16px)) {
-  .nav-blur {
-    background: color-mix(in oklch, var(--background) 72%, transparent);
-  }
 }

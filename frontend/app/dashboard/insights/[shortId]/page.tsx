@@ -1,5 +1,6 @@
 "use client";
 
+import { API_URL } from "@/lib/site";
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { 
@@ -70,7 +71,7 @@ export default function InsightsPage() {
         return;
       }
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080"}/api/v1/url/stats/${shortId}?range=${range}`, {
+      const response = await fetch(`${API_URL}/api/v1/url/stats/${shortId}?range=${range}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
@@ -155,7 +156,7 @@ export default function InsightsPage() {
           )}
           <p className="text-muted-foreground flex items-center gap-2">
             <Globe className="w-4 h-4" />
-            sl.madhavv.me/{shortId}
+            {new URL(API_URL).host}/{shortId}
           </p>
           {!loading && data?.analyticsCollectionStartedAt && (
             <p className="text-sm text-muted-foreground">

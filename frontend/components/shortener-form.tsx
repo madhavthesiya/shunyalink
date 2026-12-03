@@ -157,7 +157,7 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
             placeholder="https://example.com/very/long/url/that/needs/shortening"
             value={longUrl}
             onChange={(e) => setLongUrl(e.target.value)}
-            className="h-14 text-base pl-4 pr-4 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground/50"
+            className="h-14 text-base pl-4 pr-4 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground"
             disabled={isLoading}
             required
           />
@@ -173,7 +173,7 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
               Login Required
             </span>
           )}
-          {isLoggedIn && <span className="text-xs text-muted-foreground/60 font-normal ml-auto">Shown on Bio Profile</span>}
+          {isLoggedIn && <span className="text-xs text-muted-foreground font-normal ml-auto">Shown on Bio Profile</span>}
         </Label>
         <div className="relative group">
           <Input
@@ -182,7 +182,7 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
             placeholder={isLoggedIn ? "Enter a friendly name for this link" : "🔐 Login first to edit this field"}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="h-12 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground/50"
+            className="h-12 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground"
             disabled={!isLoggedIn || isLoading}
           />
           {!isLoggedIn && (
@@ -219,7 +219,7 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
           <Label htmlFor="customAlias" className="flex items-center gap-2 text-sm font-medium text-foreground">
             <Hash className="w-4 h-4 text-muted-foreground" />
             Custom alias
-            <span className="text-xs text-muted-foreground/60 font-normal ml-auto">Optional</span>
+            <span className="text-xs text-muted-foreground font-normal ml-auto">Optional</span>
           </Label>
           <Input
             id="customAlias"
@@ -227,7 +227,7 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
             placeholder="my-brand or mybrand"
             value={customAlias}
             onChange={(e) => setCustomAlias(e.target.value)}
-            className="h-12 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground/50"
+            className="h-12 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground"
             disabled={isLoading}
           />
         </div>
@@ -236,7 +236,7 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
           <Label htmlFor="expiryDays" className="flex items-center gap-2 text-sm font-medium text-foreground">
             <Calendar className="w-4 h-4 text-muted-foreground" />
             Expires after
-            <span className="text-xs text-muted-foreground/60 font-normal ml-auto">Optional</span>
+            <span className="text-xs text-muted-foreground font-normal ml-auto">Optional</span>
           </Label>
           <Input
             id="expiryDays"
@@ -245,7 +245,7 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
             placeholder="7 days"
             value={expiryDays}
             onChange={(e) => setExpiryDays(e.target.value)}
-            className="h-12 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground/50"
+            className="h-12 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground"
             disabled={isLoading}
           />
         </div>
@@ -255,7 +255,7 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
         <div className="flex items-center justify-between">
           <Label htmlFor="password-toggle" className="text-sm font-medium text-foreground cursor-pointer">
             Lock with Password
-            <p className="text-[10px] text-muted-foreground/60 font-normal">Require a password to access this link</p>
+            <p className="text-[10px] text-muted-foreground font-normal">Require a password to access this link</p>
           </Label>
           <input 
             type="checkbox" 
@@ -435,7 +435,8 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
       <Button
         type="submit"
         disabled={isLoading}
-        className="w-full h-14 text-base font-semibold rounded-xl bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary/80 text-primary-foreground btn-glow transition-all duration-300"
+        variant="signal"
+        className="w-full h-14 text-lg"
       >
         {isLoading ? (
           <>
@@ -451,7 +452,7 @@ export function ShortenerForm({ onSuccess, onError }: ShortenerFormProps) {
       </Button>
 
       {/* Keyboard hint */}
-      <p className="text-xs text-center text-muted-foreground/60">
+      <p className="text-xs text-center text-muted-foreground">
         Press <kbd className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-xs font-mono">Enter</kbd> to shorten
       </p>
     </form>

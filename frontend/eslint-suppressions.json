@@ -60,17 +60,7 @@
       "count": 1
     }
   },
-  "components/dashboard/system-status.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "components/edit-metadata-modal.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "components/header.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
@@ -95,32 +85,7 @@
       "count": 1
     }
   },
-  "components/theme-toggle.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "components/ui/carousel.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "components/ui/sidebar.tsx": {
-    "react-hooks/purity": {
-      "count": 1
-    }
-  },
-  "components/ui/use-mobile.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "components/user-profile-settings.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "hooks/use-mobile.ts": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
