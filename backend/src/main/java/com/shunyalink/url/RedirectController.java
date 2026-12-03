@@ -17,6 +17,12 @@ import java.net.URI;
 import com.shunyalink.util.UtcTimes;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.TransactionException;
+import com.shunyalink.safety.SecurityState;
+import com.shunyalink.safety.VisitorGate;
+import com.shunyalink.safety.VisitorGate.Visit;
 import com.shunyalink.analytics.AnalyticsClickRecorder;
 import com.shunyalink.cache.RedirectCache;
 import com.shunyalink.security.ClientIpResolver;
@@ -31,15 +37,24 @@ public class RedirectController {
     private static final String PROTECTED_TITLE = "Password-protected link | ShunyaLink";
     private static final String PROTECTED_DESCRIPTION =
             "This link is password-protected. Open it to enter the password.";
-    private static final String BLOCKED_TITLE = "Blocked link | ShunyaLink";
-    private static final String BLOCKED_DESCRIPTION =
-            "This link was blocked: ShunyaLink's safety checks flagged its destination as unsafe.";
+    /** A page that stands between a visitor and a destination, and what link previews say about it. */
+    private record Stop(String page, String title, String description) {
+    }
+
+    private static final Map<Visit, Stop> STOPS = Map.of(
+            Visit.BLOCKED, new Stop("/blocked/", "Blocked link | ShunyaLink",
+                    "This link was blocked: ShunyaLink's safety checks flagged its destination as unsafe."),
+            Visit.CHECKING, new Stop("/checking/", "Link being checked | ShunyaLink",
+                    "ShunyaLink is checking that this link's destination is safe."),
+            Visit.DELAYED, new Stop("/delayed/", "Safety check delayed | ShunyaLink",
+                    "ShunyaLink couldn't finish checking this link's destination."));
 
     private final UrlService urlService;
     private final UrlRepository urlRepository;
     private final AnalyticsClickRecorder analyticsService;
     private final RedirectCache redirectCache;
     private final ClientIpResolver clientIpResolver;
+    private final VisitorGate gate;
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
@@ -47,7 +62,8 @@ public class RedirectController {
     public RedirectController(UrlService urlService, UrlRepository urlRepository,
                               AnalyticsClickRecorder analyticsService,
                               RedirectCache redirectCache,
-                              ClientIpResolver clientIpResolver) {
+                              ClientIpResolver clientIpResolver, VisitorGate gate) {
+        this.gate = gate;
         this.urlService = urlService;
         this.urlRepository = urlRepository;
         this.analyticsService = analyticsService;
@@ -61,65 +77,30 @@ public class RedirectController {
 
         // Redis down or tripped breaker = cache miss; PostgreSQL stays authoritative
         Map<Object, Object> cached = redirectCache.entries(shortId);
-
-        String longUrl;
-        boolean hasPassword;
-        boolean blocked;
-        String title;
-        Long urlId = cachedUrlId(cached);
-
-        if (urlId != null) {
-            // Cache HIT — zero DB hit on the hot path
-            longUrl     = (String) cached.get("longUrl");
-            hasPassword = "true".equals(cached.get("hasPassword"));
-            blocked     = LinkStatus.FLAGGED.name().equals(cached.get("status"));
-            title       = (String) cached.get("title");
-
-            // Check expiry from cache
-            String expiryStr = (String) cached.get("expiryTime");
-            if (expiryStr != null && !expiryStr.isEmpty()
-                    && UtcTimes.parse(expiryStr).isBefore(Instant.now())) {
-                throw new GoneException("Short URL has expired");
-            }
-        } else {
-            // Cache MISS: unless PostgreSQL just said it doesn't exist, ask it, then cache the answer either way
-            if (redirectCache.isKnownMissing(shortId)) {
-                throw new NotFoundException("URL not found");
-            }
-            UrlEntity entity = urlRepository.findByShortId(shortId).orElseThrow(() -> {
-                redirectCache.rememberMissing(shortId);
-                return new NotFoundException("URL not found");
-            });
-
-            if (entity.getExpiryTime() != null && entity.getExpiryTime().isBefore(Instant.now())) {
-                throw new GoneException("Short URL has expired");
-            }
-
-            longUrl     = entity.getLongUrl();
-            hasPassword = entity.getPassword() != null;
-            blocked     = entity.getStatus() == LinkStatus.FLAGGED;
-            title       = entity.getTitle();
-            urlId       = entity.getId();
-
-            // Optional: skipped while Redis is failing.
-            redirectCache.storeQuietly(entity);
+        Link link = fromCache(cached);
+        if (link == null || (!redirectCache.isFresh(cached) && redirectCache.claimRefresh(shortId))) {
+            link = load(shortId, link);
+        }
+        if (link.expiry() != null && link.expiry().isBefore(Instant.now())) {
+            throw new GoneException("Short URL has expired");
         }
 
         // Social Bot Detection for Rich Previews (WhatsApp, Twitter, FB, etc.)
         boolean socialBot = isSocialBot(request.getHeader("User-Agent"));
 
-        // A blocked link comes first: not even the right password, and no preview, may lead to its destination (3.4c)
-        if (blocked) {
-            String warningUrl = frontendUrl + "/blocked/" + shortId;
+        // The safety decision comes first: not even the right password, and no preview, may lead past it (3.4c, ADR 0038)
+        Stop stop = STOPS.get(gate.visit(link.status(), link.securityState()));
+        if (stop != null) {
+            String page = frontendUrl + stop.page() + shortId;
             if (socialBot) {
-                return socialPreview(BLOCKED_TITLE, BLOCKED_DESCRIPTION, warningUrl, shortId, request);
+                return socialPreview(stop.title(), stop.description(), page, shortId, request);
             }
-            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(warningUrl)).build();
+            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(page)).build();
         }
 
         // Password check comes first: the User-Agent is client-controlled, so "being a bot"
         // must never unlock the destination of a protected link.
-        if (hasPassword) {
+        if (link.hasPassword()) {
             String challengeUrl = frontendUrl + "/p/" + shortId;
             if (socialBot) {
                 return socialPreview(PROTECTED_TITLE, PROTECTED_DESCRIPTION, challengeUrl, shortId, request);
@@ -131,39 +112,72 @@ public class RedirectController {
         }
 
         if (socialBot) {
-            analyticsService.recordPreview(urlId, shortId, clientIpResolver.resolve(request),
+            analyticsService.recordPreview(link.id(), shortId, clientIpResolver.resolve(request),
                     request.getHeader("User-Agent"), request.getHeader("Referer"));
-            String displayTitle = (title != null && !title.isBlank()) ? title : DEFAULT_TITLE;
-            return socialPreview(displayTitle, DEFAULT_DESCRIPTION, longUrl, shortId, request);
+            String displayTitle = (link.title() != null && !link.title().isBlank()) ? link.title() : DEFAULT_TITLE;
+            return socialPreview(displayTitle, DEFAULT_DESCRIPTION, link.longUrl(), shortId, request);
         }
 
         // Record Analytics with IP (Only for non-password links here)
         // Password links are recorded in UrlController.resolvePassword instead
-        analyticsService.recordClick(urlId, shortId, clientIpResolver.resolve(request), request.getHeader("User-Agent"), request.getHeader("Referer"));
+        analyticsService.recordClick(link.id(), shortId, clientIpResolver.resolve(request), request.getHeader("User-Agent"), request.getHeader("Referer"));
 
         // No password -> Proceed with normal redirect (Fix #3: use longUrl directly, no redundant getLongUrl call)
         return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(longUrl))
+                .location(URI.create(link.longUrl()))
                 .build();
     }
 
+    /** What a redirect needs to know about a link, from the cache or PostgreSQL. */
+    private record Link(long id, String longUrl, boolean hasPassword, LinkStatus status, SecurityState securityState,
+                        String title, Instant expiry) {
+    }
+
     /**
-     * Old/incomplete hashes must reload the whole snapshot, never attach a new ID to an old URL. An entry without a
-     * status (written before 3.4c) reloads once too, so a link is never assumed active.
+     * The cached link, or null. An old or incomplete entry must reload the whole snapshot: never attach a new ID to an old
+     * URL, and never assume a link without a security state is safe.
      */
-    private Long cachedUrlId(Map<Object, Object> cached) {
-        if (cached == null || !(cached.get("longUrl") instanceof String destination) || destination.isBlank()
-                || !("true".equals(cached.get("hasPassword")) || "false".equals(cached.get("hasPassword")))
-                || !(LinkStatus.ACTIVE.name().equals(cached.get("status"))
-                        || LinkStatus.FLAGGED.name().equals(cached.get("status")))) return null;
+    private static Link fromCache(Map<Object, Object> cached) {
         try {
+            String longUrl = (String) cached.get("longUrl");
+            String hasPassword = (String) cached.get("hasPassword");
+            String expiry = (String) cached.get("expiryTime");
             long id = Long.parseLong((String) cached.get("urlId"));
-            Object expiry = cached.get("expiryTime");
-            if (expiry != null && !"".equals(expiry)) UtcTimes.parse((String) expiry);
-            return id > 0 ? id : null;
-        } catch (RuntimeException invalid) {
+            if (id <= 0 || longUrl.isBlank() || !(hasPassword.equals("true") || hasPassword.equals("false"))) {
+                return null;
+            }
+            return new Link(id, longUrl, hasPassword.equals("true"), LinkStatus.valueOf((String) cached.get("status")),
+                    SecurityState.valueOf((String) cached.get("securityState")), (String) cached.get("title"),
+                    expiry == null || expiry.isEmpty() ? null : UtcTimes.parse(expiry));
+        } catch (RuntimeException missingOrInvalid) {
             return null;
         }
+    }
+
+    /** PostgreSQL's answer, cached either way. If it can't be asked, the last known answer keeps the link working. */
+    private Link load(String shortId, Link lastKnown) {
+        if (lastKnown == null && redirectCache.isKnownMissing(shortId)) {
+            throw new NotFoundException("URL not found");
+        }
+        Instant readAt = Instant.now();
+        Optional<UrlEntity> found;
+        try {
+            found = urlRepository.findByShortId(shortId);
+        } catch (DataAccessException | TransactionException databaseDown) {
+            if (lastKnown == null) {
+                throw databaseDown;
+            }
+            return lastKnown;
+        }
+        if (found.isEmpty()) {
+            redirectCache.forgetQuietly(shortId); // deleted, and its eviction was lost
+            redirectCache.rememberMissing(shortId);
+            throw new NotFoundException("URL not found");
+        }
+        UrlEntity link = found.get();
+        redirectCache.storeQuietly(link, readAt);
+        return new Link(link.getId(), link.getLongUrl(), link.getPassword() != null, link.getStatus(), link.getSecurityState(),
+                link.getTitle(), link.getExpiryTime());
     }
 
     private boolean isSocialBot(String ua) {

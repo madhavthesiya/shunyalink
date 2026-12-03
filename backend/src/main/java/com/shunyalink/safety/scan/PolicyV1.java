@@ -17,9 +17,9 @@ import java.util.Objects;
  *
  * <ol>
  *   <li>{@code SAFE_BROWSING_MATCH} → BLOCKED. An authoritative list says so.</li>
- *   <li>{@code AI_FLAGGED} → the configured outcome. A model alone should only raise REVIEW (ADR 0033); until REVIEW is
- *       enforced on the redirect path (plan PR 6) that would let visitors through links 3.4c blocked, so the
- *       outcome is a setting, {@code app.linkguard.policy.ai-flag-outcome}: BLOCKED now, REVIEW from PR 6.</li>
+ *   <li>{@code AI_FLAGGED} → REVIEW, or BLOCKED. A model alone should only raise REVIEW (ADR 0033); until REVIEW is
+ *       enforced ({@code app.linkguard.enforcement=ENFORCE}) that would let visitors through links 3.4c blocked, so
+ *       it blocks while enforcement only observes.</li>
  *   <li>{@code STRONG_SIGNAL} → REVIEW. One strong shape signal (a brand lookalike, an IP host, …).</li>
  *   <li>{@code REPUTATION_UNAVAILABLE} → UNKNOWN. Safe Browsing couldn't be asked; we can't claim the link is fine.</li>
  *   <li>{@code WEAK_SIGNALS_COMBINED} → REVIEW. Two or more weak signals together.</li>
@@ -64,7 +64,7 @@ public class PolicyV1 {
 
     private final SecurityState aiFlagOutcome;
 
-    public PolicyV1(@Value("${app.linkguard.policy.ai-flag-outcome:BLOCKED}") SecurityState aiFlagOutcome) {
+    public PolicyV1(@Value("#{'${app.linkguard.enforcement:OBSERVE}' == 'ENFORCE' ? 'REVIEW' : 'BLOCKED'}") SecurityState aiFlagOutcome) {
         if (aiFlagOutcome != SecurityState.BLOCKED && aiFlagOutcome != SecurityState.REVIEW) {
             throw new IllegalArgumentException("An AI flag can only block or hold for review, not " + aiFlagOutcome);
         }

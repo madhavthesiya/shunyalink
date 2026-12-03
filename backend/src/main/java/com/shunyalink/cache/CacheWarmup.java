@@ -43,10 +43,11 @@ public class CacheWarmup {
         int loaded = 0;
         int total = 0;
         try {
+            java.time.Instant readAt = java.time.Instant.now();
             List<UrlEntity> urls = urlRepository.findTop1000ByOrderByClickCountDesc();
             total = urls.size();
             for (UrlEntity url : urls) {
-                redirectCache.store(url); // throws on a Redis failure, so the loop stops at the first one
+                redirectCache.store(url, readAt); // throws on a Redis failure, so the loop stops at the first one
                 loaded++;
             }
             log.info("Cache warmup completed loaded={} in {} ms", loaded, (System.nanoTime() - start) / 1_000_000);

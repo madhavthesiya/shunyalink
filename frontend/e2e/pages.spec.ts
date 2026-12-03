@@ -10,7 +10,9 @@ const pages = [
   { name: "dashboard", path: "/dashboard", shows: "Old campaign", loggedIn: true },
   { name: "bio profile", path: "/@demo", shows: "Links I use every day." },
   { name: "password page", path: "/p/Pd3Lw8t", shows: "Link Protected" },
-  { name: "blocked page", path: "/blocked/Zr5Bn1c", shows: "Link blocked" },
+  { name: "blocked page", path: "/blocked/Zr5Bn1c", shows: "This link is blocked" },
+  { name: "being checked page", path: "/checking/Zr5Bn1c", shows: "We're checking this link" },
+  { name: "check delayed page", path: "/delayed/Zr5Bn1c", shows: "We couldn't check this link" },
   { name: "not found", path: "/nobody-here", shows: "Nothing at this address", status: 404 },
 ];
 
