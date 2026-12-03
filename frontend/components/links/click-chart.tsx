@@ -9,7 +9,7 @@ const clicks = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "click" 
 export function ClickChart({ series }: { series: Record<string, number> }) {
   const [at, setAt] = useState<number>();
   const days = everyDay(series);
-  if (!days.length) return <p className="text-muted-foreground">No clicks yet.</p>;
+  if (!days.length) return <p className="text-muted-foreground">No clicks in the last 30 days.</p>;
 
   const max = Math.max(...days.map(([, n]) => n), 1);
   const total = days.reduce((sum, [, n]) => sum + n, 0);

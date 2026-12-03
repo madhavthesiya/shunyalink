@@ -8,6 +8,7 @@ const pages = [
   { name: "log in", path: "/login", shows: "I forgot my password" },
   { name: "sign up", path: "/register", shows: "At least 8 characters" },
   { name: "dashboard", path: "/dashboard", shows: "Old campaign", loggedIn: true },
+  { name: "dashboard's bio page", path: "/dashboard/bio", shows: "Order of your links", loggedIn: true },
   { name: "bio profile", path: "/@demo", shows: "Links I use every day." },
   { name: "password page", path: "/p/Pd3Lw8t", shows: "Link Protected" },
   { name: "blocked page", path: "/blocked/Zr5Bn1c", shows: "This link is blocked" },
@@ -55,13 +56,6 @@ test("an address nobody has says so, with a way out", async ({ page }) => {
 test("when the API can't answer, a profile is not declared missing", async ({ page }) => {
   // The mock answers 503 for this name: "can't ask" must not become "doesn't exist", which search engines would believe
   expect((await open(page, "/@outage"))?.status()).toBe(200);
-});
-
-test("a blocked link is marked with a word, not only a colour", async ({ page }) => {
-  await open(page, "/dashboard", { loggedIn: true });
-  const row = page.getByRole("row").filter({ hasText: "Old campaign" });
-  await expect(row.getByText("Blocked")).toBeVisible();
-  await expect(page.getByRole("switch", { name: "Show My GitHub on your bio page" }).first()).toBeVisible();
 });
 
 test("the home page's dashboard works: search, open a link, see its state in words", async ({ page }) => {

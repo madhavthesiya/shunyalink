@@ -1,0 +1,126 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+async function open(page: Page, path = "/dashboard") {
+  await page.addInitScript(() => localStorage.setItem("authToken", "test-token"));
+  await page.goto(path, { waitUntil: "networkidle" });
+}
+
+/** Every call to one backend address, as it is sent. */
+function calls(page: Page, part: string) {
+  const sent: string[] = [];
+  page.on("request", (request) => request.method() !== "OPTIONS" && request.url().includes(part) && sent.push(request.postData() ?? new URL(request.url()).search));
+  return sent;
+}
+
+test("a blocked link is marked with a word, not only a colour", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("button", { name: "Old campaign" }).getByText("Blocked")).toBeVisible();
+});
+
+test("typing a search asks the server once, after the typing stops", async ({ page }) => {
+  await open(page);
+  const sent = calls(page, "/my-links");
+  await page.getByLabel("Search your links").pressSequentially("notes", { delay: 60 });
+  await expect(page.getByRole("button", { name: "My GitHub" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Private notes" })).toBeVisible();
+  expect(sent).toEqual(["?page=0&size=20&search=notes"]);
+});
+
+test("making a link opens it", async ({ page }) => {
+  await open(page);
+  const sent = calls(page, "/url/shorten");
+  await page.keyboard.press("n");
+  const dialog = page.getByRole("dialog", { name: "New link" });
+  expect((await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+  await dialog.getByLabel("Where it goes").fill("example.com/page?a=1");
+  await dialog.getByText("Tags, end date, password, campaign").click();
+  await dialog.getByLabel("Tags").fill("dev, fest,, dev");
+  await dialog.getByLabel("Source").fill("instagram");
+  await dialog.getByRole("button", { name: "Make link" }).click();
+  await expect(page).toHaveURL("/dashboard?link=Kx9Qa2m");
+  expect(JSON.parse(sent[0])).toEqual({ longUrl: "https://example.com/page?a=1&utm_source=instagram", tags: ["dev", "fest"], useAutoTitle: true });
+});
+
+test("a deleted link comes back with Undo, and the server never hears about it", async ({ page }) => {
+  await open(page);
+  const sent = calls(page, "/bulk-delete");
+  const row = page.getByRole("button", { name: "Private notes" });
+  await row.click();
+  await page.getByRole("button", { name: "Details" }).click();
+  await page.getByRole("button", { name: "Delete this link" }).click();
+  await expect(row).toBeHidden();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row).toBeVisible();
+  await page.waitForTimeout(6500);
+  expect(sent).toEqual([]);
+});
+
+test("leaving right after deleting still deletes", async ({ page, request }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Pick several" }).click();
+  await page.getByRole("checkbox", { name: "Private notes" }).click();
+  await page.getByRole("checkbox", { name: "Old campaign" }).click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("2 links deleted")).toBeVisible();
+  await page.goto("/login");
+  // Ask the server: the browser doesn't report requests of a page that is gone
+  await expect.poll(async () => (await request.get("http://127.0.0.1:18081/received")).json()).toContain('["Pd3Lw8t","Zr5Bn1c"]');
+});
+
+test("the bio page switch moves back if the server refuses", async ({ page }) => {
+  await page.route("**/bio-visibility", (route) => route.fulfill({ status: 500, contentType: "application/problem+json", body: '{"detail":"Not now."}' }));
+  await open(page, "/dashboard?link=Kx9Qa2m");
+  await page.getByRole("button", { name: "Details" }).click();
+  const onBio = page.getByRole("switch", { name: "Show My GitHub on your bio page" });
+  await onBio.click();
+  await expect(page.getByText("Not now.")).toBeVisible();
+  await expect(onBio).toBeChecked();
+});
+
+test("links can be put in order with the keyboard", async ({ page }) => {
+  await open(page, "/dashboard/bio");
+  const sent = calls(page, "/url/reorder");
+  const handle = page.getByRole("button", { name: "Move My GitHub" });
+  await handle.focus();
+  for (const key of ["Space", "ArrowDown", "Space"]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300); // the row has to finish moving before the next key counts
+  }
+  await expect.poll(() => sent).toEqual(['{"shortIds":["Pd3Lw8t","Kx9Qa2m"]}']);
+});
+
+test("on a phone a link fills the screen, and the back button returns to the list", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page);
+  const row = page.getByRole("button", { name: "My GitHub" });
+  await row.click();
+  await expect(row).toBeHidden();
+  await expect(page.getByRole("heading", { name: "My GitHub" })).toBeVisible();
+  await page.goBack();
+  await expect(row).toBeVisible();
+});
+
+test("someone who isn't logged in is sent to the login page", async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL("/login");
+});
+
+test("an edit changes the link it was opened for, and leaves its password alone", async ({ page }) => {
+  const edits: [string, unknown][] = [];
+  await page.route(/\/(metadata|tags)$/, (route) => {
+    if (route.request().method() === "PATCH") edits.push([new URL(route.request().url()).pathname, route.request().postDataJSON()]);
+    return route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "PATCH" } });
+  });
+  const link = (shortId: string) => ({ shortId, title: shortId, longUrl: "https://example.com", passwordProtected: true, securityState: "PENDING" });
+  let links = [link("first")];
+  await page.route("**/my-links**", (route) => route.fulfill({ json: { content: links, totalPages: 1, totalElements: links.length }, headers: { "Access-Control-Allow-Origin": "*" } }));
+  await open(page);
+  await page.getByRole("button", { name: "Edit" }).click();
+  links = [link("newer"), ...links]; // made on another device; the list picks it up while the dialog is open
+  await page.waitForResponse("**/my-links**");
+  await page.getByLabel("Title").fill("Better title");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  expect(edits).toEqual([["/api/v1/url/first/metadata", { title: "Better title" }], ["/api/v1/url/first/tags", { tags: [] }]]);
+});

@@ -1,0 +1,120 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { api, type Schema } from "@/lib/api";
+import { linkState, type LinkData } from "@/lib/links";
+
+type Page = Schema<"PageUrlStatsResponse">;
+const UNDO_MS = 6000;
+
+const isChecking = (links: LinkData[] = []) => links.some((link) => linkState(link) === "checking");
+
+/** One page of the owner's links. It refreshes by itself, sooner while a check is running, and not while the tab is hidden. */
+export function useLinks(search: string, page: number) {
+  return useQuery({
+    queryKey: ["links", search, page],
+    queryFn: ({ signal }) => api<Page>(`/api/v1/url/my-links?${new URLSearchParams({ page: `${page}`, size: "20", search })}`, { auth: true, signal }),
+    placeholderData: keepPreviousData, // the old list stays while the new one loads, instead of flashing
+    refetchInterval: ({ state }) => (isChecking(state.data?.content) ? 5_000 : 30_000),
+  });
+}
+
+/** One link with its clicks from the last 30 days. */
+export function useLink(shortId = "") {
+  return useQuery({
+    queryKey: ["link", shortId],
+    queryFn: ({ signal }) => api<LinkData>(`/api/v1/url/stats/${encodeURIComponent(shortId)}?range=30d`, { auth: true, signal }),
+    enabled: shortId !== "",
+  });
+}
+
+export const useProfile = () =>
+  useQuery({ queryKey: ["profile"], queryFn: () => api<Schema<"ProfileResponse">>("/api/v1/profile/me", { auth: true }) });
+
+/** Changes a link wherever it is already on screen. */
+function patch(client: QueryClient, shortId: string | undefined, change: Partial<LinkData>) {
+  const apply = (link: LinkData) => (link.shortId === shortId ? { ...link, ...change } : link);
+  client.setQueriesData<Page>({ queryKey: ["links"] }, (page) => page && { ...page, content: page.content?.map(apply) });
+  client.setQueryData<LinkData>(["link", shortId], (link) => link && apply(link));
+}
+
+/** Shows or hides a link on the bio page. The switch moves at once, and moves back if the server refuses. */
+export function useShowOnBio() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ shortId, showOnBio }: LinkData) => api(`/api/v1/url/${shortId}/bio-visibility`, { method: "PUT", auth: true, json: { showOnBio } }),
+    onMutate: async ({ shortId, showOnBio }) => {
+      await client.cancelQueries({ queryKey: ["links"] }); // an answer already on its way would undo the change on screen
+      patch(client, shortId, { showOnBio });
+    },
+    onError: (error, { shortId, showOnBio }) => {
+      patch(client, shortId, { showOnBio: !showOnBio });
+      toast.error(error.message);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: ["bio-links"] }),
+  });
+}
+
+/** Links that were deleted on screen while the person can still take it back. The server doesn't know yet. */
+export const useLeaving = () => useQuery<string[]>({ queryKey: ["leaving"], enabled: false, initialData: [], staleTime: Infinity, gcTime: Infinity }).data;
+
+export function useDeleteLinks() {
+  const client = useQueryClient();
+  const setLeaving = (change: (ids: string[]) => string[]) => client.setQueryData<string[]>(["leaving"], (ids = []) => change(ids));
+
+  return (shortIds: string[]) => {
+    const bringBack = () => setLeaving((ids) => ids.filter((id) => !shortIds.includes(id)));
+    const finish = () => {
+      clearTimeout(timer);
+      removeEventListener("pagehide", commit);
+    };
+    const commit = async () => {
+      finish();
+      toast.dismiss(message);
+      try {
+        // keepalive: the request survives the page being closed
+        await api("/api/v1/url/bulk-delete", { method: "POST", auth: true, json: shortIds, keepalive: true });
+        await client.invalidateQueries({ queryKey: ["links"] });
+      } catch (error) {
+        toast.error(`Not deleted. ${(error as Error).message}`);
+      }
+      bringBack(); // after a success the fresh list no longer has them
+    };
+
+    setLeaving((ids) => [...ids, ...shortIds]);
+    const timer = setTimeout(commit, UNDO_MS);
+    addEventListener("pagehide", commit);
+    const message = toast(shortIds.length === 1 ? "Link deleted" : `${shortIds.length} links deleted`, {
+      duration: Infinity, // the timer above closes it, so the button can't outlive its power
+      action: { label: "Undo", onClick: () => { finish(); bringBack(); } },
+    });
+  };
+}
+
+const bioKey = ["bio-links"];
+
+/** The links on the owner's bio page, in their order there. */
+export const useBioLinks = () =>
+  useQuery({
+    queryKey: bioKey,
+    queryFn: async () => {
+      const { content = [] } = await api<Page>("/api/v1/url/my-links?page=0&size=200&sort=orderIndex,asc&sort=createdAt,desc", { auth: true });
+      return content.filter((link) => link.showOnBio);
+    },
+  });
+
+export function useReorder() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (links: LinkData[]) => api("/api/v1/url/reorder", { method: "PUT", auth: true, json: { shortIds: links.map((link) => link.shortId) } }),
+    onMutate: async (links) => {
+      await client.cancelQueries({ queryKey: bioKey });
+      const before = client.getQueryData<LinkData[]>(bioKey);
+      client.setQueryData(bioKey, links);
+      return before;
+    },
+    onError: (error, _, before) => {
+      client.setQueryData(bioKey, before);
+      toast.error(error.message);
+    },
+  });
+}
