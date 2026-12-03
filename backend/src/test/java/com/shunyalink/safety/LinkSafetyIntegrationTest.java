@@ -54,8 +54,8 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
     void flaggingALink_blocksIt_inBothStatusAndSecurityState_atomically() throws Exception {
         String alias = "it-block-" + suffix;
         shorten("https://example.com/turns-bad-" + suffix, alias, null).andExpect(status().isOk());
-        assertThat(securityOf(alias)).as("its first check is queued, not yet run")
-                .containsEntry("security_state", "PENDING").containsEntry("security_version", 0L);
+        assertThat(securityOf(alias)).as("policy v1 at creation: nothing adverse, so it works at once")
+                .containsEntry("security_state", "ALLOWED").containsEntry("security_version", 0L);
 
         assertThat(review.flag(alias, "https://example.com/turns-bad-" + suffix, "safe_browsing")).isTrue();
 
@@ -162,7 +162,7 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
         assertThat(securityOf(alias)).containsEntry("security_state", "BLOCKED").containsEntry("security_version", 1L);
         assertThat(redis.hasKey("url:entity:" + alias)).isFalse();
         assertThat(jdbc.queryForObject("SELECT reason_codes::text FROM link_scan_result r JOIN urls u ON u.id = r.url_id "
-                + "WHERE u.short_id = ?", String.class, alias)).isEqualTo("[\"AI_PHISHING\"]");
+                + "WHERE u.short_id = ?", String.class, alias)).isEqualTo("[\"AI_FLAGGED\", \"AI_PHISHING\"]");
 
         // The cached ACTIVE copy is gone: visitors get the warning page, never the destination
         http.perform(get("/" + alias))
@@ -194,16 +194,38 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
     }
 
     /**
-     * An AI outage used to count as "not phishing": the link was simply left alone, and nothing on it said it was
-     * never checked. Now the job retries, then records UNKNOWN, never ALLOWED. Visitors still reach the link, exactly
-     * as before, until UNKNOWN is enforced on the redirect path (plan PR 6).
+     * Policy v1 makes the AI advisory (plan PR 5). In PR 4 it was the only evidence, so an outage ended UNKNOWN. Now
+     * Safe Browsing and the URL's shape are evidence too: an AI outage doesn't stop a verdict they support, and the
+     * gap is recorded on the result (AI_UNAVAILABLE) instead of being retried three times.
      */
     @Test
-    void anAiOutage_isRetried_thenTheLinkIsUnknown_neverAllowed_andStillRedirectsAsBefore() throws Exception {
+    void anAiOutage_isRecorded_butTheOtherEvidenceStillDecides() throws Exception {
         String url = "https://example.com/outage-" + suffix;
         String alias = "it-outage-" + suffix;
         when(llmIntegrationService.phishingVerdict(url)).thenReturn(java.util.Optional.empty());
         shorten(url, alias, null).andExpect(status().isOk());
+
+        runScanJobs();
+
+        verify(llmIntegrationService, org.mockito.Mockito.times(1)).phishingVerdict(url);
+        assertThat(securityOf(alias)).containsEntry("security_state", "ALLOWED").containsEntry("security_version", 1L);
+        assertThat(jdbc.queryForObject("SELECT reason_codes::text FROM link_scan_result r JOIN urls u ON u.id = r.url_id "
+                + "WHERE u.short_id = ?", String.class, alias)).contains("AI_UNAVAILABLE");
+    }
+
+    /**
+     * Safe Browsing is the authoritative source: without it a link can't be called fine. It's created (an outage must
+     * not stop shortening) but starts UNKNOWN, the job retries, and the link stays UNKNOWN, never ALLOWED. Visitors still
+     * reach it, as before, until UNKNOWN is enforced (plan PR 6).
+     */
+    @Test
+    void aSafeBrowsingOutage_startsTheLinkUnknown_isRetried_andNeverEndsAllowed() throws Exception {
+        String url = "https://example.com/sb-outage-" + suffix;
+        String alias = "it-sbout-" + suffix;
+        when(safeBrowsing.check(url)).thenReturn(Verdict.UNAVAILABLE);
+        when(llmIntegrationService.phishingVerdict(url)).thenReturn(java.util.Optional.of(false));
+        shorten(url, alias, null).andExpect(status().isOk());
+        assertThat(securityOf(alias)).containsEntry("security_state", "UNKNOWN");
 
         for (int attempt = 1; attempt <= 3; attempt++) {
             runScanJobs();
@@ -212,10 +234,11 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
                     + "AND url_id = (SELECT id FROM urls WHERE short_id = ?)", alias);
         }
 
-        verify(llmIntegrationService, org.mockito.Mockito.times(3)).phishingVerdict(url);
         assertThat(securityOf(alias)).containsEntry("status", "ACTIVE").containsEntry("security_state", "UNKNOWN");
         assertThat(jdbc.queryForMap("SELECT j.state, j.failure_code FROM link_scan_job j JOIN urls u ON u.id = j.url_id "
-                + "WHERE u.short_id = ?", alias)).containsEntry("state", "FAILED").containsEntry("failure_code", "AI_UNAVAILABLE");
+                + "WHERE u.short_id = ?", alias)).containsEntry("state", "FAILED")
+                .containsEntry("failure_code", "SAFE_BROWSING_UNAVAILABLE");
+        verify(llmIntegrationService, never()).phishingVerdict(url); // no AI call is spent while the scan can't finish
         http.perform(get("/" + alias)).andExpect(status().isFound()).andExpect(header().string("Location", url));
     }
 

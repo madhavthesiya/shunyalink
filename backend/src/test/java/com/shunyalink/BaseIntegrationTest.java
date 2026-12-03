@@ -82,6 +82,16 @@ public abstract class BaseIntegrationTest {
     @Autowired
     private com.shunyalink.cache.RedisGuard redisGuard;
 
+    /**
+     * Safe Browsing's mock lists nothing unless a test says otherwise. It used to return null, which the old check
+     * read as "not listed"; policy v1 rightly reads no answer as "unavailable" (plan PR 5), so the default is explicit.
+     */
+    @BeforeEach
+    void safeBrowsingListsNothing() {
+        org.mockito.Mockito.when(safeBrowsing.check(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(com.shunyalink.safety.SafeBrowsingClient.Verdict.CLEAR);
+    }
+
     /** Rate-limit buckets, caches and breaker state must not leak between tests, or results depend on order. */
     @BeforeEach
     void flushRedis() {

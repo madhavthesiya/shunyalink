@@ -109,19 +109,21 @@ public class DbUrlService implements UrlService {
     }
 
     /**
-     * Google Safe Browsing runs first, before the transaction, so a slow provider never holds one of the pool's two
-     * connections; only the database work below is transactional. (An annotation could not express this: the check
-     * would sit inside the transaction.) The slower AI check is queued in the same transaction as the link and runs on
-     * the scan queue's worker (plan PR 4): shortening doesn't wait for it, and a link it flags stops redirecting.
+     * The synchronous checks run first, before the transaction (Safe Browsing and URL shape, policy v1, plan PR 5), so
+     * a slow provider never holds one of the pool's two connections; only the database work below is transactional.
+     * (An annotation could not express this: the check would sit inside the transaction.) A listed URL is refused; any
+     * other link starts with policy v1's provisional verdict. The full scan, with the AI, is queued in the same
+     * transaction as the link and runs on the scan queue's worker (plan PR 4).
      */
     @Override
     public UrlEntity shortenUrl(String longUrl, String customAlias, Integer expiryDays, Long userId, String title, String password, boolean useAutoTitle, java.util.Set<String> tags) {
-        if (linkSafetyCheck.isKnownUnsafe(longUrl)) {
+        com.shunyalink.safety.LinkSafetyCheck.Assessment assessment = linkSafetyCheck.assess(longUrl);
+        if (assessment.refused()) {
             throw new BadRequestException("Security Alert: This URL has been flagged as malicious or phishing.");
         }
         UrlEntity link;
         try {
-            link = transactions.execute(status -> createLink(longUrl, customAlias, expiryDays, userId, title, password, useAutoTitle, tags));
+            link = transactions.execute(status -> createLink(longUrl, customAlias, expiryDays, userId, title, password, useAutoTitle, tags, assessment));
         } catch (org.springframework.dao.DataIntegrityViolationException raced) {
             link = winnerOfARace(longUrl, customAlias, expiryDays, userId, password).orElseThrow(() -> raced);
         }
@@ -186,7 +188,8 @@ public class DbUrlService implements UrlService {
         afterCommit(() -> scanWorker.ifAvailable(com.shunyalink.safety.job.ScanWorker::nudge));
     }
 
-    private UrlEntity createLink(String longUrl, String customAlias, Integer expiryDays, Long userId, String title, String password, boolean useAutoTitle, java.util.Set<String> tags) {
+    private UrlEntity createLink(String longUrl, String customAlias, Integer expiryDays, Long userId, String title, String password, boolean useAutoTitle, java.util.Set<String> tags,
+                                 com.shunyalink.safety.LinkSafetyCheck.Assessment assessment) {
         
         if (customAlias != null && !customAlias.isBlank()) {
             String normalized = customAlias.toLowerCase().trim();
@@ -226,7 +229,7 @@ public class DbUrlService implements UrlService {
             if (password != null && !password.isBlank()) {
                 entity.setPassword(encryptLinkPassword(password, normalized));
             }
-            entity.awaitFirstAssessment();
+            entity.assessAtCreation(assessment.initialState(), com.shunyalink.safety.scan.PolicyV1.ALLOWED_FOR);
             UrlEntity saved = urlRepository.saveAndFlush(entity); // flushed: the scan job below references the row
             queueFirstCheck(saved);
 
@@ -265,7 +268,7 @@ public class DbUrlService implements UrlService {
         if (password != null && !password.isBlank()) {
             entity.setPassword(encryptLinkPassword(password, shortId));
         }
-        entity.awaitFirstAssessment();
+        entity.assessAtCreation(assessment.initialState(), com.shunyalink.safety.scan.PolicyV1.ALLOWED_FOR);
         UrlEntity saved = urlRepository.saveAndFlush(entity); // flushed: the scan job below references the row
         queueFirstCheck(saved);
         globalStatsRepository.incrementLinks();
