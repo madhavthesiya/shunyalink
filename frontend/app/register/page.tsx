@@ -12,7 +12,8 @@ import { AuthPageLayout, AuthCard } from "@/components/shell/auth-page-layout";
 import { InlineAlert } from "@/components/shell/inline-alert";
 import { toast } from "sonner";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+import { api, type Schema } from "@/lib/api";
+import { startSession } from "@/lib/session";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -29,22 +30,7 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/v1/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data?.message || "Registration failed. Please try again.");
-        return;
-      }
-
-      localStorage.setItem("authToken", data.token);
-      localStorage.setItem("userEmail", data.email);
-      localStorage.setItem("userName", data.name);
+      startSession(await api<Schema<"AuthResponse">>("/api/v1/auth/register", { method: "POST", json: { name, email, password } }));
 
       toast.success("A verification email has been sent to your email address. Verify that to fully use the account.");
 
@@ -161,22 +147,8 @@ export default function RegisterPage() {
               try {
                 setIsLoading(true);
                 setError(null);
-                const response = await fetch(`${API_URL}/api/v1/auth/google`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ idToken: credentialResponse.credential }),
-                });
-
-                const data = await response.json();
-                if (!response.ok) {
-                  setError(data?.message || data?.error || "Google registration failed");
-                  setIsLoading(false);
-                  return;
-                }
-
-                localStorage.setItem("authToken", data.token);
-                localStorage.setItem("userEmail", data.email);
-                localStorage.setItem("userName", data.name);
+                const json = { idToken: credentialResponse.credential };
+                startSession(await api<Schema<"AuthResponse">>("/api/v1/auth/google", { method: "POST", json }));
 
                 router.push("/dashboard");
               } catch (err) {

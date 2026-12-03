@@ -98,6 +98,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run api-types -- --check
       - run: npm test
       # This build is only for the browser tests (Vercel makes its own), so it points at their stand-in API
       - run: npm run build

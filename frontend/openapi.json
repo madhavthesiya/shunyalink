@@ -1,0 +1,1726 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "contact" : {
+      "name" : "ShunyaLink Support",
+      "url" : "https://shunyalink.me"
+    },
+    "description" : "Premium URL Shortener & Link-in-Bio Platform API Documentation",
+    "license" : {
+      "name" : "Apache 2.0",
+      "url" : "http://springdoc.org"
+    },
+    "title" : "ShunyaLink API",
+    "version" : "v1.0.0"
+  },
+  "servers" : [ {
+    "url" : "http://localhost",
+    "description" : "Generated server url"
+  } ],
+  "security" : [ {
+    "Bearer Authentication" : [ ]
+  } ],
+  "tags" : [ {
+    "description" : "Endpoints for managing user display names, bios, and theme colors",
+    "name" : "User Profile"
+  }, {
+    "description" : "Endpoints for user registration, login, data recovery, and email verification",
+    "name" : "Authentication"
+  }, {
+    "description" : "Endpoints for handling short URL redirects and social media rich previews (OG tags)",
+    "name" : "Redirect & Previews"
+  }, {
+    "description" : "Endpoints for creating, managing, and tracking shortened links",
+    "name" : "URL Management"
+  }, {
+    "description" : "Endpoints for fetching competitive programming statistics",
+    "name" : "CP Portfolio"
+  } ],
+  "paths" : {
+    "/api/v1/auth/forgot-password" : {
+      "post" : {
+        "description" : "Sends a password reset link if an account exists. The response is identical either way.",
+        "operationId" : "forgotPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Request password reset",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/google" : {
+      "post" : {
+        "description" : "Authenticates user using a Google ID Token.",
+        "operationId" : "googleLogin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GoogleTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Google OAuth login",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/login" : {
+      "post" : {
+        "description" : "Returns a JWT token if credentials are valid.",
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Authenticate user",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "description" : "Invalidates the current JWT token by adding it to the Redis blacklist.",
+        "operationId" : "logout",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Logout user",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "description" : "Creates a new user account and sends a verification email.",
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Register a new user",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/resend-verification" : {
+      "post" : {
+        "description" : "Trigger a new verification email for a non-verified account.",
+        "operationId" : "resendVerification",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Resend verification email",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/reset-password" : {
+      "post" : {
+        "description" : "Updates password using the secret token from the reset email and signs out all existing sessions.",
+        "operationId" : "resetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Reset password",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/verify" : {
+      "get" : {
+        "description" : "Activates user account using the token sent via email.",
+        "operationId" : "verifyEmail",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Verify email address",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/portfolio/{username}" : {
+      "get" : {
+        "description" : "Aggregates stats from all connected CP platforms for a user.",
+        "operationId" : "getPortfolio",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "username",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get full CP portfolio stats",
+        "tags" : [ "CP Portfolio" ]
+      }
+    },
+    "/api/v1/portfolio/{username}/roast" : {
+      "get" : {
+        "description" : "Generates a sarcastic roast based on the user's coding stats. Cached per user for 24h.",
+        "operationId" : "getRoast",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "username",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get AI roast for CP portfolio",
+        "tags" : [ "CP Portfolio" ]
+      }
+    },
+    "/api/v1/profile/me" : {
+      "get" : {
+        "description" : "Returns full profile details for the authenticated user.",
+        "operationId" : "getMyProfile",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get your own profile",
+        "tags" : [ "User Profile" ]
+      }
+    },
+    "/api/v1/profile/picture" : {
+      "post" : {
+        "description" : "Uploads a profile picture to Cloudinary and saves the secure URL.",
+        "operationId" : "uploadProfilePicture",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  },
+                  "userId" : {
+                    "type" : "integer",
+                    "format" : "int64"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Upload profile picture",
+        "tags" : [ "User Profile" ]
+      }
+    },
+    "/api/v1/profile/settings" : {
+      "post" : {
+        "description" : "Updates display name, bio, and theme preferences for the authenticated user.",
+        "operationId" : "updateProfileSettings",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update profile settings",
+        "tags" : [ "User Profile" ]
+      }
+    },
+    "/api/v1/profile/username-check" : {
+      "get" : {
+        "description" : "Checks if a username is available; a signed-in user's own username counts as available.",
+        "operationId" : "checkUsername",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "username",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "boolean"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Check username availability",
+        "tags" : [ "User Profile" ]
+      }
+    },
+    "/api/v1/profile/{username}" : {
+      "get" : {
+        "description" : "Returns public display details and bio-links for a specific username.",
+        "operationId" : "getPublicProfile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "username",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get public bio profile",
+        "tags" : [ "User Profile" ]
+      }
+    },
+    "/api/v1/url/bulk-delete" : {
+      "post" : {
+        "operationId" : "bulkDelete",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "array",
+                "items" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Bulk delete short URLs",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/bulk-import" : {
+      "post" : {
+        "operationId" : "bulkImport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Bulk import short URLs via CSV",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/export/csv" : {
+      "get" : {
+        "description" : "Downloads all user links as a CSV file.",
+        "operationId" : "exportCsv",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Export all user links to CSV",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/my-links" : {
+      "get" : {
+        "description" : "Returns a paginated list of links created by the authenticated user.",
+        "operationId" : "getMyLinks",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "search",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageUrlStatsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Get user's links",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/qr/{shortId}" : {
+      "get" : {
+        "description" : "Generates a high-quality QR code with a center-logo overlay. Uses Error Correction Level H to ensure scannability even with branding.",
+        "operationId" : "generateQr",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 300
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "PNG image of the branded QR code"
+          }
+        },
+        "summary" : "Generate Branded QR Code",
+        "tags" : [ "qr-controller" ]
+      }
+    },
+    "/api/v1/url/reorder" : {
+      "put" : {
+        "description" : "Updates the sequence of links for the authenticated user.",
+        "operationId" : "reorderLinks",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReorderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Reorder links",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/resolve/{shortId}" : {
+      "post" : {
+        "description" : "Verifies password and returns the original long URL.",
+        "operationId" : "resolvePassword",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResolveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Resolve password-protected link",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/shorten" : {
+      "post" : {
+        "description" : "Generates a unique short ID for a long URL. Supports custom aliases and password protection.",
+        "operationId" : "shorten",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ShortenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShortenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Create a short URL",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/stats/public" : {
+      "get" : {
+        "description" : "Returns total links, users, and clicks for landing pages.",
+        "operationId" : "getPublicStats",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicStats"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get public system stats",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/stats/{shortId}" : {
+      "get" : {
+        "description" : "Returns click analytics and metadata for a specific short ID. Supports time ranges: '24h', '7d', '30d', and 'all'.",
+        "operationId" : "getStats",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "range",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "all"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UrlStatsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get link stats",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/stats/{shortId}/export" : {
+      "get" : {
+        "description" : "Downloads analytics for a specific short ID as CSV.",
+        "operationId" : "exportStats",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Export link stats to CSV",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/{shortId}" : {
+      "delete" : {
+        "description" : "Permanently removes a short link from the system.",
+        "operationId" : "deleteUrl",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Delete a short URL",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/{shortId}/bio-visibility" : {
+      "put" : {
+        "description" : "Shows or hides a link on your public Bio Profile.",
+        "operationId" : "toggleBioVisibility",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BioVisibilityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Toggle Bio Link visibility",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/{shortId}/metadata" : {
+      "patch" : {
+        "description" : "Allows editing the title and password of an existing link.",
+        "operationId" : "updateMetadata",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateMetadataRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Update link metadata",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/{shortId}/reveal-password" : {
+      "get" : {
+        "description" : "Owner-only: returns the link's password so it can be shared again. Rate-limited per user.",
+        "operationId" : "revealPassword",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Reveal link password",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/api/v1/url/{shortId}/tags" : {
+      "patch" : {
+        "description" : "Allows editing the tags of an existing link.",
+        "operationId" : "updateTags",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateTagsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Update link tags",
+        "tags" : [ "URL Management" ]
+      }
+    },
+    "/{shortId}" : {
+      "get" : {
+        "description" : "Handles the core redirection logic. Detects social media bots (WhatsApp, Twitter, FB) and returns OG tags for rich previews. Otherwise, redirects to the target URL (or password challenge).",
+        "operationId" : "redirect",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Redirect or Social Preview",
+        "tags" : [ "Redirect & Previews" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AuthResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BioVisibilityRequest" : {
+        "type" : "object",
+        "properties" : {
+          "showOnBio" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "showOnBio" ]
+      },
+      "EmailRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "email" ]
+      },
+      "GoogleTokenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "idToken" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "idToken" ]
+      },
+      "LoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          },
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "email", "password" ]
+      },
+      "PageUrlStatsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UrlStatsResponse"
+            }
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Pageable" : {
+        "type" : "object",
+        "properties" : {
+          "page" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          },
+          "sort" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "PageableObject" : {
+        "type" : "object",
+        "properties" : {
+          "offset" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "paged" : {
+            "type" : "boolean"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "unpaged" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "atCoderHandle" : {
+            "type" : "string"
+          },
+          "bioText" : {
+            "type" : "string"
+          },
+          "codeChefHandle" : {
+            "type" : "string"
+          },
+          "codeforcesUsername" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "emailVerified" : {
+            "type" : "boolean"
+          },
+          "githubUsername" : {
+            "type" : "string"
+          },
+          "leetcodeUsername" : {
+            "type" : "string"
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicBioLink"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "profilePictureUrl" : {
+            "type" : "string"
+          },
+          "profileType" : {
+            "type" : "string"
+          },
+          "themeColor" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ProfileUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "atCoderHandle" : {
+            "type" : "string"
+          },
+          "bioText" : {
+            "type" : "string"
+          },
+          "codeChefHandle" : {
+            "type" : "string"
+          },
+          "codeforcesUsername" : {
+            "type" : "string"
+          },
+          "githubUsername" : {
+            "type" : "string"
+          },
+          "leetcodeUsername" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "profileType" : {
+            "type" : "string"
+          },
+          "themeColor" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PublicBioLink" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "shortId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PublicStats" : {
+        "type" : "object",
+        "properties" : {
+          "totalClicks" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalLinks" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalUsers" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RegisterRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          },
+          "name" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "password" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          }
+        },
+        "required" : [ "email", "name", "password" ]
+      },
+      "ReorderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "shortIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "minLength" : 1
+            },
+            "maxItems" : 1000,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "shortIds" ]
+      },
+      "ResetPasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          },
+          "token" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "newPassword", "token" ]
+      },
+      "ResolveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "password" ]
+      },
+      "ShortenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "customAlias" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 3,
+            "pattern" : "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+          },
+          "expiryDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 365,
+            "minimum" : 1
+          },
+          "longUrl" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^https?://.*"
+          },
+          "password" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 4
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 50,
+              "minLength" : 0
+            },
+            "maxItems" : 20,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "useAutoTitle" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "longUrl" ]
+      },
+      "ShortenResponse" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "longUrl" : {
+            "type" : "string"
+          },
+          "passwordProtected" : {
+            "type" : "boolean"
+          },
+          "shortId" : {
+            "type" : "string"
+          },
+          "shortUrl" : {
+            "type" : "string"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SortObject" : {
+        "type" : "object",
+        "properties" : {
+          "empty" : {
+            "type" : "boolean"
+          },
+          "sorted" : {
+            "type" : "boolean"
+          },
+          "unsorted" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "UpdateMetadataRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }
+      },
+      "UpdateTagsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 50,
+              "minLength" : 0
+            },
+            "maxItems" : 20,
+            "minItems" : 0,
+            "uniqueItems" : true
+          }
+        }
+      },
+      "UrlStatsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "analyticsCollectionStartedAt" : {
+            "type" : "string"
+          },
+          "analyticsRangeEnd" : {
+            "type" : "string"
+          },
+          "analyticsRangeStart" : {
+            "type" : "string"
+          },
+          "botClickScope" : {
+            "type" : "string"
+          },
+          "botClicks" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "clickCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "countries" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dailyUniqueVisitorEstimates" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "dailyUniqueVisitorScope" : {
+            "type" : "string"
+          },
+          "devices" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "lastAccessedTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "longUrl" : {
+            "type" : "string"
+          },
+          "orderIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "passwordProtected" : {
+            "type" : "boolean"
+          },
+          "referrers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "securityState" : {
+            "type" : "string",
+            "enum" : [ "LEGACY", "PENDING", "ALLOWED", "REVIEW", "BLOCKED", "UNKNOWN" ]
+          },
+          "shortId" : {
+            "type" : "string"
+          },
+          "showOnBio" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "FLAGGED" ]
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "timeSeries" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "Bearer Authentication" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

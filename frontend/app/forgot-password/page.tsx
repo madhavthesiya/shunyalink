@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { AuthPageLayout, AuthCard } from "@/components/shell/auth-page-layout";
 import { InlineAlert } from "@/components/shell/inline-alert";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+import { api } from "@/lib/api";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -24,25 +24,7 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/v1/auth/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-
-      const text = await response.text();
-
-      if (!response.ok) {
-        try {
-          const data = JSON.parse(text);
-          setError(data?.message || data?.error || "Failed to send reset email.");
-        } catch {
-          setError(text || "Failed to send reset email.");
-        }
-        return;
-      }
-
-      setSuccess(text);
+      setSuccess(await api<string>("/api/v1/auth/forgot-password", { method: "POST", json: { email } }));
       setEmail("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");

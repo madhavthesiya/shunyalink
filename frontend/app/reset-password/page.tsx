@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { AuthPageLayout, AuthCard } from "@/components/shell/auth-page-layout";
 import { InlineAlert } from "@/components/shell/inline-alert";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+import { api } from "@/lib/api";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -47,24 +47,7 @@ function ResetPasswordForm() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/v1/auth/reset-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, newPassword: password }),
-      });
-
-      const text = await response.text();
-
-      if (!response.ok) {
-        try {
-          const data = JSON.parse(text);
-          setError(data?.message || data?.error || "Failed to reset password.");
-        } catch {
-          setError(text || "Failed to reset password.");
-        }
-        return;
-      }
-
+      await api("/api/v1/auth/reset-password", { method: "POST", json: { token, newPassword: password } });
       setSuccess(true);
       setTimeout(() => {
         router.push("/login");

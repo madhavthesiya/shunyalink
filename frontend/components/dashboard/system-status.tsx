@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_URL } from "@/lib/site";
+import { api } from "@/lib/api";
 
 /** One line on the owner's dashboard. Visitors of public pages don't need the backend's health, so nothing polls there. */
 export function SystemStatus() {
@@ -9,9 +9,7 @@ export function SystemStatus() {
 
   useEffect(() => {
     const check = () =>
-      fetch(`${API_URL}/actuator/health`, { cache: "no-store" })
-        .then((res) => setUp(res.ok))
-        .catch(() => setUp(false));
+      api("/actuator/health", { cache: "no-store" }).then(() => setUp(true), () => setUp(false));
     check();
     const timer = setInterval(check, 60_000);
     return () => clearInterval(timer);

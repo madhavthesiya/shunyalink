@@ -11,7 +11,8 @@ import { GoogleLogin } from "@react-oauth/google";
 import { AuthPageLayout, AuthCard } from "@/components/shell/auth-page-layout";
 import { InlineAlert } from "@/components/shell/inline-alert";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+import { api, type Schema } from "@/lib/api";
+import { startSession } from "@/lib/session";
 
 function LoginForm() {
   const router = useRouter();
@@ -30,22 +31,7 @@ function LoginForm() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/v1/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data?.message || "Login failed. Please check your credentials.");
-        return;
-      }
-
-      localStorage.setItem("authToken", data.token);
-      localStorage.setItem("userEmail", data.email);
-      localStorage.setItem("userName", data.name);
+      startSession(await api<Schema<"AuthResponse">>("/api/v1/auth/login", { method: "POST", json: { email, password } }));
 
       router.push("/dashboard");
     } catch (err) {
@@ -157,22 +143,8 @@ function LoginForm() {
             try {
               setIsLoading(true);
               setError(null);
-              const response = await fetch(`${API_URL}/api/v1/auth/google`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ idToken: credentialResponse.credential }),
-              });
-
-              const data = await response.json();
-              if (!response.ok) {
-                setError(data?.message || data?.error || "Google login failed");
-                setIsLoading(false);
-                return;
-              }
-
-              localStorage.setItem("authToken", data.token);
-              localStorage.setItem("userEmail", data.email);
-              localStorage.setItem("userName", data.name);
+              const json = { idToken: credentialResponse.credential };
+              startSession(await api<Schema<"AuthResponse">>("/api/v1/auth/google", { method: "POST", json }));
 
               router.push("/dashboard");
             } catch (err) {

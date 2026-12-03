@@ -62,6 +62,23 @@ test("a blocked link is marked with a word, not only a colour", async ({ page })
   await expect(page.getByRole("switch", { name: "Show My GitHub on your bio page" }).first()).toBeVisible();
 });
 
+test("logging in opens the dashboard", async ({ page }) => {
+  await open(page, "/login");
+  await page.getByLabel("Email Address").fill("demo@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("Demo-pass-123");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await expect(page.getByText("Old campaign").filter({ visible: true }).first()).toBeVisible();
+});
+
+test("a wrong link password says so, and doesn't log the visitor out", async ({ page }) => {
+  await open(page, "/p/Pd3Lw8t", { loggedIn: true });
+  await page.getByRole("textbox").fill("wrong");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Incorrect password")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("authToken"))).toBe("test-token");
+});
+
 test("public pages don't poll the backend's health", async ({ page }) => {
   const health: string[] = [];
   page.on("request", (request) => request.url().includes("/actuator/health") && health.push(request.url()));
