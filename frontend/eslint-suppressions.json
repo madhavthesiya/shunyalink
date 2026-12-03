@@ -1,12 +1,4 @@
 {
-  "app/[username]/_client.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
-    "no-restricted-globals": {
-      "count": 2
-    }
-  },
   "app/[username]/page.tsx": {
     "no-restricted-globals": {
       "count": 1
@@ -57,14 +49,6 @@
   },
   "components/profile-card.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "components/user-profile-settings.tsx": {
-    "no-restricted-globals": {
-      "count": 9
-    },
-    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   }

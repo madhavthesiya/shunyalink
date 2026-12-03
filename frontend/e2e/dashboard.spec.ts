@@ -81,7 +81,7 @@ test("the bio page switch moves back if the server refuses", async ({ page }) =>
 test("links can be put in order with the keyboard", async ({ page }) => {
   await open(page, "/dashboard/bio");
   const sent = calls(page, "/url/reorder");
-  const handle = page.getByRole("button", { name: "Move My GitHub" });
+  const handle = page.getByRole("button", { name: "Move My GitHub", exact: true });
   await handle.focus();
   for (const key of ["Space", "ArrowDown", "Space"]) {
     await page.keyboard.press(key);
@@ -131,4 +131,34 @@ test("a link can be copied from the list, without opening it", async ({ page, co
   await page.getByRole("button", { name: "Copy Private notes" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("http://127.0.0.1:18081/Pd3Lw8t");
+});
+
+test("the bio page is built in one place, next to what visitors will see", async ({ page }) => {
+  const shown: Record<string, boolean> = { Zr5Bn1c: true }; // a blocked link that was put on the page earlier
+  await page.route("**/bio-visibility", (route) => {
+    if (route.request().method() === "PUT") shown[route.request().url().split("/").at(-2)!] = route.request().postDataJSON().showOnBio;
+    return route.fulfill({ status: 200, json: {}, headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+  await page.route("**/my-links**", async (route) => {
+    const response = await route.fetch(), json = await response.json();
+    for (const link of json.content) link.showOnBio = shown[link.shortId] ?? link.showOnBio;
+    return route.fulfill({ response, json });
+  });
+  const saved = calls(page, "/profile/settings");
+  await open(page, "/dashboard/bio");
+  const preview = page.locator("[inert]");
+  await expect(preview.getByRole("listitem", { includeHidden: true })).toHaveText(["My GitHub", "Private notes"]); // not the blocked one
+  await expect(page.getByText("Blocked")).toBeVisible();
+
+  await page.getByRole("button", { name: "Remove Private notes" }).click();
+  await expect(preview.getByText("Private notes")).toHaveCount(0);
+  await page.getByLabel("Add a link to your page").selectOption("Private notes");
+  await expect(preview.getByText("Private notes")).toBeVisible();
+
+  await page.getByLabel("A few words about you").fill("Hello there");
+  await page.getByRole("button", { name: "Yellow" }).click();
+  await expect(preview.getByText("Hello there")).toBeVisible();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Everything is saved.")).toBeVisible();
+  expect(saved.map((body) => JSON.parse(body))).toEqual([{ bioText: "Hello there", themeColor: "#f2c230" }]); // only what changed
 });
