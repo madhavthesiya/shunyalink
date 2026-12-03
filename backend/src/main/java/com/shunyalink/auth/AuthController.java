@@ -1,5 +1,6 @@
 package com.shunyalink.auth;
 
+import com.shunyalink.exception.BadRequestException;
 import com.shunyalink.rate.RateLimiterService;
 import com.shunyalink.security.ClientIpResolver;
 import io.swagger.v3.oas.annotations.Operation;
@@ -63,9 +64,14 @@ public class AuthController {
     @Operation(summary = "Verify email address", description = "Activates user account using the token sent via email.")
     @GetMapping("/verify")
     public ResponseEntity<Void> verifyEmail(@RequestParam String token) {
-        authService.verifyEmail(token);
+        boolean verified = true;
+        try {
+            authService.verifyEmail(token);
+        } catch (BadRequestException e) {
+            verified = false; // too old, or already used: mail scanners open links too. The page explains what to do
+        }
         return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(frontendUrl + "/login?verified=true"))
+                .location(URI.create(frontendUrl + "/login?verified=" + verified))
                 .build();
     }
 
