@@ -1,6 +1,6 @@
 # ADR 0031: LinkGuard lives in the monolith, and its work runs on a PostgreSQL job queue
 
-- **Status:** Accepted (2 Dec 2026). The architecture is decided here; the queue is built in plan PR 3.
+- **Status:** Accepted (2 Dec 2026). The queue is built (plan PR 3, 3 Dec 2026; see "Implementation" below).
 - **Code:** `com.shunyalink.safety` (new subpackages `job`, `scan`, `policy`, `ai`, `api`); the migration that adds
   `link_scan_job` and `link_scan_result` (PR 3). Settings live under `app.linkguard.*`, metrics under
   `shunyalink.linkguard.*`.
@@ -65,3 +65,42 @@ work that:
   from measurements.
 - If a real workload ever outgrows one database table, the claim/publish contract maps onto a broker. That's a
   decision to revisit with numbers, not now.
+
+## Implementation (PR 3, 3 Dec 2026)
+
+**Code:** `V21__link_scan_queue.sql`; `safety/job/`: `ScanJobRepository` (enqueue, claim, publish, retryOrFail),
+`ScanJobProcessor`, `ScanWorker`, `ScanStage`, `ScanVerdict`, `RetryBackoff`, `ScanQueueConfig`.
+**Tests:** `ScanQueueIntegrationTest` (19, on PostgreSQL 17), `ScanQueueRulesTest`, `ScanQueueConfigTest`.
+
+Choices made while building it:
+1. **The worker is off** (`app.linkguard.worker.enabled=false`) until a real stage exists (PRs 4 and 5). Enabling it
+   without a `ScanStage` bean fails startup, so a placeholder can never judge production links. The repository
+   always exists, so PR 4 can enqueue inside the link-creation transaction.
+2. **The database clock decides everything:** leases, due times and expiry all use `now()`, so replicas with skewed
+   clocks agree. `urls.expiry_time` is a plain `timestamp` holding UTC wall time (ADR 0027), so it's compared with
+   `now() AT TIME ZONE 'UTC'`. Comparing with `now()` directly shifts by the session's zone. The tests run every
+   connection at UTC+14 so that mistake fails (it did, as a mutation).
+3. **Lock order: link, then job.** Deleting a link locks in the same order (the row, then its cascade), so a publish
+   and a delete can't deadlock. The link is locked `FOR NO KEY UPDATE`, which doesn't block enqueues (their foreign
+   key takes only `KEY SHARE`).
+4. **A scan never lifts a block.** On a `BLOCKED` link the result is recorded, but the state stays. Unblocking is an
+   explicit operator decision (PR 10). A scan *can* move REVIEW or UNKNOWN to ALLOWED.
+5. **`attempts` counts claims.** A claim beyond the limit, meaning the previous holder died on the last attempt,
+   runs nothing and fails the job (`LEASE_EXPIRED`). A crash therefore can't buy a fourth provider call.
+6. **`security_version` goes up on every publication,** including ALLOWED → ALLOWED with a new expiry. A spurious
+   cache refresh (PR 6) is harmless; a missed one isn't.
+7. **Evidence is capped at 12 KB in Java,** checked before the transaction opens. The database's 16 KB `CHECK` is
+   a backstop with headroom, because PostgreSQL prints jsonb with spaces and so its text is longer than Jackson's.
+8. **Failure codes, never messages,** are stored and logged. Messages can carry the URL.
+9. **No in-memory backlog.** A worker claims only as many jobs as it has free slots, so a job is either a row or
+   being worked on.
+
+**Evidence the fences work:** each was removed in turn (mutation checks), and a test failed every time. The removals
+were: the lease token, the destination fence, the UTC expiry comparison, `SKIP LOCKED` (both workers then scanned
+the same jobs), the "failure never allows" rule, the attempt cap, the sticky block, `ON CONFLICT`, and running the
+stage inside a transaction (only 2 of 4 scans could even start on a 2-connection pool).
+
+**Not in PR 3:** outbox rows (PR 6), the after-commit nudge, and moving the existing checks onto the queue (PR 4).
+**Open for PR 9:** with no earlier verdict a failed job makes the link `UNKNOWN`. That includes `LEGACY` links, so a
+provider outage during scheduled re-checks of old links would mark them all. Decide there whether a scheduled scan
+of a legacy link should fail softer.
