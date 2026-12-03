@@ -127,3 +127,9 @@ of a legacy link should fail softer.
   lookups.
 - **CSV import** creates links through the same path, so each new link gets its job. The existing 50-row cap per
   import bounds the burst.
+
+**Plan PR 5:**
+- `AiPhishingStage` is replaced by `LinkScanPipeline` (Safe Browsing, URL shape, the AI, then policy v1; ADR 0035).
+- The AI becomes advisory, so an AI outage no longer retries. A Safe Browsing outage does, and still ends `UNKNOWN`.
+- New links no longer start `PENDING`. They start with policy v1's provisional verdict from the checks that run before
+  creation.
