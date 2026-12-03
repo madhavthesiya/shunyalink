@@ -16,8 +16,10 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** The redirect cache against real Redis and PostgreSQL (task 3.3). */
@@ -87,6 +89,21 @@ class RedirectCacheIntegrationTest extends BaseIntegrationTest {
         long spread = ttls.stream().mapToLong(Long::longValue).max().orElseThrow()
                 - ttls.stream().mapToLong(Long::longValue).min().orElseThrow();
         assertThat(spread).as("TTL spread in seconds").isGreaterThan(60);
+    }
+
+    /**
+     * Threat T3. Blocking a link also drops its cached redirect, but that message can be lost (Redis is briefly down, the
+     * process dies). The old copy then kept sending visitors to the bad destination for up to 24 hours.
+     */
+    @Test
+    void aBlockWhoseCacheEvictionWasLost_stillTakesEffectWithinAMinute() throws Exception {
+        urls.shortenUrl("https://example.com/turned-bad", "it-c-lost", null, null, null, null, false, null);
+        http.perform(get("/it-c-lost")).andExpect(header().string("Location", "https://example.com/turned-bad"));
+
+        jdbc.update("UPDATE urls SET status = 'FLAGGED', security_state = 'BLOCKED' WHERE short_id = 'it-c-lost'"); // no eviction
+        redis.opsForHash().put("url:entity:it-c-lost", "readAt", String.valueOf(System.currentTimeMillis() - 61_000)); // a minute later
+
+        http.perform(get("/it-c-lost")).andExpect(header().string("Location", endsWith("/blocked/it-c-lost")));
     }
 
     @Test
