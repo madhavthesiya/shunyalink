@@ -3,6 +3,15 @@
 *Shunya* means zero. The interface is a black-and-white poster with one signal colour, and the only round thing in it
 is the zero. The owner chose this direction on 3 Dec 2026 over five others (plan U1); ADR 0036 records why and how.
 
+## Logo
+
+Two zeros linked like a chain: *shunya* + link. It replaces the four-loop logo and keeps its idea; the owner chose it on 3 Dec
+2026. It's always ink on paper, or paper on ink, never the signal colour.
+
+- In the app: `components/brand/mark.tsx`. It takes the text colour.
+- Everywhere else: `public/icon.svg`, the same drawing. The phone icons, the share image (`logo-social.png`) and the QR
+  code's centre (`backend/src/main/resources/qr-logo.png`) were rendered from it.
+
 ## Colour
 
 | Token | Light | Dark | Use |

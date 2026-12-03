@@ -1,5 +1,6 @@
 "use client"
 
+import { Mark } from "@/components/brand/mark";
 import { useState, useEffect } from "react"
 import { 
   User, 
@@ -645,7 +646,7 @@ export function UserProfileSettings() {
 
                   {/* Branded Footer */}
                   <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
-                    <img src="/logo.png" alt="Logo" className="h-2.5 w-2.5 object-contain grayscale opacity-50" />
+                    <Mark className="size-3" />
                     shunyalink.madhavv.me
                   </div>
                 </div>

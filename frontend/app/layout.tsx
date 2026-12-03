@@ -18,18 +18,8 @@ export const metadata: Metadata = {
   generator: 'ShunyaLink Engine',
   icons: {
     icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.png',
-        type: 'image/png',
-      },
+      { url: '/icon.svg', type: 'image/svg+xml' }, // follows the browser's light or dark theme
+      { url: '/favicon.ico', sizes: '32x32' },
     ],
     apple: '/apple-icon.png',
   },
@@ -48,7 +38,7 @@ export const metadata: Metadata = {
         url: '/logo-social.png', 
         width: 1200,
         height: 630,
-        alt: 'ShunyaLink Dashboard Preview',
+        alt: 'ShunyaLink: short links, checked for safety',
       },
     ],
     locale: 'en_US',
