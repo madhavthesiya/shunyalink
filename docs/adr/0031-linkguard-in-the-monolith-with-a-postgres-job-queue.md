@@ -104,3 +104,26 @@ stage inside a transaction (only 2 of 4 scans could even start on a 2-connection
 **Open for PR 9:** with no earlier verdict a failed job makes the link `UNKNOWN`. That includes `LEGACY` links, so a
 provider outage during scheduled re-checks of old links would mark them all. Decide there whether a scheduled scan
 of a legacy link should fail softer.
+
+## Plan PR 4 (3 Dec 2026): today's AI check moved onto the queue
+
+- **Creation enqueues in the link's transaction.** `DbUrlService.queueFirstCheck` inserts the job before the commit,
+  using `saveAndFlush`, because the job's `INSERT … SELECT` must see the new row. After the commit, the worker is
+  nudged so the check starts within about a second, not at the next 5 s poll. A link that is returned again (same
+  URL, same alias) isn't checked again.
+- **New links start `PENDING`** (`UrlEntity.awaitFirstAssessment`); the scan moves them on.
+- **`AiPhishingStage`, policy "0":** phishing → `BLOCKED`, which is what 3.4c did, so visitors see no change. Clear →
+  `ALLOWED` for 24 h. No verdict → a retryable failure, ending in `UNKNOWN`. `LlmIntegrationService.phishingVerdict`
+  now returns *no verdict* instead of "not phishing".
+  - The `BLOCKED` from a model alone is a known, temporary exception to ADR 0033. It becomes `REVIEW` with policy v1
+    (PR 5), once `REVIEW` is enforced on the redirect path (PR 6).
+- **Side effects after the commit** go through `ScanPublicationListener`. `LinkSafetyReview` drops the cached
+  redirect twice and counts the block. PR 6's versioned cache writes replace this.
+- **The worker is on** (`app.linkguard.worker.enabled=true`). Tests keep scheduling off and run the queue themselves
+  (`BaseIntegrationTest.runScanJobs`).
+- **Deviation from the plan, on purpose:** the daily Safe Browsing re-check stays a batched sweep, 500 URLs per
+  request, and is not turned into one job per link. A job per link would mean one Safe Browsing call per link per
+  day, and the sweep isn't lost work: it runs again the next day. PR 9's due-time scheduler replaces it, batching the
+  lookups.
+- **CSV import** creates links through the same path, so each new link gets its job. The existing 50-row cap per
+  import bounds the burst.
