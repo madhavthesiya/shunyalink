@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { copy, CopyButton } from "@/components/copy-button";
 import { Field, FormError, PasswordField } from "@/components/form";
 import { Button } from "@/components/ui/button";
+import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import { useSubmit } from "@/hooks/use-submit";
 import { api, type Schema } from "@/lib/api";
 import { API_URL } from "@/lib/site";
@@ -48,8 +51,10 @@ export function QuickShorten() {
   );
 }
 
+const inline = "font-semibold underline underline-offset-4";
+
 function Result({ shortUrl, shortId, onAgain }: { shortUrl: string; shortId: string; onAgain: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const isLoggedIn = useIsLoggedIn();
   return (
     <div role="status" className="surface flex max-w-2xl flex-col gap-6 rounded-xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
       <div className="flex min-w-0 flex-col items-start gap-4">
@@ -58,11 +63,10 @@ function Result({ shortUrl, shortId, onAgain }: { shortUrl: string; shortId: str
           {shortUrl.replace(/^https?:\/\//, "")}
         </a>
         <div className="flex flex-wrap gap-3">
-          <Button variant="signal" onClick={() => navigator.clipboard.writeText(shortUrl).then(() => setCopied(true))}>
-            {copied ? "Copied" : "Copy link"}
-          </Button>
+          <CopyButton variant="signal" onCopy={() => copy(shortUrl)}>Copy link</CopyButton>
           <Button variant="outline" onClick={onAgain}>Shorten another</Button>
         </div>
+        <p>{isLoggedIn ? <>It&apos;s in <Link href="/dashboard" className={inline}>your dashboard</Link>.</> : <><Link href="/register" className={inline}>Sign up</Link> to see clicks on your next links, and to edit or delete them.</>}</p>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- drawn by the API for this link; nothing to optimise */}
       <img src={`${API_URL}/api/v1/url/qr/${shortId}?size=300`} alt="QR code for your short link" width={160} height={160} className="shrink-0 rounded-md" />

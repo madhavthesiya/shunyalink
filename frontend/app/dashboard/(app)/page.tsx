@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { copy } from "@/components/copy-button";
 import { EditLink } from "@/components/dashboard/edit-link";
 import { FirstSteps } from "@/components/dashboard/first-steps";
 import { ImportLinks } from "@/components/dashboard/import-links";
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useDeleteLinks, useLeaving, useLink, useLinks, useProfile, useShowOnBio } from "@/hooks/use-links";
 import { download } from "@/lib/download";
-import { last30Days, type LinkData } from "@/lib/links";
+import { lastDays, type LinkData } from "@/lib/links";
 import { API_URL } from "@/lib/site";
 
 const quiet = "py-1 underline underline-offset-4 disabled:no-underline disabled:opacity-50";
@@ -47,7 +48,7 @@ function Links() {
   const detail = useLink(shownId);
   const found = detail.data || inList;
   // The list is fresher: it refreshes by itself
-  const link: LinkData | undefined = found && { ...found, ...inList, timeSeries: last30Days(detail.data?.timeSeries), countries: detail.data?.countries };
+  const link: LinkData | undefined = found && { ...found, ...inList, timeSeries: lastDays(30, detail.data?.timeSeries), countries: detail.data?.countries };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -70,13 +71,13 @@ function Links() {
 
   const act = (action: LinkAction) => {
     if (!link?.shortId) return;
-    if (action === "copy") navigator.clipboard.writeText(`${API_URL}/${link.shortId}`).then(() => toast("Link copied"), () => toast.error("Your browser didn't allow copying."));
-    else if (action === "bio") showOnBio.mutate({ shortId: link.shortId, showOnBio: !link.showOnBio });
+    if (action === "bio") showOnBio.mutate({ shortId: link.shortId, showOnBio: !link.showOnBio });
     else if (action === "delete") remove([link.shortId]);
     else if (action === "stats") router.push(`/dashboard/insights/${link.shortId}`);
     else setDialog({ name: action, link });
   };
 
+  const onCopy = ({ shortId }: LinkData) => copy(`${API_URL}/${shortId}`);
   const onOpen = ({ shortId = "" }: LinkData) =>
     picked ? setPicked(picked.includes(shortId) ? picked.filter((id) => id !== shortId) : [...picked, shortId]) : show(shortId);
 
@@ -94,14 +95,13 @@ function Links() {
     <>
       <h1 className="sr-only">Your links</h1>
       <div className="flex-1">
-        <LinksScreen links={links} openId={shownId} onOpen={onOpen} picked={picked} search={search} onSearch={setSearch} searchRef={searchBox} narrow={openId && link ? "link" : "list"}
+        <LinksScreen links={links} openId={shownId} onOpen={onOpen} onCopy={onCopy} picked={picked} search={search} onSearch={setSearch} searchRef={searchBox} narrow={openId && link ? "link" : "list"}
           action={<Button variant="signal" className="h-10 px-3.5" onClick={() => setDialog({ name: "new" })}>New link</Button>}
           footer={
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4">
               {picked ? (
                 <>
-                  <span className="font-semibold">{picked.length} picked</span>
-                  <Button variant="destructive" className="h-10 px-3.5" disabled={!picked.length} onClick={() => remove(picked)}>Delete</Button>
+                  <Button variant="destructive" className="h-10 px-3.5" disabled={!picked.length} onClick={() => remove(picked)}>Delete {picked.length === 1 ? "1 link" : `${picked.length} links`}</Button>
                   <button type="button" className={quiet} onClick={() => setPicked(undefined)}>Cancel</button>
                 </>
               ) : (
@@ -123,13 +123,13 @@ function Links() {
           panel={link && (
             <>
               <button type="button" className="px-5 pt-5 underline underline-offset-4 @3xl:hidden" onClick={() => show()}>All links</button>
-              <LinkPanel link={link} loading={detail.isPending} onAction={act} />
+              <LinkPanel link={link} loading={detail.isPending} onCopy={onCopy} onAction={act} />
             </>
           )}>
           {instead}
         </LinksScreen>
       </div>
-      {dialog?.name === "new" && <NewLink onClose={() => setDialog(undefined)} onMade={(shortId) => { setDialog(undefined); setSearch(""); show(shortId); toast("Your link is ready"); }} />}
+      {dialog?.name === "new" && <NewLink onClose={() => setDialog(undefined)} onMade={(shortId) => { setSearch(""); show(shortId); }} />}
       {dialog?.name === "import" && <ImportLinks onClose={() => setDialog(undefined)} />}
       {dialog?.name === "edit" && dialog.link && <EditLink link={dialog.link} onClose={() => setDialog(undefined)} />}
       {dialog?.name === "qr" && dialog.link?.shortId && <QrCode shortId={dialog.link.shortId} onClose={() => setDialog(undefined)} />}

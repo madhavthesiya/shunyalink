@@ -7,13 +7,19 @@ import { AuthPage } from "@/components/auth-page";
 import { Field, FormError, PasswordField } from "@/components/form";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/button";
+import { useSkipIfLoggedIn } from "@/hooks/use-is-logged-in";
 import { useSubmit } from "@/hooks/use-submit";
 import { api, type Schema } from "@/lib/api";
 import { startSession } from "@/lib/session";
 
 function LoginForm() {
   const router = useRouter();
-  const justVerified = useSearchParams().get("verified") === "true";
+  const params = useSearchParams();
+  const verified = params.get("verified"); // set by the link in our confirmation email
+  const notice = verified === "true" ? "Your email is confirmed. You can log in now."
+    : verified === "false" ? "That email link is too old, or was already used. Log in, and we'll tell you if your email still needs confirming."
+    : params.has("expired") ? "You were logged out because it has been a while. Log in to carry on." : "";
+  useSkipIfLoggedIn();
 
   const logIn = async (path: string, json: object) => {
     startSession(await api<Schema<"AuthResponse">>(path, { method: "POST", json }));
@@ -23,7 +29,7 @@ function LoginForm() {
 
   return (
     <>
-      {justVerified && <p role="status" className="border-2 px-4 py-3">Your email is verified. You can log in now.</p>}
+      {notice && <p role="status" className="rounded-md bg-muted px-4 py-3">{notice}</p>}
       <FormError>{error}</FormError>
       <form onSubmit={onSubmit} className="flex flex-col gap-5">
         <Field label="Email" name="email" type="email" autoComplete="email" required />

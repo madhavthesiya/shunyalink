@@ -1,6 +1,8 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { copy, CopyButton } from "@/components/copy-button";
 import { AccessCodeField } from "@/components/dashboard/access-code-field";
 import { Field, FormError } from "@/components/form";
 import { Button } from "@/components/ui/button";
@@ -8,9 +10,11 @@ import { Dialog } from "@/components/ui/dialog";
 import { useSubmit } from "@/hooks/use-submit";
 import { api, type Schema } from "@/lib/api";
 import { splitTags, withCampaign } from "@/lib/links";
+import { API_URL } from "@/lib/site";
 
 export function NewLink({ onClose, onMade }: { onClose: () => void; onMade: (shortId: string) => void }) {
   const client = useQueryClient();
+  const [made, setMade] = useState<string>();
   const { busy, error, onSubmit } = useSubmit(async (form) => {
     const value = (name: string) => form.get(name)?.toString().trim() || undefined;
     const title = value("title");
@@ -28,11 +32,31 @@ export function NewLink({ onClose, onMade }: { onClose: () => void; onMade: (sho
       },
     });
     await client.invalidateQueries({ queryKey: ["links"] });
-    onMade(link.shortId ?? "");
+    setMade(link.shortId);
+    onMade(link.shortId ?? ""); // it opens behind this dialog
   });
 
+  if (made) {
+    const address = `${API_URL}/${made}`;
+    return (
+      <Dialog key="made" title="Your link is ready" onClose={onClose}>
+        <div className="flex flex-col gap-6 sm:flex-row-reverse sm:items-center">
+          {/* eslint-disable-next-line @next/next/no-img-element -- drawn by the API for this link; nothing to optimise */}
+          <img src={`${API_URL}/api/v1/url/qr/${made}?size=300`} alt="QR code for your link" width={150} height={150} className="rounded-md border bg-white" />
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-5">
+            <p className="text-2xl font-semibold wrap-anywhere">{address.replace(/^https?:\/\//, "")}</p>
+            <div className="flex flex-wrap gap-2">
+              <CopyButton variant="signal" autoFocus onCopy={() => copy(address)}>Copy link</CopyButton>
+              <Button variant="outline" onClick={() => setMade(undefined)}>Make another</Button>
+            </div>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
+
   return (
-    <Dialog title="New link" onClose={onClose}>
+    <Dialog key="new" title="New link" onClose={onClose}>
       <form onSubmit={onSubmit} className="flex flex-col gap-5">
         <Field label="Where it goes" name="longUrl" placeholder="example.com/page" inputMode="url" autoComplete="off" required />
         <Field label="Title" name="title" hint="Leave it empty to use the page's own title" maxLength={100} autoComplete="off" />

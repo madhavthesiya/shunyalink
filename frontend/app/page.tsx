@@ -1,11 +1,11 @@
 import localFont from "next/font/local";
-import Link from "next/link";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { DashboardDemo, PanelDemo } from "@/components/home/dashboard-demo";
 import { LifeChain } from "@/components/home/life-chain";
 import { LinkTimeline } from "@/components/home/link-timeline";
 import { QuickShorten } from "@/components/home/quick-shorten";
+import { StartButton } from "@/components/start-button";
 import { Button } from "@/components/ui/button";
 
 // Anek Devanagari Bold (OFL), cut down to the letters of one word: 3 KB
@@ -55,7 +55,7 @@ export default function Home() {
             <h1 className="display max-w-[8.6em] text-[clamp(2.75rem,5.8vw,4.9rem)]">Every link you share, under control</h1>
             <p className="mt-5 mb-7 max-w-[29em] text-xl text-deep-soft sm:max-w-[22em] xl:max-w-[29em]">Keep your links in one place, see how they&apos;re used, and stop the ones that turn dangerous.</p>
             <div className="flex flex-wrap gap-3">
-              <Button asChild variant="signal" size="lg"><Link href="/register">Get started</Link></Button>
+              <StartButton />
               <Button asChild variant="outline" size="lg"><a href="#tools">Make a quick link</a></Button>
             </div>
           </div>
@@ -127,7 +127,7 @@ export default function Home() {
           <div className={`${wide} flex flex-wrap items-center justify-between gap-x-10 gap-y-6`}>
             <div>
               <h2 className={title}>Take charge of your links</h2>
-              <Button asChild variant="signal" size="lg" className="mt-7"><Link href="/register">Get started</Link></Button>
+              <StartButton className="mt-7" />
             </div>
             <p lang="hi" aria-hidden className={`${devanagari.className} text-[clamp(7.5rem,19vw,17rem)] leading-tight text-[#2a7a5f]`}>शून्य</p>
           </div>

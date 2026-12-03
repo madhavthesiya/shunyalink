@@ -1,5 +1,6 @@
 package com.shunyalink.auth;
 
+import com.shunyalink.exception.BadRequestException;
 import com.shunyalink.rate.RateLimiterService;
 import com.shunyalink.security.ClientIpResolver;
 import com.shunyalink.security.CustomUserDetailsService;
@@ -15,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -62,6 +64,18 @@ class AuthControllerTest {
 
         verify(rateLimiterService).checkLimit("rate:resend:ip:203.0.113.7", 5, 3600);
         verify(rateLimiterService).checkLimit("rate:resend:email:me@example.com", 3, 3600);
+    }
+
+    /** This address is opened from an email, in a browser: whoever clicks must get a page, not our error JSON. */
+    @Test
+    void emailLink_thatIsOldOrAlreadyUsed_leadsToAPage() throws Exception {
+        when(authService.verifyEmail("used")).thenThrow(new BadRequestException("Invalid verification token"));
+
+        mockMvc.perform(get("/api/v1/auth/verify").param("token", "used"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrlPattern("**/login?verified=false"));
+        mockMvc.perform(get("/api/v1/auth/verify").param("token", "good"))
+                .andExpect(redirectedUrlPattern("**/login?verified=true"));
     }
 
     @Test

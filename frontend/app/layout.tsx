@@ -55,11 +55,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={anek.variable} suppressHydrationWarning>
+    <html lang="en" className={`${anek.variable} scroll-smooth`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="font-sans antialiased min-h-screen">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {children}
-          <Toaster position="top-right" />
+          <Toaster position="bottom-center" />
           <Analytics />
         </ThemeProvider>
       </body>

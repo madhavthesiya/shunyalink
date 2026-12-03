@@ -1,6 +1,6 @@
 "use client";
 
-import { toast } from "sonner";
+import { copy, CopyButton } from "@/components/copy-button";
 import { BioOrder } from "@/components/dashboard/bio-order";
 import { Button } from "@/components/ui/button";
 import { UserProfileSettings } from "@/components/user-profile-settings";
@@ -14,7 +14,7 @@ export default function BioPage() {
         <h1 className="display text-4xl">Bio page</h1>
         {username && (
           <div className="flex gap-2">
-            <Button onClick={() => navigator.clipboard.writeText(`${location.origin}/@${username}`).then(() => toast("Address copied"), () => toast.error("Your browser didn't allow copying."))}>Copy its address</Button>
+            <CopyButton onCopy={() => copy(`${location.origin}/@${username}`)}>Copy its address</CopyButton>
             <Button variant="outline" asChild><a href={`/@${username}`} target="_blank">Open it</a></Button>
           </div>
         )}

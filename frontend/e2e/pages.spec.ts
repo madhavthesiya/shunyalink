@@ -9,8 +9,9 @@ const pages = [
   { name: "sign up", path: "/register", shows: "At least 8 characters" },
   { name: "dashboard", path: "/dashboard", shows: "Old campaign", loggedIn: true },
   { name: "dashboard's bio page", path: "/dashboard/bio", shows: "Order of your links", loggedIn: true },
+  { name: "a link's numbers", path: "/dashboard/insights/Kx9Qa2m", shows: "Came from", loggedIn: true },
   { name: "bio profile", path: "/@demo", shows: "Links I use every day." },
-  { name: "password page", path: "/p/Pd3Lw8t", shows: "Link Protected" },
+  { name: "password page", path: "/p/Pd3Lw8t", shows: "This link needs a password" },
   { name: "blocked page", path: "/blocked/Zr5Bn1c", shows: "This link is blocked" },
   { name: "being checked page", path: "/checking/Zr5Bn1c", shows: "We're checking this link" },
   { name: "check delayed page", path: "/delayed/Zr5Bn1c", shows: "We couldn't check this link" },
@@ -61,7 +62,7 @@ test("when the API can't answer, a profile is not declared missing", async ({ pa
 test("the home page's dashboard works: search, open a link, see its state in words", async ({ page }) => {
   await open(page, "/");
   await page.getByLabel("Search your links").fill("notes");
-  await page.getByRole("button", { name: /DBMS notes/ }).click();
+  await page.getByRole("button", { name: /^DBMS notes/ }).click();
   const panel = page.getByRole("region", { name: "DBMS notes" });
   await expect(panel.getByText("Safe", { exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Details" }).click();
@@ -118,4 +119,18 @@ test("public pages don't poll the backend's health", async ({ page }) => {
   page.on("request", (request) => request.url().includes("/actuator/health") && health.push(request.url()));
   await open(page, "/");
   expect(health).toEqual([]);
+});
+
+test("the email link confirms without a second login, and an old one explains itself", async ({ page }) => {
+  await page.goto("/login?verified=false");
+  await expect(page.getByRole("status").filter({ hasText: "too old" })).toBeVisible();
+  await open(page, "/login?verified=true", { loggedIn: true });
+  await expect(page).toHaveURL("/dashboard");
+});
+
+test("someone with an account isn't asked to sign up", async ({ page }) => {
+  await open(page, "/", { loggedIn: true });
+  await expect(page.getByRole("link", { name: "Get started" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open your dashboard" }).first().click();
+  await expect(page).toHaveURL("/dashboard");
 });

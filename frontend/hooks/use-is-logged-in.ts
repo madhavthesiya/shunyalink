@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useSyncExternalStore } from "react";
 import { getToken } from "@/lib/session";
 
 const subscribe = (onChange: () => void) => {
@@ -13,4 +14,12 @@ export function useIsLoggedIn() {
     () => getToken() !== null,
     () => false,
   );
+}
+
+/** For pages that only make sense to someone who isn't logged in. */
+export function useSkipIfLoggedIn() {
+  const router = useRouter();
+  useEffect(() => {
+    if (getToken() !== null) router.replace("/dashboard");
+  }, [router]);
 }

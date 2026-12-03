@@ -1,18 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { ClickChart, TopList } from "@/components/links/click-chart";
 import { StateBanner } from "@/components/links/link-state";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { API_URL } from "@/lib/site";
 import { linkState, type LinkData } from "@/lib/links";
 
 const withoutScheme = (url = "") => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
-export type LinkAction = "copy" | "qr" | "edit" | "bio" | "delete" | "stats";
+export type LinkAction = "qr" | "edit" | "bio" | "delete" | "stats";
 
 /** One link, opened: its safety, its clicks, its details. The dashboard and the home page both use it. */
-export function LinkPanel({ link, loading, onAction }: { link: LinkData; loading?: boolean; onAction: (action: LinkAction) => void }) {
+export function LinkPanel({ link, loading, onCopy, onAction }: {
+  link: LinkData;
+  loading?: boolean;
+  onCopy: (link: LinkData) => Promise<boolean> | void;
+  onAction: (action: LinkAction) => void;
+}) {
   const [tab, setTab] = useState<"Clicks" | "Details">("Clicks");
   const state = linkState(link);
   const name = link.title || link.shortId;
@@ -26,13 +33,17 @@ export function LinkPanel({ link, loading, onAction }: { link: LinkData; loading
     <section aria-label={name} className="flex min-w-0 flex-col gap-4 p-5 text-left">
       <div>
         <h3 className="text-2xl leading-tight font-semibold wrap-anywhere">{name}</h3>
-        <p className="line-clamp-2 text-[0.95rem] wrap-anywhere text-muted-foreground">/{link.shortId} goes to {withoutScheme(link.longUrl)}</p>
+        <p className="line-clamp-2 text-[0.95rem] wrap-anywhere text-muted-foreground">Goes to {withoutScheme(link.longUrl)}</p>
+      </div>
+      <div className="flex items-center gap-3 rounded-md bg-muted py-1.5 pr-1.5 pl-3.5">
+        <span className="min-w-0 flex-1 truncate font-semibold">{withoutScheme(API_URL)}/{link.shortId}</span>
+        <CopyButton key={link.shortId} className="h-10 px-4" onCopy={() => onCopy(link)} />
       </div>
       {state && <StateBanner state={state} />}
       <div className="flex gap-2">
-        <Button className="h-10 px-3.5" onClick={() => onAction("copy")}>Copy link</Button>
         <Button variant="outline" className="h-10 px-3.5" onClick={() => onAction("qr")}>QR code</Button>
         <Button variant="outline" className="h-10 px-3.5" onClick={() => onAction("edit")}>Edit</Button>
+        <Button variant="outline" className="h-10 px-3.5 text-blocked-ink" onClick={() => onAction("delete")}>Delete</Button>
       </div>
       <div className="-mx-1 flex border-b">
         {(["Clicks", "Details"] as const).map((name) => (
@@ -63,9 +74,7 @@ export function LinkPanel({ link, loading, onAction }: { link: LinkData; loading
           <TopList counts={link.countries ?? {}} />
         </>
       )}
-      {tab === "Details"
-        ? <button type="button" className="self-start font-semibold text-blocked-ink underline underline-offset-4" onClick={() => onAction("delete")}>Delete this link</button>
-        : <button type="button" className="self-start underline underline-offset-4" onClick={() => onAction("stats")}>See all numbers</button>}
+      {tab === "Clicks" && <button type="button" className="self-start underline underline-offset-4" onClick={() => onAction("stats")}>See devices and sources too</button>}
     </section>
   );
 }
