@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
  * logged without the URL.
  *
  * <p>The AI check itself no longer runs here. It used to be a task on the in-memory async pool, so a restart lost it
- * (threat T11); it's now a durable job ({@code safety/scan/AiPhishingStage}, ADR 0031).
+ * (threat T11); it's now a durable job ({@code safety/scan/LinkScanPipeline}, ADR 0031).
  */
 @Service
 public class LinkSafetyReview implements ScanPublicationListener {
@@ -69,8 +69,16 @@ public class LinkSafetyReview implements ScanPublicationListener {
     @Override
     public void published(ClaimedJob job, ScanVerdict verdict) {
         if (verdict.decision() == SecurityState.BLOCKED) {
-            blocked(job.shortId(), job.longUrl(), verdict.aiUsed() ? "ai" : "scan");
+            blocked(job.shortId(), job.longUrl(), source(verdict));
         }
+    }
+
+    /** Which evidence blocked it, for {@code shunyalink.links.flagged{source}}: the same labels as before PR 5. */
+    private static String source(ScanVerdict verdict) {
+        if (verdict.reasonCodes().contains("SAFE_BROWSING_MATCH")) {
+            return "safe_browsing";
+        }
+        return verdict.reasonCodes().contains("AI_FLAGGED") || verdict.aiUsed() ? "ai" : "scan";
     }
 
     private void blocked(String shortId, String url, String source) {

@@ -206,14 +206,21 @@ public class UrlEntity {
     public SecurityState getSecurityState() { return securityState; }
 
     /**
-     * A new link whose first LinkGuard check is queued (plan PR 4). Only for a link being created: afterwards the
-     * security state changes only through the scan queue's fenced publication or {@link UrlRepository#block}.
+     * A new link's provisional verdict, from the checks that run before creation (policy v1 on Safe Browsing and URL
+     * shape, plan PR 5). Only for a link being created: afterwards the security state changes only through the scan
+     * queue's fenced publication or {@link UrlRepository#block}. Never BLOCKED: a link that would be is not created.
      */
-    public void awaitFirstAssessment() {
+    public void assessAtCreation(SecurityState initial, java.time.Duration allowedFor) {
         if (id != null) {
-            throw new IllegalStateException("Only a new link awaits its first assessment");
+            throw new IllegalStateException("Only a new link is assessed at creation");
         }
-        this.securityState = SecurityState.PENDING;
+        if (initial == SecurityState.BLOCKED || initial == SecurityState.LEGACY) {
+            throw new IllegalArgumentException("A new link can't start " + initial);
+        }
+        Instant now = Instant.now();
+        this.securityState = initial;
+        this.lastAssessedAt = now;
+        this.verdictValidUntil = initial == SecurityState.ALLOWED ? now.plus(allowedFor) : null;
     }
 
     public long getSecurityVersion() { return securityVersion; }

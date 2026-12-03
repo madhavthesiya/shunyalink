@@ -99,6 +99,8 @@ class DbUrlServiceTest {
     void setUp() {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+        // Nothing adverse known unless a test says otherwise (policy v1 runs before every new link)
+        lenient().when(linkSafetyCheck.assess(anyString())).thenReturn(com.shunyalink.safety.LinkSafetyCheck.Assessment.clear());
     }
 
     // ─── shortenUrl tests ───────────────────────────────────────────
@@ -136,7 +138,9 @@ class DbUrlServiceTest {
     void aUrlTheSafetyCheckFlags_isRejected_andNothingIsWritten() {
         // Google lists Google's own test URL as malware; the AI alone might call it fine.
         String malware = "http://malware.testing.google.test/testing/malware/";
-        when(linkSafetyCheck.isKnownUnsafe(malware)).thenReturn(true);
+        when(linkSafetyCheck.assess(malware)).thenReturn(new com.shunyalink.safety.LinkSafetyCheck.Assessment(
+                new com.shunyalink.safety.scan.PolicyV1.Decision(com.shunyalink.safety.SecurityState.BLOCKED,
+                        "SAFE_BROWSING_MATCH", List.of("SAFE_BROWSING_MATCH"), List.of("safe_browsing"))));
 
         BadRequestException rejected = assertThrows(BadRequestException.class,
                 () -> dbUrlService.shortenUrl(malware, null, null, null, null, null, false, null));
@@ -169,7 +173,7 @@ class DbUrlServiceTest {
         UrlEntity result = dbUrlService.shortenUrl("https://example.com/new", null, null, null, null, null, false, null);
 
         assertEquals(LinkStatus.ACTIVE, result.getStatus());
-        assertEquals(com.shunyalink.safety.SecurityState.PENDING, result.getSecurityState());
+        assertEquals(com.shunyalink.safety.SecurityState.ALLOWED, result.getSecurityState()); // policy v1 at creation
         verify(scanJobs).enqueue(SAVED_ID, com.shunyalink.safety.job.ScanTrigger.CREATED);
     }
 

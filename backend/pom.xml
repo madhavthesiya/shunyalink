@@ -209,6 +209,13 @@
 			<artifactId>jsoup</artifactId>
 			<version>1.24.1</version>
 		</dependency>
+		<!-- Used directly since LinkGuard policy v1: the public suffix list (InternetDomainName) finds a host's
+		     registrable domain. It was already on the classpath through google-api-client; declared because it is
+		     used directly, at the version pinned above. -->
+		<dependency>
+			<groupId>com.google.guava</groupId>
+			<artifactId>guava</artifactId>
+		</dependency>
 		<!-- SafeUrlFetcher connects only to the addresses its SSRF guard resolved (a DnsResolver hook);
 		     jsoup only parses. Version managed by Spring Boot. ADR 0032. -->
 		<dependency>
