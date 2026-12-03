@@ -27,18 +27,18 @@ export function QuickShorten() {
   if (link?.shortUrl) return <Result shortUrl={link.shortUrl} shortId={link.shortId ?? ""} onAgain={() => setLink(undefined)} />;
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <div className="flex flex-col border-3 sm:flex-row">
+    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <input name="longUrl" aria-label="Long link" placeholder="Paste a long link" autoComplete="off" inputMode="url" required
-          className="h-16 w-full min-w-0 bg-background px-5 text-lg placeholder:text-muted-foreground sm:h-20 sm:text-2xl" />
-        <Button type="submit" variant="signal" disabled={busy} className="h-16 shrink-0 border-0 border-t-3 px-8 text-lg sm:h-20 sm:border-t-0 sm:border-l-3 sm:px-12 sm:text-2xl">
+          className="h-14 w-full min-w-0 rounded-md border-[1.5px] border-peach-ink bg-white px-4 text-lg text-peach-ink placeholder:text-peach-ink/75" />
+        <Button type="submit" variant="signal" disabled={busy} className="h-14 shrink-0 px-7 text-lg">
           {busy ? "Checking…" : "Shorten"}
         </Button>
       </div>
       <FormError>{error}</FormError>
       <details>
         <summary className="inline-block cursor-pointer py-2 underline underline-offset-4">Add a name, end date or password</summary>
-        <div className="grid gap-5 py-4 sm:grid-cols-3">
+        <div className="surface mt-2 grid gap-5 rounded-xl p-5 sm:grid-cols-3">
           <Field label="Name" name="customAlias" hint="3–20 letters, numbers or hyphens" minLength={3} maxLength={20} placeholder="my-link" autoComplete="off" />
           <Field label="Stops working after" name="expiryDays" hint="In days, up to 365" type="number" min={1} max={365} />
           <PasswordField label="Password" name="password" hint="People need it to open the link" minLength={4} maxLength={20} autoComplete="off" />
@@ -51,10 +51,10 @@ export function QuickShorten() {
 function Result({ shortUrl, shortId, onAgain }: { shortUrl: string; shortId: string; onAgain: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div role="status" className="flex flex-col gap-6 border-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+    <div role="status" className="surface flex max-w-2xl flex-col gap-6 rounded-xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
       <div className="flex min-w-0 flex-col items-start gap-4">
         <p className="text-lg">Your short link is ready.</p>
-        <a href={shortUrl} className="font-mono text-2xl font-semibold break-all underline underline-offset-8 sm:text-4xl">
+        <a href={shortUrl} className="text-2xl font-semibold break-all underline underline-offset-6 sm:text-3xl">
           {shortUrl.replace(/^https?:\/\//, "")}
         </a>
         <div className="flex flex-wrap gap-3">
@@ -65,7 +65,7 @@ function Result({ shortUrl, shortId, onAgain }: { shortUrl: string; shortId: str
         </div>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- drawn by the API for this link; nothing to optimise */}
-      <img src={`${API_URL}/api/v1/url/qr/${shortId}?size=300`} alt="QR code for your short link" width={160} height={160} className="shrink-0 border-2" />
+      <img src={`${API_URL}/api/v1/url/qr/${shortId}?size=300`} alt="QR code for your short link" width={160} height={160} className="shrink-0 rounded-md" />
     </div>
   );
 }

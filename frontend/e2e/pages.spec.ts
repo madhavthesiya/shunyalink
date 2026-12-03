@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 // `shows` is content that appears only once the page has its data. Every check waits for it: measured earlier, a page
 // that is still loading passes everything.
 const pages = [
-  { name: "home", path: "/", shows: "See an example page" },
+  { name: "home", path: "/", shows: "Take charge of your links" },
   { name: "log in", path: "/login", shows: "I forgot my password" },
   { name: "sign up", path: "/register", shows: "At least 8 characters" },
   { name: "dashboard", path: "/dashboard", shows: "Old campaign", loggedIn: true },
@@ -62,6 +62,26 @@ test("a blocked link is marked with a word, not only a colour", async ({ page })
   const row = page.getByRole("row").filter({ hasText: "Old campaign" });
   await expect(row.getByText("Blocked")).toBeVisible();
   await expect(page.getByRole("switch", { name: "Show My GitHub on your bio page" }).first()).toBeVisible();
+});
+
+test("the home page's dashboard works: search, open a link, see its state in words", async ({ page }) => {
+  await open(page, "/");
+  await page.getByLabel("Search your links").fill("notes");
+  await page.getByRole("button", { name: /DBMS notes/ }).click();
+  const panel = page.getByRole("region", { name: "DBMS notes" });
+  await expect(panel.getByText("Safe", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Details" }).click();
+  await expect(panel.getByText("Needed to open it")).toBeVisible();
+});
+
+test("the timeline can be moved with the keyboard, to the day before the link turned bad", async ({ page }) => {
+  await open(page, "/");
+  const day = page.getByRole("slider", { name: "Day in the example link's life" });
+  const guard = page.locator("#linkguard");
+  await expect(guard.getByText("Blocked", { exact: true })).toBeVisible();
+  await day.press("ArrowLeft");
+  await expect(day).toHaveAttribute("aria-valuetext", "14 Oct");
+  await expect(guard.getByText("Safe", { exact: true })).toBeVisible();
 });
 
 test("shortening a link from the home page", async ({ page }) => {
