@@ -20,6 +20,8 @@ const routes = {
   "POST /api/v1/url/bulk-delete": { message: "URLs deleted successfully" },
   "PUT /api/v1/url/Kx9Qa2m/bio-visibility": {},
   "PUT /api/v1/url/reorder": {},
+  "POST /api/v1/profile/settings": {},
+  "GET /api/v1/profile/username-check": { available: true },
   "POST /api/v1/url/shorten": { shortId: "Kx9Qa2m", shortUrl: "https://sl.example/Kx9Qa2m", longUrl: "https://example.com" },
   "POST /api/v1/auth/login": { token: "test-token", email: "demo@example.com", name: "Demo User" },
 };

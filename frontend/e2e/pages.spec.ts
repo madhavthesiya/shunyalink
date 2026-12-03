@@ -8,7 +8,7 @@ const pages = [
   { name: "log in", path: "/login", shows: "I forgot my password" },
   { name: "sign up", path: "/register", shows: "At least 8 characters" },
   { name: "dashboard", path: "/dashboard", shows: "Old campaign", loggedIn: true },
-  { name: "dashboard's bio page", path: "/dashboard/bio", shows: "Order of your links", loggedIn: true },
+  { name: "dashboard's bio page", path: "/dashboard/bio", shows: "Links on it", loggedIn: true },
   { name: "a link's numbers", path: "/dashboard/insights/Kx9Qa2m", shows: "Came from", loggedIn: true },
   { name: "bio profile", path: "/@demo", shows: "Links I use every day." },
   { name: "password page", path: "/p/Pd3Lw8t", shows: "This link needs a password" },

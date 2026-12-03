@@ -5,6 +5,7 @@ import { linkState, type LinkData } from "@/lib/links";
 
 type Page = Schema<"PageUrlStatsResponse">;
 const UNDO_MS = 6000;
+const bioKey = ["bio-links"];
 
 const isChecking = (links: LinkData[] = []) => links.some((link) => linkState(link) === "checking");
 
@@ -34,6 +35,7 @@ export const useProfile = () =>
 function patch(client: QueryClient, shortId: string | undefined, change: Partial<LinkData>) {
   const apply = (link: LinkData) => (link.shortId === shortId ? { ...link, ...change } : link);
   client.setQueriesData<Page>({ queryKey: ["links"] }, (page) => page && { ...page, content: page.content?.map(apply) });
+  client.setQueryData<LinkData[]>(bioKey, (links) => links?.map(apply));
   client.setQueriesData<LinkData>({ queryKey: ["link", shortId] }, (link) => link && apply(link));
 }
 
@@ -43,14 +45,15 @@ export function useShowOnBio() {
   return useMutation({
     mutationFn: ({ shortId, showOnBio }: LinkData) => api(`/api/v1/url/${shortId}/bio-visibility`, { method: "PUT", auth: true, json: { showOnBio } }),
     onMutate: async ({ shortId, showOnBio }) => {
-      await client.cancelQueries({ queryKey: ["links"] }); // an answer already on its way would undo the change on screen
+      // an answer already on its way would undo the change on screen
+      await Promise.all([client.cancelQueries({ queryKey: ["links"] }), client.cancelQueries({ queryKey: bioKey })]);
       patch(client, shortId, { showOnBio });
     },
     onError: (error, { shortId, showOnBio }) => {
       patch(client, shortId, { showOnBio: !showOnBio });
       toast.error(error.message);
     },
-    onSettled: () => client.invalidateQueries({ queryKey: ["bio-links"] }),
+    onSettled: () => client.invalidateQueries({ queryKey: bioKey }),
   });
 }
 
@@ -90,17 +93,16 @@ export function useDeleteLinks() {
   };
 }
 
-const bioKey = ["bio-links"];
-
-/** The links on the owner's bio page, in their order there. */
-export const useBioLinks = () =>
-  useQuery({
+/** The links on the owner's bio page, in their order there; the ones visitors see; and the ones that could be added. */
+export function useBioLinks() {
+  const { data = [], isPending } = useQuery({
     queryKey: bioKey,
-    queryFn: async () => {
-      const { content = [] } = await api<Page>("/api/v1/url/my-links?page=0&size=200&sort=orderIndex,asc&sort=createdAt,desc", { auth: true });
-      return content.filter((link) => link.showOnBio);
-    },
+    queryFn: async () => (await api<Page>("/api/v1/url/my-links?page=0&size=200&sort=orderIndex,asc&sort=createdAt,desc", { auth: true })).content ?? [],
   });
+  const onPage = data.filter((link) => link.showOnBio);
+  const works = (link: LinkData) => linkState(link) !== "blocked"; // the public page leaves blocked links out
+  return { onPage, visible: onPage.filter(works), others: data.filter((link) => !link.showOnBio && works(link)), isPending };
+}
 
 export function useReorder() {
   const client = useQueryClient();
@@ -109,7 +111,7 @@ export function useReorder() {
     onMutate: async (links) => {
       await client.cancelQueries({ queryKey: bioKey });
       const before = client.getQueryData<LinkData[]>(bioKey);
-      client.setQueryData(bioKey, links);
+      client.setQueryData(bioKey, [...links, ...(before ?? []).filter((link) => !link.showOnBio)]);
       return before;
     },
     onError: (error, _, before) => {

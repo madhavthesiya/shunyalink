@@ -1,9 +1,8 @@
 "use client"
 
-import { User, ArrowRight, ExternalLink, Code2, Youtube, Github, FileText, Share2, BookOpen, Link2 } from "lucide-react"
+import { User, ArrowRight, ExternalLink, Code2, Youtube, Github, FileText, Share2, BookOpen } from "lucide-react"
 import { Mark } from "@/components/brand/mark"
 import Link from "next/link"
-import { cn } from "@/lib/utils"
 import { StatCard } from "./cp/StatCard"
 import { LeetCodeWidget } from "./cp/LeetCodeWidget"
 import { CodeforcesWidget } from "./cp/CodeforcesWidget"
@@ -28,7 +27,6 @@ export interface ProfileData {
   avatarUrl?: string
   profilePictureUrl?: string | null
   themeColor: string
-  profileType?: "NORMAL" | "PROGRAMMER"
   portfolio?: any
   links: ProfileLink[]
   leetcodeUsername?: string
@@ -40,7 +38,6 @@ export interface ProfileData {
 
 interface ProfileCardProps {
   profile: ProfileData
-  className?: string
   showWatermark?: boolean
 }
 
@@ -103,122 +100,6 @@ function PremiumLinkButton({ href, label, icon, category, themeColor }: {
         style={{ color: themeColor }}
       />
     </a>
-  )
-}
-
-/* ─── NORMAL PROFILE ───────────────────────────────────────── */
-function NormalProfile({ profile, showWatermark }: { profile: ProfileData; showWatermark: boolean }) {
-  const { displayName, username, bio, avatarUrl, profilePictureUrl, themeColor, links } = profile
-  const displayAvatar = profilePictureUrl || avatarUrl || null
-
-  return (
-    <div className="relative min-h-screen w-full overflow-hidden">
-      {/* Full-page layered background */}
-      <div className="absolute inset-0" style={{
-        background: `radial-gradient(ellipse 120% 60% at 50% -10%, ${themeColor}22 0%, transparent 65%),
-                     radial-gradient(ellipse 80% 40% at 100% 100%, ${themeColor}10 0%, transparent 50%)`,
-      }} />
-      {/* Subtle grid */}
-      <div className="absolute inset-0 opacity-[0.03]" style={{
-        backgroundImage: `linear-gradient(${themeColor} 1px, transparent 1px), linear-gradient(90deg, ${themeColor} 1px, transparent 1px)`,
-        backgroundSize: "48px 48px"
-      }} />
-
-      {/* Content */}
-      <div className="relative z-10 flex min-h-screen flex-col items-center justify-start px-4 pt-16 pb-24">
-
-        {/* Avatar */}
-        <div className="relative mb-6">
-          {/* Outer animated glow */}
-          <div
-            className="absolute -inset-3 rounded-full opacity-50"
-            style={{
-              background: `conic-gradient(from 0deg, ${themeColor}, transparent 40%, ${themeColor} 60%, transparent)`,
-              animation: "spin 6s linear infinite",
-              filter: "blur(4px)"
-            }}
-          />
-          {/* Avatar circle */}
-          <div
-            className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-[3px]"
-            style={{
-              borderColor: themeColor,
-              background: displayAvatar
-                ? `url(${displayAvatar}) center/cover`
-                : `linear-gradient(135deg, ${themeColor}40 0%, ${themeColor}15 100%)`
-            }}
-          >
-            {!displayAvatar && <User className="h-12 w-12 text-foreground/50" />}
-          </div>
-          {/* Online dot */}
-          <div className="absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-background bg-emerald-400" />
-        </div>
-
-        {/* Name */}
-        <h1 className="mb-1 text-3xl font-black tracking-tight text-foreground">{displayName || "Your Name"}</h1>
-
-        {/* Username badge */}
-        <div
-          className="mb-5 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold"
-          style={{ background: `${themeColor}20`, color: themeColor, border: `1px solid ${themeColor}35` }}
-        >
-          <span className="opacity-60">@</span>
-          <span>{username}</span>
-        </div>
-
-        {/* Bio */}
-        {bio && (
-          <p className="mb-10 max-w-xs text-center text-sm leading-relaxed text-foreground/65">
-            {bio}
-          </p>
-        )}
-
-        {/* Divider */}
-        {links.length > 0 && (
-          <div className="mb-5 flex w-full max-w-sm items-center gap-3">
-            <div className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${themeColor}40)` }} />
-            <span className="text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color: `${themeColor}80` }}>Links</span>
-            <div className="h-px flex-1" style={{ background: `linear-gradient(90deg, ${themeColor}40, transparent)` }} />
-          </div>
-        )}
-
-        {/* Links */}
-        <div className="w-full max-w-sm space-y-3">
-          {links.map((link, i) => (
-            <div
-              key={link.id}
-              className="animate-in fade-in slide-in-from-bottom-2"
-              style={{ animationDelay: `${i * 60}ms`, animationFillMode: "both" }}
-            >
-              <PremiumLinkButton
-                href={link.href}
-                label={link.label}
-                icon={link.icon}
-                category={link.category}
-                themeColor={themeColor}
-              />
-            </div>
-          ))}
-        </div>
-
-        {/* Watermark */}
-        {showWatermark && (
-          <div className="mt-14 flex flex-col items-center gap-2 animate-in fade-in duration-1000 delay-700" style={{ animationFillMode: "both" }}>
-            <div className="flex items-center gap-2 text-[10px] tracking-[0.2em] uppercase text-foreground/20 font-bold">
-              <Mark className="size-4" />
-              <span>Powered by ShunyaLink</span>
-            </div>
-            <Link
-              href="/"
-              className="group flex items-center gap-1.5 text-[10px] font-semibold text-foreground/25 hover:text-foreground/50 transition-colors"
-            >
-              Create your free profile
-              <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </div>
-        )}
-      </div>
-    </div>
   )
 }
 
@@ -380,13 +261,6 @@ function ProgrammerProfile({ profile, showWatermark }: { profile: ProfileData; s
 }
 
 /* ─── MAIN EXPORT ──────────────────────────────────────────── */
-export function ProfileCard({
-  profile,
-  className,
-  showWatermark = true
-}: ProfileCardProps) {
-  if (profile.profileType === "PROGRAMMER") {
-    return <ProgrammerProfile profile={profile} showWatermark={showWatermark} />
-  }
-  return <NormalProfile profile={profile} showWatermark={showWatermark} />
+export function ProfileCard({ profile, showWatermark = true }: ProfileCardProps) {
+  return <ProgrammerProfile profile={profile} showWatermark={showWatermark} />
 }

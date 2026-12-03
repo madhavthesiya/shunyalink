@@ -75,7 +75,6 @@ export default function CpProfilePage() {
           username: profile.username,
           bio: profile.bioText || "",
           themeColor: profile.themeColor || "#6366f1",
-          profileType: "PROGRAMMER",
           profilePictureUrl: profile.profilePictureUrl || null,
           portfolio: portfolio,
           links: profile.links.map((link: any) => ({
