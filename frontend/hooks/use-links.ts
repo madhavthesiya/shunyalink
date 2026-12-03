@@ -57,6 +57,17 @@ export function useCheckNow() {
 export const useProfile = () =>
   useQuery({ queryKey: ["profile"], queryFn: () => api<Schema<"ProfileResponse">>("/api/v1/profile/me", { auth: true }) });
 
+/** Whether to email this person about a blocked link. The switch moves at once, and moves back if the server refuses. */
+export function useSecurityEmails() {
+  const client = useQueryClient();
+  const show = (securityEmails: boolean) => client.setQueryData<Schema<"ProfileResponse">>(["profile"], (profile) => profile && { ...profile, securityEmails });
+  return useMutation({
+    mutationFn: (securityEmails: boolean) => api("/api/v1/profile/settings", { method: "POST", auth: true, json: { securityEmails } }),
+    onMutate: show,
+    onError: (error, on) => { show(!on); toast.error(error.message); },
+  });
+}
+
 /** Changes a link wherever it is already on screen. */
 function patch(client: QueryClient, shortId: string | undefined, change: Partial<LinkData>) {
   const apply = (link: LinkData) => (link.shortId === shortId ? { ...link, ...change } : link);
