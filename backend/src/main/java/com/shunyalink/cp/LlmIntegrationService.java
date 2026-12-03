@@ -151,14 +151,15 @@ public class LlmIntegrationService {
     }
 
     /**
-     * Whether a URL is likely phishing. Each configured provider is asked in turn (Gemini, then Groq) until
-     * one returns a valid JSON verdict; any other reply is not trusted.
+     * Whether a URL is likely phishing: true or false, or empty when no provider gave a verdict. Each configured
+     * provider is asked in turn (Gemini, then Groq) until one returns a valid JSON verdict; any other reply is not
+     * trusted.
      *
-     * <p>Fails open: with no verdict the link is allowed, because an AI outage must not block every new
-     * link. That gap is counted ({@code shunyalink.phishing.checks{outcome=unavailable}}) and logged, so a
-     * dead check is visible instead of silently passing everything.
+     * <p>Empty is never "clear": the caller decides what an unavailable check means. The LinkGuard scan stage retries
+     * it, and after the last attempt the link is UNKNOWN, never allowed (ADR 0031). Every outcome is counted
+     * ({@code shunyalink.phishing.checks{outcome=flagged|clear|unavailable}}), so a dead check is visible.
      */
-    public boolean isPhishing(String url) {
+    public Optional<Boolean> phishingVerdict(String url) {
         String prompt = PHISHING_PROMPT + "<url>" + asData(url) + "</url>";
 
         Optional<Boolean> verdict = Optional.empty();
@@ -172,9 +173,9 @@ public class LlmIntegrationService {
         String outcome = verdict.map(phishing -> phishing ? "flagged" : "clear").orElse("unavailable");
         metrics.counter("shunyalink.phishing.checks", "outcome", outcome).increment();
         if (verdict.isEmpty()) {
-            log.warn("Phishing check unavailable: no AI provider returned a valid verdict, so the link was allowed");
+            log.warn("Phishing check unavailable: no AI provider returned a valid verdict");
         }
-        return verdict.orElse(false);
+        return verdict;
     }
 
     /** The provider's verdict, or empty if the call failed or the reply is not exactly {"phishing": boolean}. */

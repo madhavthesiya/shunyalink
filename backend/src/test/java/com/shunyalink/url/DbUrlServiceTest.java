@@ -65,7 +65,19 @@ class DbUrlServiceTest {
     private com.shunyalink.safety.LinkSafetyCheck linkSafetyCheck;
 
     @Mock
-    private com.shunyalink.safety.LinkSafetyReview linkSafetyReview;
+    private com.shunyalink.safety.job.ScanJobRepository scanJobs;
+
+    @Mock
+    private org.springframework.beans.factory.ObjectProvider<com.shunyalink.safety.job.ScanWorker> scanWorker;
+
+    private static final long SAVED_ID = 42L;
+
+    /** What saveAndFlush does: the row exists, so the link has an id (the scan job references it). */
+    private static UrlEntity savedWithAnId(org.mockito.invocation.InvocationOnMock call) {
+        UrlEntity link = call.getArgument(0);
+        org.springframework.test.util.ReflectionTestUtils.setField(link, "id", SAVED_ID);
+        return link;
+    }
 
     /** Real cipher (spied so Mockito injects it): tests exercise actual GCM round trips. */
     @Spy
@@ -131,38 +143,39 @@ class DbUrlServiceTest {
 
         assertTrue(rejected.getMessage().startsWith("Security Alert"));
         verify(transactions, never()).execute(any());
-        verify(urlRepository, never()).save(any());
+        verify(urlRepository, never()).saveAndFlush(any());
     }
 
     @Test
     void shortenUrl_autoGenerate_returnShortId() {
         when(urlRepository.getNextId()).thenReturn(1001L);
         when(idEncoder.encode(1001L)).thenReturn("abc123");
-        when(urlRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(urlRepository.saveAndFlush(any())).thenAnswer(DbUrlServiceTest::savedWithAnId);
 
         UrlEntity result = dbUrlService.shortenUrl("https://google.com", null, null, null, null, null, false, null);
         assertEquals("abc123", result.getShortId());
-        verify(urlRepository).save(any(UrlEntity.class));
+        verify(urlRepository).saveAndFlush(any(UrlEntity.class));
         verify(redirectCache).forgetQuietly("abc123"); // any stale "missing" marker is cleared after the commit
         verify(valueOperations, never()).set(eq("url:abc123"), any());
         verify(valueOperations, never()).set(eq("url:abc123"), any(), any(Duration.class));
     }
 
     @Test
-    void aNewLink_isCreatedWithoutWaitingForTheAi_andQueuedForItsReview() {
+    void aNewLink_isCreatedWithoutWaitingForTheAi_andItsCheckIsQueued() {
         when(urlRepository.getNextId()).thenReturn(1002L);
         when(idEncoder.encode(1002L)).thenReturn("abc124");
-        when(urlRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(urlRepository.saveAndFlush(any())).thenAnswer(DbUrlServiceTest::savedWithAnId);
 
         UrlEntity result = dbUrlService.shortenUrl("https://example.com/new", null, null, null, null, null, false, null);
 
         assertEquals(LinkStatus.ACTIVE, result.getStatus());
-        verify(linkSafetyReview).reviewAfterCreation("abc124", "https://example.com/new");
+        assertEquals(com.shunyalink.safety.SecurityState.PENDING, result.getSecurityState());
+        verify(scanJobs).enqueue(SAVED_ID, com.shunyalink.safety.job.ScanTrigger.CREATED);
     }
 
     @Test
-    void anExistingLinkReturnedForTheSameUrl_isNotReviewedAgain() {
-        // It was reviewed when it was created
+    void anExistingLinkReturnedForTheSameUrl_isNotCheckedAgain() {
+        // It was checked when it was created
         UrlEntity existing = new UrlEntity();
         existing.setShortId("old1");
         existing.setLongUrl("https://example.com/again");
@@ -172,7 +185,7 @@ class DbUrlServiceTest {
 
         dbUrlService.shortenUrl("https://example.com/again", null, null, null, null, null, false, null);
 
-        verify(linkSafetyReview, never()).reviewAfterCreation(any(), any());
+        verifyNoInteractions(scanJobs);
     }
 
     @Test
@@ -205,7 +218,7 @@ class DbUrlServiceTest {
 
     @Test
     void shortenUrl_customAlias_returnAlias() {
-        when(urlRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(urlRepository.saveAndFlush(any())).thenAnswer(DbUrlServiceTest::savedWithAnId);
 
         UrlEntity result = dbUrlService.shortenUrl("https://google.com", "myalias", null, null, null, null, false, null);
         assertEquals("myalias", result.getShortId());
@@ -214,7 +227,7 @@ class DbUrlServiceTest {
 
     @Test
     void shortenUrl_customAlias_normalizedToLowercase() {
-        when(urlRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(urlRepository.saveAndFlush(any())).thenAnswer(DbUrlServiceTest::savedWithAnId);
 
         UrlEntity result = dbUrlService.shortenUrl("https://google.com", "myalias", null, null, null, null, false, null);
 
@@ -230,7 +243,7 @@ class DbUrlServiceTest {
         existing.setLongUrl("https://different.com"); // different URL → triggers ConflictException
         existing.setCustom(true);
 
-        when(urlRepository.save(any())).thenThrow(
+        when(urlRepository.saveAndFlush(any())).thenThrow(
                 new org.springframework.dao.DataIntegrityViolationException("duplicate")
         );
         when(urlRepository.findByShortId("myalias")).thenReturn(Optional.of(existing));
@@ -311,7 +324,7 @@ class DbUrlServiceTest {
     void shortenUrl_withPassword_storesAuthenticatedCiphertextBoundToTheLink() {
         when(urlRepository.getNextId()).thenReturn(5L);
         when(idEncoder.encode(5L)).thenReturn("f");
-        when(urlRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(urlRepository.saveAndFlush(any())).thenAnswer(DbUrlServiceTest::savedWithAnId);
 
         UrlEntity result = dbUrlService.shortenUrl("https://example.com", null, null, 1L, null, "s3cret", false, null);
 
@@ -452,7 +465,7 @@ class DbUrlServiceTest {
     void shortenUrl_withExpiry_setsTtlCorrectly() {
         when(urlRepository.getNextId()).thenReturn(1001L);
         when(idEncoder.encode(1001L)).thenReturn("abc123");
-        when(urlRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(urlRepository.saveAndFlush(any())).thenAnswer(DbUrlServiceTest::savedWithAnId);
 
         UrlEntity result = dbUrlService.shortenUrl("https://google.com", null, 7, null, null, null, false, null);
 
@@ -478,13 +491,13 @@ class DbUrlServiceTest {
 
         when(urlRepository.getNextId()).thenReturn(9999L);
         when(idEncoder.encode(9999L)).thenReturn("newp123");
-        when(urlRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(urlRepository.saveAndFlush(any())).thenAnswer(DbUrlServiceTest::savedWithAnId);
 
         UrlEntity result = dbUrlService.shortenUrl("https://google.com", null, null, null, null, "mypass", false, null);
 
         assertEquals("newp123", result.getShortId());
         assertNotEquals("public123", result.getShortId());
-        verify(urlRepository).save(any(UrlEntity.class));
+        verify(urlRepository).saveAndFlush(any(UrlEntity.class));
         verify(urlRepository, never())
                 .findFirstByLongUrlAndUserIdIsNullAndIsCustomFalseAndExpiryTimeIsNullAndPasswordIsNull(anyString());
     }

@@ -103,3 +103,17 @@ Evidence:
 sets its mirror `status = FLAGGED`, and increments `security_version`. Everything this record describes, from the
 redirect and cache to previews, the password unlock and the bio filter, still reads `status`, so behaviour is
 unchanged.
+
+## Update (Dec 3, 2026): the AI check runs on the durable scan queue
+
+The AI check is no longer a task on the in-memory async pool, which a restart lost (threat T11). It is a row in
+`link_scan_job`, inserted **in the same transaction as the link** and run by the scan worker (ADR 0031, plan PR 4):
+- **What visitors see is unchanged.** A phishing verdict still blocks the link (`BLOCKED`, mirrored as `FLAGGED`), and
+  the cached redirect is still dropped twice (now by `LinkSafetyReview.published`, after the verdict commits).
+- **What changed for the record:** a new link starts `PENDING`. A clear verdict makes it `ALLOWED` for 24 hours.
+- **"Still fail-open" (point 6) is narrowed:** with no AI verdict, the job retries (3 attempts with backoff), then the
+  link is `UNKNOWN`, never `ALLOWED`. Visitors still reach it until `UNKNOWN` is enforced (plan PR 6). The difference
+  is that the gap is now recorded on the link instead of silently counted as "clear".
+- `shunyalink.phishing.reviews` is replaced by `shunyalink.linkguard.scan.jobs{outcome}`.
+  `shunyalink.phishing.checks` and `shunyalink.links.flagged{source=ai}` stay.
+- Part 2 (the daily Safe Browsing re-check) is unchanged; it moves to due-time scheduling in plan PR 9.

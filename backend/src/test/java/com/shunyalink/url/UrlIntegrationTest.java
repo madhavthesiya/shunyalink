@@ -94,7 +94,8 @@ class UrlIntegrationTest extends BaseIntegrationTest {
     @Test
     void safetyChecks_neverRunInsideATransaction_orHoldAConnection() throws Exception {
         // The pool has 2 connections. A slow external call holding one would starve redirects that miss the cache.
-        // Safe Browsing runs before the transaction; the AI check runs after the commit, on another thread (3.4c).
+        // Safe Browsing runs before the transaction; the AI check runs as a queued job, between the queue's claim and
+        // publish transactions, never inside one (ADR 0031).
         var states = new java.util.concurrent.ConcurrentHashMap<String, String>();
         java.util.function.Function<String, Object> record = check -> {
             states.put(check, org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
@@ -105,14 +106,14 @@ class UrlIntegrationTest extends BaseIntegrationTest {
             record.apply("safe browsing");
             return com.shunyalink.safety.SafeBrowsingClient.Verdict.CLEAR;
         });
-        org.mockito.Mockito.when(llmIntegrationService.isPhishing(org.mockito.ArgumentMatchers.anyString())).thenAnswer(call -> {
+        org.mockito.Mockito.when(llmIntegrationService.phishingVerdict(org.mockito.ArgumentMatchers.anyString())).thenAnswer(call -> {
             record.apply("ai");
-            return false;
+            return java.util.Optional.of(false);
         });
 
         shorten("https://example.com/checked-first", "it-checked", null, null).andExpect(status().isOk());
+        runScanJobs();
 
-        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).until(() -> states.containsKey("ai"));
         assertThat(states).as("transaction active, and resources bound, during each check")
                 .containsEntry("safe browsing", "false {}")
                 .containsEntry("ai", "false {}");

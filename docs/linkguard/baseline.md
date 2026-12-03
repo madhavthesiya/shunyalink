@@ -11,7 +11,7 @@ that's a bug.
 
 | Path | Code | Safety today |
 |---|---|---|
-| Shorten (anonymous or signed in) | `POST /api/v1/url/shorten` → `DbUrlService.shortenUrl` | Safe Browsing **before** the insert (`LinkSafetyCheck.isKnownUnsafe`); the AI review runs **after** commit (`reviewAfterCommit` → `LinkSafetyReview`) |
+| Shorten (anonymous or signed in) | `POST /api/v1/url/shorten` → `DbUrlService.shortenUrl` | Safe Browsing **before** the insert (`LinkSafetyCheck.isKnownUnsafe`); the AI review runs **after** commit (`reviewAfterCommit` → `LinkSafetyReview`). *Since PR 4:* a scan job inserted in the link's transaction (`queueFirstCheck`), run by the worker (`AiPhishingStage`) |
 | Custom alias | the same endpoint, `customAlias` | the same checks |
 | Duplicate anonymous link | `DbUrlService.createLink`: the existing link is reused, and concurrent duplicates resolve to the winner (`winnerOfARace`, ADR 0025) | the existing link keeps its earlier verdict |
 | CSV import | `POST /api/v1/url/bulk-import` → `CsvImportService.importCsv` → `shortenUrl` for each row | the same checks per row; 5 imports per hour per IP |

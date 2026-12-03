@@ -10,6 +10,6 @@ import java.util.UUID;
  * @param leaseToken         proof of ownership: only the holder of the current token can publish or reschedule
  * @param destinationVersion the destination this job checks; publication is refused if the link has moved on
  */
-public record ClaimedJob(long id, long urlId, int destinationVersion, ScanTrigger trigger, int attempt,
+public record ClaimedJob(long id, long urlId, String shortId, int destinationVersion, ScanTrigger trigger, int attempt,
                          UUID leaseToken, String longUrl) {
 }

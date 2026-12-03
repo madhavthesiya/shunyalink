@@ -36,7 +36,7 @@ public final class ScanWorker implements SmartLifecycle {
     private final MeterRegistry metrics;
 
     private ExecutorService workers;
-    private ScheduledExecutorService poller;
+    private volatile ScheduledExecutorService poller; // read by nudge() on request threads
     private volatile boolean running;
 
     public ScanWorker(ScanJobRepository jobs, ScanJobProcessor processor, int concurrency, Duration lease,
@@ -113,6 +113,22 @@ public final class ScanWorker implements SmartLifecycle {
         poller = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name("linkguard-poll").factory());
         poller.scheduleWithFixedDelay(this::pollSafely, 0, pollDelay.toMillis(), TimeUnit.MILLISECONDS);
         running = true;
+    }
+
+    /**
+     * Polls now instead of at the next tick, so a new link is checked within about a second rather than the poll delay.
+     * Called after a link's transaction commits. It runs on the poller thread, so polls never overlap; if the worker
+     * isn't running, the job simply waits for whichever replica polls next.
+     */
+    public void nudge() {
+        ScheduledExecutorService current = poller;
+        if (running && current != null) {
+            try {
+                current.execute(this::pollSafely);
+            } catch (RejectedExecutionException stopping) {
+                // shutting down: the job is a row, and another replica (or the next start) picks it up
+            }
+        }
     }
 
     private void pollSafely() {

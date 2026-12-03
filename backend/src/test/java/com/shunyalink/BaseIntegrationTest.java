@@ -53,6 +53,30 @@ public abstract class BaseIntegrationTest {
     protected com.shunyalink.safety.SafeBrowsingClient safeBrowsing;
 
     @Autowired
+    private com.shunyalink.safety.job.ScanJobRepository scanJobs;
+
+    @Autowired
+    private com.shunyalink.safety.job.ScanJobProcessor scanJobProcessor;
+
+    /**
+     * Does the scan worker's job, synchronously, until nothing is due. The worker itself doesn't run in tests
+     * (scheduling is off), so a test decides exactly when queued checks happen. Jobs other tests queued may run too;
+     * the mocked AI gives no verdict unless a test says otherwise, so those just back off. Returns how many ran.
+     */
+    protected int runScanJobs() {
+        int ran = 0;
+        for (int round = 0; round < 100; round++) {
+            var due = scanJobs.claim(20, java.time.Duration.ofMinutes(2));
+            if (due.isEmpty()) {
+                return ran;
+            }
+            due.forEach(scanJobProcessor::process);
+            ran += due.size();
+        }
+        throw new IllegalStateException("The scan queue never drained");
+    }
+
+    @Autowired
     private StringRedisTemplate stringRedisTemplate;
 
     @Autowired

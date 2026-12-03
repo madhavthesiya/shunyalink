@@ -96,7 +96,7 @@ public class ScanJobRepository {
                                      LIMIT ?
                                        FOR UPDATE SKIP LOCKED)
                  RETURNING j.id, j.url_id, j.destination_version, j.trigger, j.attempts, j.lease_token)
-                SELECT c.*, u.long_url FROM claimed c JOIN urls u ON u.id = c.url_id ORDER BY c.id
+                SELECT c.*, u.short_id, u.long_url FROM claimed c JOIN urls u ON u.id = c.url_id ORDER BY c.id
                 """, CLAIMED, seconds(lease), limit);
     }
 
@@ -253,7 +253,8 @@ public class ScanJobRepository {
     // ─── helpers ───
 
     private static final RowMapper<ClaimedJob> CLAIMED = (rs, row) -> new ClaimedJob(rs.getLong("id"),
-            rs.getLong("url_id"), rs.getInt("destination_version"), ScanTrigger.valueOf(rs.getString("trigger")),
+            rs.getLong("url_id"), rs.getString("short_id"), rs.getInt("destination_version"),
+            ScanTrigger.valueOf(rs.getString("trigger")),
             rs.getInt("attempts"), rs.getObject("lease_token", UUID.class), rs.getString("long_url"));
 
     private static double seconds(Duration duration) {

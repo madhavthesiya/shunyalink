@@ -51,7 +51,8 @@ public class DbUrlService implements UrlService {
     private final LinkPasswordCipher linkPasswordCipher;
     private final TransactionOperations transactions;
     private final com.shunyalink.cache.RedirectCache redirectCache;
-    private final com.shunyalink.safety.LinkSafetyReview linkSafetyReview;
+    private final com.shunyalink.safety.job.ScanJobRepository scanJobs;
+    private final org.springframework.beans.factory.ObjectProvider<com.shunyalink.safety.job.ScanWorker> scanWorker;
 
     public DbUrlService(UrlRepository urlRepository,
                         IdEncoder idEncoder,
@@ -65,8 +66,10 @@ public class DbUrlService implements UrlService {
                         LinkPasswordCipher linkPasswordCipher,
                         TransactionOperations transactions,
                         com.shunyalink.cache.RedirectCache redirectCache,
-                        com.shunyalink.safety.LinkSafetyReview linkSafetyReview) {
-        this.linkSafetyReview = linkSafetyReview;
+                        com.shunyalink.safety.job.ScanJobRepository scanJobs,
+                        org.springframework.beans.factory.ObjectProvider<com.shunyalink.safety.job.ScanWorker> scanWorker) {
+        this.scanJobs = scanJobs;
+        this.scanWorker = scanWorker;
         this.transactions = transactions;
         this.redirectCache = redirectCache;
         this.urlRepository = urlRepository;
@@ -108,8 +111,8 @@ public class DbUrlService implements UrlService {
     /**
      * Google Safe Browsing runs first, before the transaction, so a slow provider never holds one of the pool's two
      * connections; only the database work below is transactional. (An annotation could not express this: the check
-     * would sit inside the transaction.) The slower AI check runs after the commit (3.4c): shortening doesn't wait for
-     * it, and a link it flags stops redirecting.
+     * would sit inside the transaction.) The slower AI check is queued in the same transaction as the link and runs on
+     * the scan queue's worker (plan PR 4): shortening doesn't wait for it, and a link it flags stops redirecting.
      */
     @Override
     public UrlEntity shortenUrl(String longUrl, String customAlias, Integer expiryDays, Long userId, String title, String password, boolean useAutoTitle, java.util.Set<String> tags) {
@@ -171,9 +174,16 @@ public class DbUrlService implements UrlService {
         });
     }
 
-    /** New links only: an existing link returned for the same URL was reviewed when it was created. */
-    private void reviewAfterCommit(String shortId, String longUrl) {
-        afterCommit(() -> linkSafetyReview.reviewAfterCreation(shortId, longUrl));
+    /**
+     * New links only: an existing link returned for the same URL was checked when it was created.
+     *
+     * <p>The check is a row in the scan queue, inserted in this transaction (ADR 0031). The link and its check commit
+     * together or not at all, and a restart can't lose the check (it used to be an in-memory task: threat T11). After
+     * the commit, the local worker is nudged so the check starts within about a second instead of at the next poll.
+     */
+    private void queueFirstCheck(UrlEntity link) {
+        scanJobs.enqueue(link.getId(), com.shunyalink.safety.job.ScanTrigger.CREATED);
+        afterCommit(() -> scanWorker.ifAvailable(com.shunyalink.safety.job.ScanWorker::nudge));
     }
 
     private UrlEntity createLink(String longUrl, String customAlias, Integer expiryDays, Long userId, String title, String password, boolean useAutoTitle, java.util.Set<String> tags) {
@@ -216,11 +226,12 @@ public class DbUrlService implements UrlService {
             if (password != null && !password.isBlank()) {
                 entity.setPassword(encryptLinkPassword(password, normalized));
             }
-            UrlEntity saved = urlRepository.save(entity);
+            entity.awaitFirstAssessment();
+            UrlEntity saved = urlRepository.saveAndFlush(entity); // flushed: the scan job below references the row
+            queueFirstCheck(saved);
 
             // Trigger Unified Smart AI Fetching (Async) - Always for categorization
             previewAfterCommit(normalized, longUrl, useAutoTitle);
-            reviewAfterCommit(normalized, longUrl);
             return saved;
         }
         // Rule: Only reuse existing links if NO password and NO expiry is requested.
@@ -254,12 +265,13 @@ public class DbUrlService implements UrlService {
         if (password != null && !password.isBlank()) {
             entity.setPassword(encryptLinkPassword(password, shortId));
         }
-        UrlEntity saved = urlRepository.save(entity);
+        entity.awaitFirstAssessment();
+        UrlEntity saved = urlRepository.saveAndFlush(entity); // flushed: the scan job below references the row
+        queueFirstCheck(saved);
         globalStatsRepository.incrementLinks();
 
         // Trigger Unified Smart AI Fetching (Async) - Always for categorization
         previewAfterCommit(shortId, longUrl, useAutoTitle);
-        reviewAfterCommit(shortId, longUrl);
         return saved;
     }
 
