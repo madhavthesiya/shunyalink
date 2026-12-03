@@ -1,14 +1,15 @@
 import type { Metadata } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Archivo, IBM_Plex_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 import { GoogleProvider } from '@/components/google-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
-import { SystemStatus } from '@/components/dashboard/system-status'
+import { SITE_URL } from '@/lib/site'
 
-const _geist = Geist({ subsets: ["latin"] });
-const _geistMono = Geist_Mono({ subsets: ["latin"] });
+// Archivo's width axis does the work of two typefaces: condensed titles, a very wide wordmark
+const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo' })
+const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '600'], variable: '--font-plex-mono', preload: false })
 
 export const metadata: Metadata = {
   title: 'ShunyaLink',
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
     ],
     apple: '/apple-icon.png',
   },
-  metadataBase: new URL('https://shunyalink.madhavv.me'),
+  metadataBase: new URL(SITE_URL),
   manifest: '/manifest.json',
   alternates: {
     canonical: '/',
@@ -40,7 +41,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'ShunyaLink | Smart URL Shortener & Digital Identity',
     description: 'AI-secured short links with real-time Geo-IP analytics and professional developer portfolios. Build your digital legacy with ShunyaLink.',
-    url: 'https://shunyalink.madhavv.me',
+    url: SITE_URL,
     siteName: 'ShunyaLink',
     images: [
       {
@@ -67,14 +68,13 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${archivo.variable} ${plexMono.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased min-h-screen">
-        <ThemeProvider attribute="class" defaultTheme="dark" disableTransitionOnChange>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <GoogleProvider>
             {children}
-            <Toaster richColors position="top-right" />
+            <Toaster position="top-right" />
             <Analytics />
-            <SystemStatus />
           </GoogleProvider>
         </ThemeProvider>
       </body>

@@ -30,7 +30,8 @@ import { DashboardAnalyticsChart } from "@/components/dashboard/dashboard-analyt
 import { DashboardLinksPanel } from "@/components/dashboard/dashboard-links-panel";
 import type { DashboardUrlData } from "@/components/dashboard/types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+import { SystemStatus } from "@/components/dashboard/system-status";
+import { API_URL } from "@/lib/site";
 
 interface ShortenResponse {
   shortId: string;
@@ -532,6 +533,7 @@ function DashboardContent() {
             </div>
           )}
         </div>
+        <SystemStatus />
       </main>
 
       {recentResult && (
@@ -583,8 +585,8 @@ function DashboardContent() {
 
       {selectedIds.size > 0 && (
         <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-8 duration-500 max-w-[calc(100vw-2rem)]">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-6 px-4 sm:px-6 py-4 rounded-2xl bg-foreground/90 text-background shadow-2xl backdrop-blur-md border border-white/10 ring-1 ring-black/20">
-            <div className="flex items-center gap-3 sm:border-r sm:border-white/20 sm:pr-6">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-6 px-4 sm:px-6 py-4 rounded-2xl bg-foreground/90 text-background shadow-2xl backdrop-blur-md border">
+            <div className="flex items-center gap-3 sm:border-r sm:border-background/40 sm:pr-6">
               <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-sm shrink-0">
                 {selectedIds.size}
               </div>
@@ -596,7 +598,7 @@ function DashboardContent() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setSelectedIds(new Set())}
-                className="text-white/70 hover:text-white hover:bg-white/10 h-10 px-4 rounded-xl transition-all"
+                className="text-background h-10 px-4 rounded-xl transition-all"
               >
                 Clear
               </Button>

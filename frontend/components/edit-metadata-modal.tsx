@@ -220,7 +220,7 @@ export function EditMetadataModal({
                 className="h-12 bg-background/50 border-border/50 rounded-xl premium-input focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all"
                 disabled={isUpdating}
               />
-              <p className="text-[10px] text-muted-foreground/60 italic">Friendly name shown on your Bio Profile.</p>
+              <p className="text-[10px] text-muted-foreground italic">Friendly name shown on your Bio Profile.</p>
             </div>
 
             {/* Tags Input */}
@@ -360,7 +360,7 @@ export function EditMetadataModal({
                 </div>
               )}
               
-              <p className="text-[10px] text-muted-foreground/60 italic leading-snug">
+              <p className="text-[10px] text-muted-foreground italic leading-snug">
                 {initialPasswordProtected 
                   ? (removePassword ? "Changes will be applied." : "Link is protected. Reveal the current code to share it again, or enter a new one to replace it. Changing it means viewers need the new code.")
                   : "Link is public. Add an access code to protect it — don't reuse a personal password."}

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site";
 import CpProfilePage from "./_client";
 
 const SERVER_API = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-const SITE_URL = "https://shunyalink.madhavv.me";
 
 type Props = { params: Promise<{ username: string }> };
 

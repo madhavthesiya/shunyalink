@@ -547,7 +547,7 @@ export function UserProfileSettings() {
                     <Link className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     <span className="text-xs text-muted-foreground truncate">/@{username}</span>
                   </div>
-                  <span className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider shrink-0 ml-2">Bio</span>
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider shrink-0 ml-2">Bio</span>
                 </a>
                 <a
                   href={`/cp/@${username}`}
@@ -559,7 +559,7 @@ export function UserProfileSettings() {
                     <Code2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     <span className="text-xs text-muted-foreground truncate">/cp/@{username}</span>
                   </div>
-                  <span className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider shrink-0 ml-2">CP</span>
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider shrink-0 ml-2">CP</span>
                 </a>
               </div>
             )}
@@ -644,7 +644,7 @@ export function UserProfileSettings() {
                   </div>
 
                   {/* Branded Footer */}
-                  <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground/50">
+                  <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
                     <img src="/logo.png" alt="Logo" className="h-2.5 w-2.5 object-contain grayscale opacity-50" />
                     shunyalink.madhavv.me
                   </div>

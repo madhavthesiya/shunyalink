@@ -31,7 +31,7 @@ export default async function BlockedLinkPage({ params }: { params: Promise<{ sh
             Our safety checks flagged where this link leads as phishing or malware, so we stopped it here. Its
             destination isn&apos;t shown, to keep you safe.
           </p>
-          <p className="text-xs font-mono text-muted-foreground/60">/{shortId}</p>
+          <p className="text-xs font-mono text-muted-foreground">/{shortId}</p>
         </div>
 
         <Link
@@ -42,7 +42,7 @@ export default async function BlockedLinkPage({ params }: { params: Promise<{ sh
           <ArrowRight className="w-4 h-4 ml-2" />
         </Link>
 
-        <p className="mt-8 pt-6 border-t border-primary/5 text-center text-xs text-muted-foreground/70">
+        <p className="mt-8 pt-6 border-t border-primary/5 text-center text-xs text-muted-foreground">
           Created this link? It&apos;s marked as blocked in your dashboard.
         </p>
       </div>

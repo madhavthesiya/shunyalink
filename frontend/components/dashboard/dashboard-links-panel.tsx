@@ -2,7 +2,6 @@
 
 import {
   Copy,
-  Loader2,
   Lock,
   Pencil,
   QrCode,
@@ -19,6 +18,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { GlassPanel } from "@/components/shell/glass-panel";
@@ -36,28 +36,12 @@ function BioToggle({
   onToggleBio: () => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onToggleBio}
+    <Switch
+      checked={url.showOnBio}
       disabled={togglingIds.has(url.shortId)}
-      className={cn(
-        "w-10 h-5 rounded-full transition-colors relative flex items-center shrink-0",
-        url.showOnBio ? "bg-primary" : "bg-muted",
-        togglingIds.has(url.shortId) && "opacity-50 cursor-not-allowed",
-      )}
-      title={url.showOnBio ? "Hide from Bio" : "Show on Bio"}
-    >
-      {togglingIds.has(url.shortId) ? (
-        <Loader2 className="w-3 h-3 animate-spin mx-auto text-white" />
-      ) : (
-        <div
-          className={cn(
-            "absolute top-1 w-3 h-3 rounded-full bg-white transition-all",
-            url.showOnBio ? "left-6" : "left-1",
-          )}
-        />
-      )}
-    </button>
+      onCheckedChange={onToggleBio}
+      aria-label={`Show ${url.title || url.shortId} on your bio page`}
+    />
   );
 }
 
@@ -76,7 +60,7 @@ function getCategoryIcon(category?: string) {
     case "BLOG":
       return <BookOpen className="w-3.5 h-3.5 text-orange-500" />;
     default:
-      return <Link2 className="w-3.5 h-3.5 text-muted-foreground/50" />;
+      return <Link2 className="w-3.5 h-3.5 text-muted-foreground" />;
   }
 }
 
@@ -206,7 +190,7 @@ export function DashboardLinksPanel({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h2 className="text-2xl font-bold text-foreground">Your Shortened URLs</h2>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button
             variant="outline"
             size="sm"
@@ -292,12 +276,12 @@ export function DashboardLinksPanel({
                       {getCategoryIcon(url.category)}
                       <span className="truncate flex-1">{url.title || url.shortId}</span>
                       {url.passwordProtected && (
-                        <Lock className="w-3 h-3 text-muted-foreground/60 shrink-0" />
+                        <Lock className="w-3 h-3 text-muted-foreground shrink-0" />
                       )}
                       {url.status === "FLAGGED" && <BlockedBadge />}
                     </a>
                     {url.title != null && url.title !== "" && (
-                      <span className="text-[10px] text-muted-foreground/60 font-mono block">
+                      <span className="text-[10px] text-muted-foreground font-mono block">
                         /{url.shortId}
                       </span>
                     )}
@@ -412,12 +396,12 @@ export function DashboardLinksPanel({
                         {getCategoryIcon(url.category)}
                         <span className="truncate flex-1">{url.title || url.shortId}</span>
                         {url.passwordProtected && (
-                          <Lock className="w-3 h-3 text-muted-foreground/60 shrink-0" />
+                          <Lock className="w-3 h-3 text-muted-foreground shrink-0" />
                         )}
                         {url.status === "FLAGGED" && <BlockedBadge />}
                       </a>
                       {url.title != null && url.title !== "" && (
-                        <span className="text-[10px] text-muted-foreground/60 font-mono block truncate">
+                        <span className="text-[10px] text-muted-foreground font-mono block truncate">
                           /{url.shortId}
                         </span>
                       )}
@@ -447,29 +431,11 @@ export function DashboardLinksPanel({
                     </td>
                     <td className="px-2 py-4">
                       <div className="flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() => onToggleBio(url.shortId, url.showOnBio)}
-                          disabled={togglingIds.has(url.shortId)}
-                          className={cn(
-                            "w-10 h-5 rounded-full transition-colors relative flex items-center",
-                            url.showOnBio ? "bg-primary" : "bg-muted",
-                            togglingIds.has(url.shortId) &&
-                              "opacity-50 cursor-not-allowed",
-                          )}
-                          title={url.showOnBio ? "Hide from Bio" : "Show on Bio"}
-                        >
-                          {togglingIds.has(url.shortId) ? (
-                            <Loader2 className="w-3 h-3 animate-spin mx-auto text-white" />
-                          ) : (
-                            <div
-                              className={cn(
-                                "absolute top-1 w-3 h-3 rounded-full bg-white transition-all",
-                                url.showOnBio ? "left-6" : "left-1",
-                              )}
-                            />
-                          )}
-                        </button>
+                        <BioToggle
+                          url={url}
+                          togglingIds={togglingIds}
+                          onToggleBio={() => onToggleBio(url.shortId, url.showOnBio)}
+                        />
                       </div>
                     </td>
                     <td className="px-2 py-4 text-right">
@@ -571,7 +537,7 @@ export function DashboardLinksPanel({
 function BlockedBadge() {
   return (
     <span
-      className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-destructive"
+      className="shrink-0 bg-signal px-2 py-0.5 text-xs font-bold text-signal-ink"
       title="Our safety checks flagged this link's destination as unsafe. Visitors now see a warning page instead."
     >
       Blocked

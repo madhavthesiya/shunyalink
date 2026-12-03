@@ -1,33 +1,31 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { SERVER_API_URL, SITE_URL } from "@/lib/site";
 import PublicProfilePage from "./_client";
-
-// Server-side API URL — uses nginx service name inside Docker
-const SERVER_API = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-const SITE_URL = "https://shunyalink.madhavv.me";
 
 type Props = { params: Promise<{ username: string }> };
 
-async function fetchProfile(username: string) {
+const withoutAt = (username: string) => decodeURIComponent(username).replace(/^@/, "");
+
+/** "missing" only when the API says nobody has this name; null when it can't be asked. Once per request (cache). */
+const fetchProfile = cache(async (username: string) => {
   try {
-    const res = await fetch(`${SERVER_API}/api/v1/profile/${username}`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    return res.json();
+    const res = await fetch(`${SERVER_API_URL}/api/v1/profile/${encodeURIComponent(username)}`, { cache: "no-store" });
+    if (res.status === 404) return "missing" as const;
+    return res.ok ? await res.json() : null;
   } catch {
     return null;
   }
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;
-  const cleanUsername = username.startsWith("%40")
-    ? username.slice(3)
-    : username.startsWith("@") ? username.slice(1) : username;
+  const cleanUsername = withoutAt(username);
 
   const profile = await fetchProfile(cleanUsername);
 
-  if (!profile) {
+  if (!profile || profile === "missing") {
     return {
       title: "Profile Not Found | ShunyaLink",
       description: "This profile doesn't exist yet. Build your own free bio-link profile on ShunyaLink!",
@@ -69,6 +67,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default function Page() {
+export default async function Page({ params }: Props) {
+  const { username } = await params;
+  // A real 404: every unknown address lands on this route, and used to answer 200
+  if ((await fetchProfile(withoutAt(username))) === "missing") notFound();
   return <PublicProfilePage />;
 }

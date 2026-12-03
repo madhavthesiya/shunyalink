@@ -85,6 +85,7 @@ export default function PasswordPage() {
             />
             <button
               type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-4 top-[28px] -translate-y-1/2 p-2 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary transition-all transition-colors"
             >
@@ -119,7 +120,7 @@ export default function PasswordPage() {
         </form>
 
         <div className="mt-10 pt-6 border-t border-primary/5 text-center space-y-2">
-            <p className="text-[10px] uppercase tracking-widest text-muted-foreground/40 font-semibold">
+            <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">
                 Securely powered by <span className="text-primary/60">ShunyaLink</span>
             </p>
             <Link
