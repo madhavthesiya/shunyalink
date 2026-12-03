@@ -92,8 +92,9 @@ public class UrlController {
     public Page<UrlStatsResponse> getMyLinks(
             @CurrentUser Long userId,
             @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "false") boolean blocked,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return urlService.getMyLinks(userId, search, pageable);
+        return urlService.getMyLinks(userId, search, blocked, pageable);
     }
 
     @Operation(summary = "Reorder links", description = "Updates the sequence of links for the authenticated user.", security = @SecurityRequirement(name = "Bearer Authentication"))

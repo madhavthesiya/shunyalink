@@ -28,12 +28,27 @@ public interface UrlRepository extends JpaRepository<UrlEntity, Long>, UrlReposi
      * security version goes up by one (ADR 0033; the database enforces the mirror, V20). A link that is already
      * BLOCKED doesn't change, so a repeated or late verdict is a no-op; a link the rollback build flagged by status
      * alone is brought up to BLOCKED. Returns 1 if this call blocked it.
+     *
+     * <p>The same statement records the reason as a finished check, so a block never exists without its explanation. Only the
+     * daily Safe Browsing re-check blocks this way; a scan job records its own result.
      */
     @Modifying
     @Transactional
-    @Query("UPDATE UrlEntity u SET u.securityState = com.shunyalink.safety.SecurityState.BLOCKED, "
-            + "u.status = com.shunyalink.url.LinkStatus.FLAGGED, u.securityVersion = u.securityVersion + 1 "
-            + "WHERE u.shortId = :shortId AND u.securityState <> com.shunyalink.safety.SecurityState.BLOCKED")
+    @Query(nativeQuery = true, value = """
+            WITH blocked AS (
+                UPDATE urls SET security_state = 'BLOCKED', status = 'FLAGGED', security_version = security_version + 1,
+                                last_assessed_at = now(), verdict_valid_until = NULL
+                 WHERE short_id = :shortId AND security_state <> 'BLOCKED'
+             RETURNING id, destination_version),
+            job AS (
+                INSERT INTO link_scan_job (url_id, destination_version, trigger, state, attempts, finished_at)
+                SELECT id, destination_version, 'SCHEDULED', 'SUCCEEDED', 1, now() FROM blocked
+             RETURNING id, url_id, destination_version)
+            INSERT INTO link_scan_result (job_id, url_id, destination_version, policy_version, decision, risk_band,
+                                          reason_codes, provider, observed_at)
+            SELECT id, url_id, destination_version, '1', 'BLOCKED', 'HIGH', CAST('["SAFE_BROWSING_MATCH"]' AS jsonb),
+                   'safe_browsing', now() FROM job
+            """)
     int block(@Param("shortId") String shortId);
 
     /**
@@ -80,7 +95,7 @@ public interface UrlRepository extends JpaRepository<UrlEntity, Long>, UrlReposi
     int deleteExpiredUrls();
 
         List<UrlEntity> findByUserIdOrderByCreatedAtDesc(Long userId);
-        Page<UrlEntity> findByUserId(Long userId, Pageable pageable);
+        Page<UrlEntity> findByUserIdAndStatusIn(Long userId, Collection<LinkStatus> statuses, Pageable pageable);
 
 
     List<UrlEntity> findByUserIdAndShowOnBioTrueOrderByOrderIndexAscCreatedAtDesc(Long userId);
@@ -88,13 +103,14 @@ public interface UrlRepository extends JpaRepository<UrlEntity, Long>, UrlReposi
     Optional<UrlEntity> findByShortIdAndUserId(String shortId, Long userId);
 
     @Query("SELECT DISTINCT u FROM UrlEntity u LEFT JOIN u.tags t " +
-           "WHERE u.userId = :userId AND (" +
+           "WHERE u.userId = :userId AND u.status IN :statuses AND (" +
            "LOWER(u.title) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
            "LOWER(u.shortId) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
            "LOWER(u.longUrl) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
            "LOWER(t) LIKE LOWER(CONCAT('%', :search, '%'))" +
            ")")
-    Page<UrlEntity> searchByUserIdAndKeyword(@Param("userId") Long userId, @Param("search") String search, Pageable pageable);
+    Page<UrlEntity> searchByUserIdAndKeyword(@Param("userId") Long userId, @Param("search") String search,
+                                              @Param("statuses") Collection<LinkStatus> statuses, Pageable pageable);
 
     @Query("SELECT COALESCE(SUM(u.clickCount), 0) FROM UrlEntity u")
     long sumTotalClicks();

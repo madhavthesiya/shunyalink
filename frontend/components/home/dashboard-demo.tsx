@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { EXAMPLE_LINKS } from "@/components/home/example-links";
+import { EXAMPLE_LINKS, exampleSecurity } from "@/components/home/example-links";
 import { AppFrame, MENU, menuItem } from "@/components/links/app-frame";
 import { LinkPanel } from "@/components/links/link-panel";
 import { LinksScreen } from "@/components/links/links-screen";
@@ -22,11 +22,11 @@ export function DashboardDemo({ className }: { className?: string }) {
       menu={MENU.map(({ name }, i) => <span key={name} aria-current={i === 0 ? "page" : undefined} className={menuItem}>{name}</span>)}>
       <LinksScreen links={found} openId={open.shortId} onOpen={setOpen} onCopy={explain} search={search} onSearch={setSearch}
         action={<Button asChild variant="signal" className="h-10 px-3.5"><a href="#tools">New link</a></Button>}
-        panel={<LinkPanel link={open} onCopy={explain} onAction={explain} />}>
+        panel={<LinkPanel link={open} security={exampleSecurity(open)} onCopy={explain} onAction={explain} />}>
         {found.length ? undefined : <p className="px-4 py-8 text-muted-foreground">No links match. Try another word.</p>}
       </LinksScreen>
     </AppFrame>
   );
 }
 
-export const PanelDemo = () => <div className="surface rounded-xl border sm:p-2"><LinkPanel link={EXAMPLE_LINKS[0]} onCopy={explain} onAction={explain} /></div>;
+export const PanelDemo = () => <div className="surface rounded-xl border sm:p-2"><LinkPanel link={EXAMPLE_LINKS[0]} security={exampleSecurity(EXAMPLE_LINKS[0])} onCopy={explain} onAction={explain} /></div>;

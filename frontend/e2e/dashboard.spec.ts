@@ -24,7 +24,7 @@ test("typing a search asks the server once, after the typing stops", async ({ pa
   await page.getByLabel("Search your links").pressSequentially("notes", { delay: 60 });
   await expect(page.getByRole("button", { name: /^My GitHub/ })).toBeHidden();
   await expect(page.getByRole("button", { name: /^Private notes/ })).toBeVisible();
-  expect(sent).toEqual(["?page=0&size=20&search=notes"]);
+  expect(sent).toEqual(["?page=0&size=20&search=notes&blocked=false"]);
 });
 
 test("making a link opens it", async ({ page }) => {
@@ -161,4 +161,41 @@ test("the bio page is built in one place, next to what visitors will see", async
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Everything is saved.")).toBeVisible();
   expect(saved.map((body) => JSON.parse(body))).toEqual([{ bioText: "Hello there", themeColor: "#f2c230" }]); // only what changed
+});
+
+test("a blocked link says why, in words, and can be found at once", async ({ page }) => {
+  await open(page);
+  await expect(page.getByText("1 link is blocked.")).toBeVisible();
+  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^My GitHub/ })).toBeHidden();
+  await page.getByRole("button", { name: /^Old campaign/ }).click();
+  const panel = page.getByRole("region", { name: "Old campaign" });
+  await expect(panel.getByText("Google lists this page as dangerous. Anyone who opens it sees a warning instead.")).toBeVisible();
+  await panel.getByRole("button", { name: "Checks" }).click();
+  await expect(panel.getByRole("listitem")).toHaveCount(2);
+  await expect(panel.getByRole("button", { name: "Check it now" })).toHaveCount(0); // a check never lifts a block
+  expect((await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+  await page.getByRole("button", { name: "Show all" }).click();
+  await expect(page.getByRole("button", { name: /^My GitHub/ })).toBeVisible();
+});
+
+test("a new check is followed until it's done, and its result appears everywhere", async ({ page }) => {
+  let asked = 0, running = false;
+  const security = (body: object) => ({ json: { state: "ALLOWED", checks: [], ...body }, headers: { "Access-Control-Allow-Origin": "*" } });
+  await page.route("**/Kx9Qa2m/security/recheck", (route) => { running = true; return route.fulfill(security({ checking: true })); });
+  await page.route("**/Kx9Qa2m/security", (route) => {
+    if (running) asked++;
+    const done = asked >= 2;
+    return route.fulfill(security(done ? { state: "BLOCKED", checking: false, checks: [{ result: "BLOCKED", reasons: ["AI_FLAGGED"], checkedAt: "2026-12-04T10:00:00Z" }] } : { checking: running }));
+  });
+  await open(page, "/dashboard?link=Kx9Qa2m");
+  const panel = page.getByRole("region", { name: "My GitHub" });
+  await panel.getByRole("button", { name: "Checks" }).click();
+  await panel.getByRole("button", { name: "Check it now" }).click();
+  await expect(panel.getByText("Checking it now.")).toBeVisible();
+  await expect(panel.getByText("The AI check thinks it's a phishing page.").first()).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByRole("button", { name: /^My GitHub/ }).getByText("Blocked")).toBeVisible(); // the list too, without waiting for its own refresh
+  const total = asked;
+  await page.waitForTimeout(4_000);
+  expect(asked).toBe(total); // it stops asking
 });

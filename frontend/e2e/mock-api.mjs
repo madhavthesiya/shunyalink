@@ -26,6 +26,9 @@ const routes = {
   "POST /api/v1/auth/login": { token: "test-token", email: "demo@example.com", name: "Demo User" },
 };
 
+const fine = { result: "ALLOWED", reasons: ["NO_ADVERSE_EVIDENCE", "SAFE_BROWSING_CLEAR", "AI_CLEAR"], checkedAt: "2026-11-20T10:00:09Z" };
+const CHECKS = { ALLOWED: [fine], BLOCKED: [{ result: "BLOCKED", reasons: ["SAFE_BROWSING_MATCH"], checkedAt: "2026-12-01T03:30:00Z" }, fine] };
+
 const received = [];
 const port = Number(process.env.MOCK_API_PORT ?? 18081);
 http.createServer((req, res) => {
@@ -43,9 +46,11 @@ http.createServer((req, res) => {
   }
   if (pathname === "/api/v1/url/my-links") {
     const search = (searchParams.get("search") ?? "").toLowerCase();
-    const content = links.filter((link) => link.title.toLowerCase().includes(search));
+    const content = links.filter((link) => link.title.toLowerCase().includes(search) && (searchParams.get("blocked") !== "true" || link.status === "FLAGGED"));
     routes["GET /api/v1/url/my-links"] = { content, totalPages: 1, totalElements: content.length, number: 0 };
   }
+  const checked = links.find((link) => pathname === `/api/v1/url/${link.shortId}/security`);
+  if (checked) routes[`GET ${pathname}`] = { state: checked.securityState, checking: false, checks: CHECKS[checked.securityState] };
   const stats = links.find((link) => pathname === `/api/v1/url/stats/${link.shortId}`);
   if (stats) routes[`GET ${pathname}`] = { ...stats, timeSeries: { "2026-11-30": 5, "2026-12-01": 7 }, countries: { India: 9, USA: 3 }, devices: { Android: 8, Windows: 4 }, referrers: { "instagram.com": 7, "Opened directly": 5 } };
   const body = routes[`${req.method} ${pathname}`];

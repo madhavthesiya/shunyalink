@@ -1,19 +1,20 @@
-import type { SignName } from "@/components/brand/sign";
 import type { Schema } from "@/lib/api";
 
 export type LinkData = Schema<"UrlStatsResponse">;
 
-const STATES: Partial<Record<NonNullable<LinkData["securityState"]>, SignName>> = {
+export type LinkState = "safe" | "checking" | "review" | "delayed" | "blocked";
+
+const STATES: Partial<Record<NonNullable<LinkData["securityState"]>, LinkState>> = {
   ALLOWED: "safe",
   PENDING: "checking",
-  REVIEW: "checking",
+  REVIEW: "review",
   UNKNOWN: "delayed",
   BLOCKED: "blocked",
   // LEGACY is missing on purpose: the link was never assessed, so the page must not claim anything about it
 };
 
 /** What to tell a link's owner about its safety. Undefined: nothing to claim. */
-export function linkState({ status, securityState }: LinkData): SignName | undefined {
+export function linkState({ status, securityState }: LinkData): LinkState | undefined {
   if (status === "FLAGGED") return "blocked"; // an older backend sends only this
   return securityState && STATES[securityState];
 }
