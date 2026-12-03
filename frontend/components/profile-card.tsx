@@ -1,6 +1,7 @@
 "use client"
 
 import { User, ArrowRight, ExternalLink, Code2, Youtube, Github, FileText, Share2, BookOpen, Link2 } from "lucide-react"
+import { Mark } from "@/components/brand/mark"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { StatCard } from "./cp/StatCard"
@@ -204,7 +205,7 @@ function NormalProfile({ profile, showWatermark }: { profile: ProfileData; showW
         {showWatermark && (
           <div className="mt-14 flex flex-col items-center gap-2 animate-in fade-in duration-1000 delay-700" style={{ animationFillMode: "both" }}>
             <div className="flex items-center gap-2 text-[10px] tracking-[0.2em] uppercase text-foreground/20 font-bold">
-              <img src="/logo.png" alt="" className="h-3 w-3 grayscale opacity-30" />
+              <Mark className="size-4" />
               <span>Powered by ShunyaLink</span>
             </div>
             <Link
@@ -361,7 +362,7 @@ function ProgrammerProfile({ profile, showWatermark }: { profile: ProfileData; s
         {showWatermark && (
           <div className="flex flex-col items-center gap-2 pb-4">
             <div className="flex items-center gap-2 text-[10px] tracking-[0.2em] uppercase text-foreground/15 font-bold">
-              <img src="/logo.png" alt="" className="h-3 w-3 grayscale opacity-25" />
+              <Mark className="size-4" />
               <span>Powered by ShunyaLink</span>
             </div>
             <Link
