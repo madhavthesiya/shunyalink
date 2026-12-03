@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
 
-const input = "h-12 w-full min-w-0 border-2 border-foreground bg-background px-3 text-base placeholder:text-muted-foreground disabled:opacity-50";
+const input = "h-12 w-full min-w-0 rounded-md border-[1.5px] border-input bg-card px-3 text-base placeholder:text-muted-foreground disabled:opacity-50";
 
 type FieldProps = React.ComponentProps<"input"> & { label: string; hint?: string };
 
@@ -33,7 +33,7 @@ export function PasswordField(props: FieldProps) {
   );
 }
 
-/** Announced by screen readers the moment it appears. Inverted, so it stands out without relying on colour. */
+/** Announced by screen readers the moment it appears. The words carry the meaning, not the colour. */
 export function FormError({ children }: { children: string }) {
-  return <div role="alert" className="empty:absolute">{children && <p className="bg-foreground px-4 py-3 font-semibold text-background">{children}</p>}</div>;
+  return <div role="alert" className="empty:absolute">{children && <p className="rounded-md bg-blocked-wash px-4 py-3 font-semibold text-blocked-ink">{children}</p>}</div>;
 }
