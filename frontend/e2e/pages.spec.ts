@@ -1,0 +1,70 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+// `shows` is content that appears only once the page has its data. Every check waits for it: measured earlier, a page
+// that is still loading passes everything.
+const pages = [
+  { name: "home", path: "/", shows: "9,120" },
+  { name: "log in", path: "/login", shows: "Welcome back" },
+  { name: "sign up", path: "/register", shows: "Full Name" },
+  { name: "dashboard", path: "/dashboard", shows: "Old campaign", loggedIn: true },
+  { name: "bio profile", path: "/@demo", shows: "Links I use every day." },
+  { name: "password page", path: "/p/Pd3Lw8t", shows: "Link Protected" },
+  { name: "blocked page", path: "/blocked/Zr5Bn1c", shows: "Link blocked" },
+  { name: "not found", path: "/nobody-here", shows: "Nothing at this address", status: 404 },
+];
+
+async function open(page: Page, path: string, { theme = "light", loggedIn = false } = {}) {
+  await page.addInitScript(([theme, loggedIn]) => {
+    localStorage.setItem("theme", theme as string);
+    if (loggedIn) localStorage.setItem("authToken", "test-token");
+  }, [theme, loggedIn]);
+  return page.goto(path, { waitUntil: "networkidle" });
+}
+
+for (const { name, path, shows, status = 200, loggedIn } of pages) {
+  for (const theme of ["light", "dark"]) {
+    test(`${name}, ${theme}: right status, and no serious accessibility issue`, async ({ page }) => {
+      const response = await open(page, path, { theme, loggedIn });
+      expect(response?.status()).toBe(status);
+      await expect(page.getByText(shows).filter({ visible: true }).first()).toBeVisible();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      const serious = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+      expect(serious.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
+    });
+  }
+
+  test(`${name}: a phone never scrolls sideways`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page, path, { loggedIn });
+    await expect(page.getByText(shows).filter({ visible: true }).first()).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBe(0);
+  });
+}
+
+test("an address nobody has says so, with a way out", async ({ page }) => {
+  await open(page, "/nobody-here");
+  await expect(page.getByRole("heading", { name: "Nothing at this address" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to the home page" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("when the API can't answer, a profile is not declared missing", async ({ page }) => {
+  // The mock answers 503 for this name: "can't ask" must not become "doesn't exist", which search engines would believe
+  expect((await open(page, "/@outage"))?.status()).toBe(200);
+});
+
+test("a blocked link is marked with a word, not only a colour", async ({ page }) => {
+  await open(page, "/dashboard", { loggedIn: true });
+  const row = page.getByRole("row").filter({ hasText: "Old campaign" });
+  await expect(row.getByText("Blocked")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Show My GitHub on your bio page" }).first()).toBeVisible();
+});
+
+test("public pages don't poll the backend's health", async ({ page }) => {
+  const health: string[] = [];
+  page.on("request", (request) => request.url().includes("/actuator/health") && health.push(request.url()));
+  await open(page, "/");
+  expect(health).toEqual([]);
+});
