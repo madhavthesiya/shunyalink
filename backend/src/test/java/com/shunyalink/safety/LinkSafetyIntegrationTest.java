@@ -80,6 +80,20 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
 
     private final String suffix = UUID.randomUUID().toString().substring(0, 8);
 
+    /**
+     * Gap 1 (threat T11): the AI check used to be a task on an in-memory pool, so a restart between creating a link and
+     * checking it lost the check for good. Now the check is a row, committed with the link itself.
+     */
+    @Test
+    void aNewLinksFirstCheck_isCommittedWithTheLink_soARestartCannotLoseIt() throws Exception {
+        String alias = "it-durable-" + suffix;
+        shorten("https://example.com/durable-" + suffix, alias, null).andExpect(status().isOk());
+
+        assertThat(jdbc.queryForList("SELECT j.trigger || ':' || j.state FROM link_scan_job j "
+                + "JOIN urls u ON u.id = j.url_id WHERE u.short_id = ?", String.class, alias))
+                .containsExactly("CREATED:QUEUED");
+    }
+
     @Test
     void shortening_doesNotWaitForTheAiCheck() throws Exception {
         String url = "https://slow-ai.example/" + suffix;
