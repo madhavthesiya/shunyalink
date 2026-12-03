@@ -58,34 +58,36 @@ public class UrlEntity {
 
     /** ACTIVE redirects; FLAGGED shows a warning page (roadmap 3.4c). */
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
+    @Column(nullable = false, length = 16, updatable = false)
     private LinkStatus status = LinkStatus.ACTIVE;
 
     // ─── LinkGuard (V20, ADR 0033): security state, separate from lifecycle status ───
+    // Not updatable, like status above: only LinkGuard's own SQL changes these. Saving an entity writes every column, so an owner's
+    // edit that loaded the link just before a block would otherwise put the old state back.
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "security_state", nullable = false, length = 16)
+    @Column(name = "security_state", nullable = false, length = 16, updatable = false)
     private SecurityState securityState = SecurityState.LEGACY;
 
     /** +1 on every change that matters for enforcement; cache writes are fenced by it (plan PR 6). */
-    @Column(name = "security_version", nullable = false)
+    @Column(name = "security_version", nullable = false, updatable = false)
     private long securityVersion = 0;
 
     /** +1 when the destination changes; a scan of an older destination is never published (plan PR 3). */
-    @Column(name = "destination_version", nullable = false)
+    @Column(name = "destination_version", nullable = false, updatable = false)
     private int destinationVersion = 1;
 
     // timestamptz columns: mapped explicitly, because Instants default to plain timestamp here (ADR 0027)
     @JdbcTypeCode(SqlTypes.TIMESTAMP_UTC)
-    @Column(name = "last_assessed_at")
+    @Column(name = "last_assessed_at", updatable = false)
     private Instant lastAssessedAt;
 
     @JdbcTypeCode(SqlTypes.TIMESTAMP_UTC)
-    @Column(name = "verdict_valid_until")
+    @Column(name = "verdict_valid_until", updatable = false)
     private Instant verdictValidUntil;
 
     @JdbcTypeCode(SqlTypes.TIMESTAMP_UTC)
-    @Column(name = "next_scan_at")
+    @Column(name = "next_scan_at", insertable = false, updatable = false) // V22 gives a new link its first time
     private Instant nextScanAt;
 
     @ElementCollection(fetch = FetchType.EAGER)
