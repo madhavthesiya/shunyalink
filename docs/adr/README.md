@@ -46,6 +46,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0039](0039-the-home-page-shows-the-real-dashboard.md) | The home page shows the real dashboard, in a new look | Accepted |
 | [0040](0040-undo-a-delete-by-waiting.md) | Undo a delete by waiting, and TanStack Query for the dashboard | Accepted |
 | [0041](0041-owners-see-reasons-not-evidence.md) | Owners see why a link was blocked, not the evidence behind it | Accepted |
+| [0042](0042-every-link-has-a-due-time.md) | Every link has a due time, and a block carries its own notice | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.

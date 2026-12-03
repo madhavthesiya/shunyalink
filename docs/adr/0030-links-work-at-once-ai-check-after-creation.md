@@ -1,11 +1,10 @@
 # ADR 0030: A link works at once; the AI check runs after it exists, and can block it
 
 - **Status:** Accepted (roadmap 3.4c; owner decision, Nov 21, 2026). Part 1 (PR #54): the hybrid check. Part 2: a
-  daily Safe Browsing re-check of active links (see the end of this record).
+  daily Safe Browsing re-check of active links (see the end of this record), replaced by [ADR 0042](0042-every-link-has-a-due-time.md).
 - **Code:** `V19__link_status.sql`, `url/LinkStatus`, `safety/LinkSafetyCheck`, `safety/LinkSafetyReview`,
   `url/DbUrlService`, `url/RedirectController`, `cache/RedirectCache`, frontend `app/blocked/[shortId]`,
-  `LinkSafetyIntegrationTest`; part 2: `safety/LinkSafetyRecheck`, `SafeBrowsingClient.findListed`,
-  `UrlRepository.findActiveAfter`
+  `LinkSafetyIntegrationTest`; part 2: `safety/LinkSafetyRecheck`, `SafeBrowsingClient.findListed`
 
 ## Context
 
