@@ -289,7 +289,7 @@ public class AuthService {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new BadRequestException("User not found"));
 
-        return new ProfileResponse(
+        ProfileResponse profile = new ProfileResponse(
             user.getUsername(),
             user.getName(),
             user.getEmail(),
@@ -305,6 +305,8 @@ public class AuthService {
             user.getProfilePictureUrl(),
             null
         );
+        profile.setSecurityEmails(user.isSecurityEmails());
+        return profile;
     }
 
     public ProfileResponse getProfile(String username) {
@@ -382,6 +384,9 @@ public class AuthService {
                 throw new BadRequestException("Profile type must be NORMAL or PROGRAMMER");
             }
             user.setProfileType(type);
+        }
+        if (request.getSecurityEmails() != null) {
+            user.setSecurityEmails(request.getSecurityEmails());
         }
         // Platform handles are placed into external API URLs and the scraper path
         user.setGithubUsername(platformHandle(request.getGithubUsername(), user.getGithubUsername()));

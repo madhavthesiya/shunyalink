@@ -11,6 +11,10 @@ public class ProfileUpdateRequest {
     private String codeforcesUsername;
     private String codeChefHandle;
     private String atCoderHandle;
+    private Boolean securityEmails;
+
+    public Boolean getSecurityEmails() { return securityEmails; }
+    public void setSecurityEmails(Boolean securityEmails) { this.securityEmails = securityEmails; }
 
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }

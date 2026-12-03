@@ -18,6 +18,8 @@ public class ProfileResponse {
     private String profilePictureUrl;
     /** Only on a public profile, and only what the bio page shows (see PublicBioLink). */
     private List<PublicBioLink> links;
+    /** Only for the person themselves. */
+    private Boolean securityEmails;
 
     public ProfileResponse(String username, String name, String email, boolean emailVerified,
                           String bioText, String themeColor, String profileType,
@@ -39,6 +41,9 @@ public class ProfileResponse {
         this.profilePictureUrl = profilePictureUrl;
         this.links = links;
     }
+
+    public Boolean getSecurityEmails() { return securityEmails; }
+    public void setSecurityEmails(Boolean securityEmails) { this.securityEmails = securityEmails; }
 
     public String getUsername() { return username; }
     public String getName() { return name; }

@@ -1315,6 +1315,10 @@
               "$ref" : "#/components/schemas/Check"
             }
           },
+          "lastCheckedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "state" : {
             "type" : "string",
             "enum" : [ "LEGACY", "PENDING", "ALLOWED", "REVIEW", "BLOCKED", "UNKNOWN" ]
@@ -1471,6 +1475,9 @@
           "profileType" : {
             "type" : "string"
           },
+          "securityEmails" : {
+            "type" : "boolean"
+          },
           "themeColor" : {
             "type" : "string"
           },
@@ -1505,6 +1512,9 @@
           },
           "profileType" : {
             "type" : "string"
+          },
+          "securityEmails" : {
+            "type" : "boolean"
           },
           "themeColor" : {
             "type" : "string"

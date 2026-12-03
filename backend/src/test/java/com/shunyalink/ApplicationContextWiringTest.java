@@ -53,6 +53,8 @@ class ApplicationContextWiringTest {
     @MockitoBean
     private com.shunyalink.safety.job.ScanJobRepository scanJobRepository;
     @MockitoBean
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    @MockitoBean
     private RedisConnectionFactory redisConnectionFactory;
     @MockitoBean
     private StringRedisTemplate stringRedisTemplate;

@@ -10,6 +10,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -86,11 +87,12 @@ public class ScanJobRepository {
      */
     public Optional<LinkSecurity> securityOf(String shortId, long ownerId) {
         return jdbc.query("""
-                SELECT u.id, u.security_state,
+                SELECT u.id, u.security_state, u.last_assessed_at,
                        EXISTS (SELECT 1 FROM link_scan_job j WHERE j.url_id = u.id AND j.state IN ('QUEUED', 'RUNNING')) AS checking
                   FROM urls u WHERE u.short_id = ? AND u.user_id = ?
                 """, (rs, row) -> new LinkSecurity(SecurityState.valueOf(rs.getString("security_state")),
-                        rs.getBoolean("checking"), recentChecks(rs.getLong("id"))), shortId, ownerId).stream().findFirst();
+                        rs.getBoolean("checking"), instant(rs.getObject("last_assessed_at", OffsetDateTime.class)),
+                        recentChecks(rs.getLong("id"))), shortId, ownerId).stream().findFirst();
     }
 
     private List<LinkSecurity.Check> recentChecks(long urlId) {
@@ -167,10 +169,12 @@ public class ScanJobRepository {
                     UPDATE urls SET security_state = ?, security_version = security_version + 1,
                            status = CASE WHEN ?::boolean THEN 'FLAGGED' ELSE status END,
                            last_assessed_at = now(),
+                           owner_notice_due = CASE WHEN ?::boolean AND security_state <> 'BLOCKED' AND user_id IS NOT NULL
+                                                   THEN now() ELSE owner_notice_due END,
                            verdict_valid_until = CASE WHEN ?::boolean
                                                       THEN now() + make_interval(secs => ?::double precision) END
                      WHERE id = ? AND security_version = ?
-                    """, applied.name(), applied == SecurityState.BLOCKED, allowed,
+                    """, applied.name(), applied == SecurityState.BLOCKED, applied == SecurityState.BLOCKED, allowed,
                     allowed ? seconds(verdict.allowedFor()) : 0.0, job.urlId(), link.securityVersion());
             finish(job, "SUCCEEDED", null);
             return JobOutcome.PUBLISHED;
@@ -203,7 +207,7 @@ public class ScanJobRepository {
             if (next != link.state()) {
                 compareAndSet(link, job, """
                         UPDATE urls SET security_state = ?, security_version = security_version + 1,
-                               verdict_valid_until = NULL
+                               verdict_valid_until = NULL, next_scan_at = now() + interval '15 minutes'
                          WHERE id = ? AND security_version = ?
                         """, next.name(), job.urlId(), link.securityVersion());
             }
@@ -213,13 +217,14 @@ public class ScanJobRepository {
 
     /**
      * A failure never produces ALLOWED, and never weakens a verdict that still holds (ADR 0031):
-     * no verdict yet → UNKNOWN; a fresh ALLOWED stands until it expires; anything restrictive stays.
+     * no verdict yet → UNKNOWN; a fresh ALLOWED stands until it expires; anything restrictive stays. So does LEGACY: it
+     * worked before LinkGuard, and an outage during a check says nothing about it.
      */
     static SecurityState afterFailure(SecurityState current, boolean verdictFresh) {
         return switch (current) {
-            case LEGACY, PENDING -> SecurityState.UNKNOWN;
+            case PENDING -> SecurityState.UNKNOWN;
             case ALLOWED -> verdictFresh ? SecurityState.ALLOWED : SecurityState.UNKNOWN;
-            case REVIEW, BLOCKED, UNKNOWN -> current;
+            case LEGACY, REVIEW, BLOCKED, UNKNOWN -> current;
         };
     }
 
@@ -289,6 +294,10 @@ public class ScanJobRepository {
             rs.getLong("url_id"), rs.getString("short_id"), rs.getInt("destination_version"),
             ScanTrigger.valueOf(rs.getString("trigger")),
             rs.getInt("attempts"), rs.getObject("lease_token", UUID.class), rs.getString("long_url"));
+
+    private static Instant instant(OffsetDateTime time) {
+        return time == null ? null : time.toInstant();
+    }
 
     private static double seconds(Duration duration) {
         return duration.toMillis() / 1000.0;

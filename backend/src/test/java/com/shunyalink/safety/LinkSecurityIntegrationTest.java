@@ -72,7 +72,7 @@ class LinkSecurityIntegrationTest extends BaseIntegrationTest {
         String body = as(owner, get(SECURITY)).andExpect(jsonPath("$.state").value("BLOCKED"))
                 .andExpect(jsonPath("$.checking").value(false))
                 .andExpect(jsonPath("$.checks[0].result").value("BLOCKED"))
-                .andExpect(jsonPath("$.checks[0].checkedAt").isNotEmpty())
+                .andExpect(jsonPath("$.checks[0].checkedAt").isNotEmpty()).andExpect(jsonPath("$.lastCheckedAt").isNotEmpty())
                 .andExpect(jsonPath("$.checks[0].reasons", hasItem("AI_FLAGGED")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("destination.example", "cites", "evidence");

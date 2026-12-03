@@ -66,6 +66,17 @@ class AuthServiceTest {
 
     // ─── Registration / login ────────────────────────────────────────
 
+    @Test
+    void savingOtherSettings_leavesTheEmailChoiceAlone() {
+        UserEntity user = new UserEntity();
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        ProfileUpdateRequest request = new ProfileUpdateRequest();
+        request.setSecurityEmails(false);
+        authService.updateProfile(7L, request);
+        authService.updateProfile(7L, new ProfileUpdateRequest());
+        assertThat(user.isSecurityEmails()).isFalse();
+    }
+
     /** The public page turns a 404 into "nobody has this address". It used to get a 400, and couldn't. */
     @Test
     void getProfile_unknownUsername_isNotFound() {

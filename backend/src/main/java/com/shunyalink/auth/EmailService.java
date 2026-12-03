@@ -6,6 +6,10 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
+import static java.util.stream.Collectors.joining;
+
 @Service
 public class EmailService {
 
@@ -47,6 +51,23 @@ public class EmailService {
         message.setSubject("ShunyaLink - Reset your password");
         message.setText("Click the link below to reset your password:\n\n" + link
                 + "\n\nThis link expires in 1 hour. If you didn't request this, ignore this email.");
+        mailSender.send(message);
+    }
+
+    /**
+     * Tells an owner that links were blocked. Names them by short address only: the destination is dangerous, and a title may
+     * have come from that page. Not async: the caller has to know whether it was sent.
+     */
+    public void sendBlockedLinks(String to, List<String> shortIds) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(mailUsername);
+        message.setTo(to);
+        message.setSubject(shortIds.size() == 1 ? "ShunyaLink blocked one of your links" : "ShunyaLink blocked " + shortIds.size() + " of your links");
+        message.setText("A safety check found a problem with:\n\n"
+                + shortIds.stream().map(id -> "  /" + id + "\n").collect(joining())
+                + "\nAnyone who opens it now sees a warning instead of the page.\n\n"
+                + "See why: " + frontendUrl + "/dashboard?link=" + shortIds.getFirst() + "\n"
+                + "Stop these emails: " + frontendUrl + "/dashboard/account");
         mailSender.send(message);
     }
 

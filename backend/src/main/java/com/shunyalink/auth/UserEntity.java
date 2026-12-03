@@ -57,6 +57,10 @@ public class UserEntity {
     @Column(length = 500)
     private String profilePictureUrl;
 
+    /** Email this person when one of their links is blocked. */
+    @Column(nullable = false)
+    private boolean securityEmails = true;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -64,6 +68,9 @@ public class UserEntity {
     protected void onCreate() {
         this.createdAt = Instant.now();
     }
+
+    public boolean isSecurityEmails() { return securityEmails; }
+    public void setSecurityEmails(boolean securityEmails) { this.securityEmails = securityEmails; }
 
     public Long getId() { return id; }
     public String getEmail() { return email; }

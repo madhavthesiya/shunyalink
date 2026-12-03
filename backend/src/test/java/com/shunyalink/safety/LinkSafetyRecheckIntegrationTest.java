@@ -1,65 +1,192 @@
 package com.shunyalink.safety;
 
 import com.shunyalink.BaseIntegrationTest;
-import com.shunyalink.url.LinkStatus;
-import com.shunyalink.url.UrlRepository;
+import com.shunyalink.url.UrlService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** The re-check's query against real PostgreSQL: only links that still redirect are sent to Google, and listed ones flip. */
+/** Plan PR 9, against real PostgreSQL: links are checked again when they're due, and an owner hears about a block once. */
 class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
 
-    @Autowired private LinkSafetyRecheck recheck;
-    @Autowired private UrlRepository links;
-    @Autowired private JdbcTemplate jdbc;
+    private static final String PAGE = "https://was-fine.example/page";
 
-    private final String run = UUID.randomUUID().toString().substring(0, 8);
+    @Autowired private LinkSafetyRecheck recheck;
+    @Autowired private BlockedLinkNotice notice;
+    @Autowired private UrlService urls;
+    @Autowired private JdbcTemplate jdbc;
+    @MockitoBean private JavaMailSender mail;
+
+    private final List<String> asked = new CopyOnWriteArrayList<>();
+    private final Set<String> listed = new HashSet<>();
+    private long owner;
+
+    @BeforeEach
+    void anOwnerWithALink() {
+        clean();
+        jdbc.update("UPDATE urls SET next_scan_at = now() + interval '1 day', owner_notice_due = NULL"); // other tests' links stay out of this
+        owner = jdbc.queryForObject("INSERT INTO users (email, name, email_verified) VALUES ('owner@rc.example', 'O', TRUE) RETURNING id", Long.class);
+        link("rc-page", PAGE);
+        when(safeBrowsing.isEnabled()).thenReturn(true);
+        when(safeBrowsing.findListed(anyList())).thenAnswer(call -> {
+            List<String> batch = call.getArgument(0);
+            asked.addAll(batch);
+            return Optional.of(Set.copyOf(batch.stream().filter(listed::contains).toList()));
+        });
+    }
 
     @AfterEach
     void clean() {
-        jdbc.update("DELETE FROM urls WHERE short_id LIKE ?", "rc-" + run + "-%");
-    }
-
-    private void link(String name, String url, String status, boolean expired) {
-        jdbc.update("INSERT INTO urls (short_id, long_url, is_custom, click_count, status, expiry_time, created_at) "
-                        + "VALUES (?, ?, true, 0, ?, " + (expired ? "CURRENT_TIMESTAMP - INTERVAL '1 day'" : "NULL")
-                        + ", CURRENT_TIMESTAMP)",
-                "rc-" + run + "-" + name, url, status);
+        jdbc.update("DELETE FROM urls WHERE short_id LIKE 'rc-%'");
+        jdbc.update("DELETE FROM users WHERE email = 'owner@rc.example'");
     }
 
     @Test
-    void onlyLinksThatStillRedirectAreChecked_andAListedOneIsFlagged() {
-        String turnedBad = "https://was-fine.example/" + run;
-        link("fine", "https://fine.example/" + run, "ACTIVE", false);
-        link("bad", turnedBad, "ACTIVE", false);
-        link("expired", "https://expired.example/" + run, "ACTIVE", true);
-        link("blocked", "https://already-blocked.example/" + run, "FLAGGED", false);
-        var asked = new java.util.concurrent.CopyOnWriteArrayList<String>();
-        when(safeBrowsing.isEnabled()).thenReturn(true);
-        when(safeBrowsing.findListed(anyList())).thenAnswer(call -> {
-            List<String> urls = call.getArgument(0);
-            asked.addAll(urls);
-            return Optional.of(urls.contains(turnedBad) ? Set.of(turnedBad) : Set.of());
-        });
+    void aPageThatTurnsBad_isFoundOnItsNextCheck_blocked_andItsOwnerIsToldOnce() {
+        listed.add(PAGE);
+        recheck.recheckDueLinks();
+        assertThat(asked).as("a new link was just checked: it isn't due yet").isEmpty();
 
-        LinkSafetyRecheck.Result result = recheck.recheckActiveLinks();
+        due("rc-page");
+        assertThat(recheck.recheckDueLinks()).isEqualTo(new LinkSafetyRecheck.Result(1, 1, true));
+        assertThat(state("rc-page")).isEqualTo("BLOCKED");
 
-        assertThat(result.complete()).isTrue();
-        assertThat(result.flagged()).isEqualTo(1);
-        assertThat(asked).contains("https://fine.example/" + run, turnedBad)
-                .doesNotContain("https://expired.example/" + run, "https://already-blocked.example/" + run);
-        assertThat(links.findByShortId("rc-" + run + "-bad").orElseThrow().getStatus()).isEqualTo(LinkStatus.FLAGGED);
-        assertThat(links.findByShortId("rc-" + run + "-fine").orElseThrow().getStatus()).isEqualTo(LinkStatus.ACTIVE);
+        notice.tellOwners();
+        notice.tellOwners();
+        ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail, times(1)).send(sent.capture());
+        assertThat(sent.getValue().getTo()).containsExactly("owner@rc.example");
+        assertThat(sent.getValue().getText()).contains("/rc-page", "/dashboard").doesNotContain("was-fine.example");
+    }
+
+    @Test
+    void aLinkThatIsStillFine_isDueAgainInAboutSixHours_andAnExpiredOneIsLeftAlone() {
+        link("rc-expired", "https://expired.example/");
+        jdbc.update("UPDATE urls SET expiry_time = (now() AT TIME ZONE 'UTC') - interval '1 minute' WHERE short_id = 'rc-expired'");
+        due("rc-page");
+        due("rc-expired");
+
+        recheck.recheckDueLinks();
+
+        assertThat(asked).containsExactly(PAGE);
+        assertThat(nextCheck("rc-page")).isCloseTo(Instant.now().plus(Duration.ofHours(6)), within(Duration.ofMinutes(40)));
+        assertThat(state("rc-page")).isEqualTo("ALLOWED");
+    }
+
+    @Test
+    void whenGoogleCantBeAsked_nothingIsDecided_andTheLinksComeBackSoon() {
+        when(safeBrowsing.findListed(anyList())).thenReturn(Optional.empty());
+        due("rc-page");
+
+        assertThat(recheck.recheckDueLinks().complete()).isFalse();
+
+        assertThat(state("rc-page")).isEqualTo("ALLOWED");
+        assertThat(nextCheck("rc-page")).isCloseTo(Instant.now().plus(Duration.ofMinutes(15)), within(Duration.ofMinutes(1)));
+    }
+
+    @Test
+    void aLinkWhoseChecksNeverFinished_getsAFullCheckAgain_butAnOldLinkIsNotJudgedAnew() {
+        link("rc-old", "https://old.example/");
+        runScanJobs();
+        jdbc.update("UPDATE urls SET security_state = 'UNKNOWN' WHERE short_id = 'rc-page'");
+        jdbc.update("UPDATE urls SET security_state = 'LEGACY' WHERE short_id = 'rc-old'");
+        due("rc-page");
+        due("rc-old");
+
+        recheck.recheckDueLinks();
+        runScanJobs();
+
+        assertThat(state("rc-page")).isEqualTo("ALLOWED");
+        assertThat(state("rc-old")).isEqualTo("LEGACY");
+    }
+
+    @Test
+    void anEmailThatFails_isTriedAgainLater() {
+        due("rc-page");
+        listed.add(PAGE);
+        recheck.recheckDueLinks();
+        doThrow(new MailSendException("down")).when(mail).send(any(SimpleMailMessage.class));
+        notice.tellOwners();
+        doNothing().when(mail).send(any(SimpleMailMessage.class));
+        clearInvocations(mail);
+
+        notice.tellOwners();
+        verify(mail, never()).send(any(SimpleMailMessage.class)); // not at once: 15 minutes later
+        jdbc.update("UPDATE urls SET owner_notice_due = now() WHERE short_id = 'rc-page' AND owner_notice_due IS NOT NULL");
+        notice.tellOwners();
+        verify(mail, times(1)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void severalBlockedLinks_areOneEmail_andWhoeverSwitchedItOffGetsNone() {
+        link("rc-two", PAGE);
+        due("rc-page");
+        due("rc-two");
+        listed.add(PAGE);
+        recheck.recheckDueLinks();
+        assertThat(asked).as("two links to one page are one question").containsExactly(PAGE);
+
+        jdbc.update("UPDATE users SET security_emails = FALSE WHERE id = ?", owner);
+        notice.tellOwners();
+        verify(mail, never()).send(any(SimpleMailMessage.class));
+
+        jdbc.update("UPDATE users SET security_emails = TRUE WHERE id = ?", owner);
+        notice.tellOwners();
+        ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail, times(1)).send(sent.capture());
+        assertThat(sent.getValue().getText()).contains("/rc-page", "/rc-two");
+    }
+
+    @Test
+    void aLinkBlockedByItsFirstCheck_isInTheEmailToo() {
+        when(llmIntegrationService.phishingVerdict(PAGE)).thenReturn(Optional.of(true));
+        runScanJobs();
+        assertThat(state("rc-page")).isEqualTo("BLOCKED");
+        notice.tellOwners();
+        verify(mail, times(1)).send(any(SimpleMailMessage.class));
+    }
+
+    private void link(String shortId, String url) {
+        urls.shortenUrl(url, shortId, null, owner, "T", null, false, null);
+    }
+
+    private void due(String shortId) {
+        jdbc.update("UPDATE urls SET next_scan_at = now() WHERE short_id = ?", shortId);
+    }
+
+    private String state(String shortId) {
+        return jdbc.queryForObject("SELECT security_state FROM urls WHERE short_id = ?", String.class, shortId);
+    }
+
+    private Instant nextCheck(String shortId) {
+        return jdbc.queryForObject("SELECT next_scan_at FROM urls WHERE short_id = ?", OffsetDateTime.class, shortId).toInstant();
     }
 }

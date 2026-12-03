@@ -707,6 +707,8 @@ export interface components {
         LinkSecurity: {
             checking?: boolean;
             checks?: components["schemas"]["Check"][];
+            /** Format: date-time */
+            lastCheckedAt?: string;
             /** @enum {string} */
             state?: "LEGACY" | "PENDING" | "ALLOWED" | "REVIEW" | "BLOCKED" | "UNKNOWN";
         };
@@ -764,6 +766,7 @@ export interface components {
             name?: string;
             profilePictureUrl?: string;
             profileType?: string;
+            securityEmails?: boolean;
             themeColor?: string;
             username?: string;
         };
@@ -776,6 +779,7 @@ export interface components {
             leetcodeUsername?: string;
             name?: string;
             profileType?: string;
+            securityEmails?: boolean;
             themeColor?: string;
             username?: string;
         };

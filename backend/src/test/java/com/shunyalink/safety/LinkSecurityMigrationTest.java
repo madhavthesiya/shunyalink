@@ -65,7 +65,8 @@ class LinkSecurityMigrationTest {
     void anActiveLinkBeforeTheMigration_isLegacy_notYetAssessed() {
         assertThat(security("ok")).containsEntry("status", "ACTIVE").containsEntry("security_state", "LEGACY")
                 .containsEntry("security_version", 0L).containsEntry("last_assessed_at", null)
-                .containsEntry("verdict_valid_until", null).containsEntry("next_scan_at", null);
+                .containsEntry("verdict_valid_until", null);
+        assertThat(security("ok").get("next_scan_at")).as("V22: every link has a time for its next check").isNotNull();
     }
 
     @Test
@@ -73,6 +74,7 @@ class LinkSecurityMigrationTest {
         jdbc.update("INSERT INTO urls (short_id, long_url, is_custom, created_at) VALUES ('old-build', 'https://example.com/o', TRUE, now())");
         assertThat(security("old-build")).containsEntry("security_state", "LEGACY")
                 .containsEntry("security_version", 0L).containsEntry("destination_version", 1);
+        assertThat(security("old-build").get("next_scan_at")).isNotNull();
     }
 
     @Test

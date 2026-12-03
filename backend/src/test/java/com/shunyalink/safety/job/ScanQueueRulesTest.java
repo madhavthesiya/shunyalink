@@ -19,7 +19,7 @@ class ScanQueueRulesTest {
         for (SecurityState state : SecurityState.values()) {
             assertThat(ScanJobRepository.afterFailure(state, false)).as(state + ", stale").isNotEqualTo(SecurityState.ALLOWED);
         }
-        assertThat(ScanJobRepository.afterFailure(SecurityState.LEGACY, false)).isEqualTo(SecurityState.UNKNOWN);
+        assertThat(ScanJobRepository.afterFailure(SecurityState.LEGACY, false)).isEqualTo(SecurityState.LEGACY);
         assertThat(ScanJobRepository.afterFailure(SecurityState.PENDING, false)).isEqualTo(SecurityState.UNKNOWN);
         assertThat(ScanJobRepository.afterFailure(SecurityState.ALLOWED, true)).isEqualTo(SecurityState.ALLOWED);
         assertThat(ScanJobRepository.afterFailure(SecurityState.REVIEW, false)).isEqualTo(SecurityState.REVIEW);
