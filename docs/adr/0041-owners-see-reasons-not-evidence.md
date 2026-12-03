@@ -34,6 +34,6 @@ explains it to them too.
 
 ## Consequences
 
-- The API returns the latest 20 checks, without pages. When PR 9 checks links daily, that is about three weeks.
+- The API returns the latest 20 checks, without pages. Routine re-checks (ADR 0042) aren't in that list, so it stays short.
 - A blocked link can't be unblocked by its owner. That needs a person's decision (PR 10).
 - Links blocked before this change have no reason on record.

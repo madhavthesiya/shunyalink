@@ -3,6 +3,8 @@ package com.shunyalink.safety;
 import com.shunyalink.BaseIntegrationTest;
 import com.shunyalink.safety.SafeBrowsingClient.Verdict;
 import com.shunyalink.security.JwtService;
+import com.shunyalink.url.UrlEntity;
+import com.shunyalink.url.UrlRepository;
 import com.shunyalink.url.UrlService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,8 +15,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
@@ -37,6 +42,9 @@ class LinkSecurityIntegrationTest extends BaseIntegrationTest {
     @Autowired private JwtService tokens;
     @Autowired private UrlService urls;
     @Autowired private LinkSafetyReview review;
+
+    @Autowired private UrlRepository links;
+    @Autowired private PlatformTransactionManager transactions;
 
     private long owner;
 
@@ -64,7 +72,7 @@ class LinkSecurityIntegrationTest extends BaseIntegrationTest {
         String body = as(owner, get(SECURITY)).andExpect(jsonPath("$.state").value("BLOCKED"))
                 .andExpect(jsonPath("$.checking").value(false))
                 .andExpect(jsonPath("$.checks[0].result").value("BLOCKED"))
-                .andExpect(jsonPath("$.checks[0].checkedAt").isNotEmpty())
+                .andExpect(jsonPath("$.checks[0].checkedAt").isNotEmpty()).andExpect(jsonPath("$.lastCheckedAt").isNotEmpty())
                 .andExpect(jsonPath("$.checks[0].reasons", hasItem("AI_FLAGGED")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("destination.example", "cites", "evidence");
@@ -128,6 +136,19 @@ class LinkSecurityIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.content[0].shortId").value("it-sec"));
         as(owner, get("/api/v1/url/my-links?blocked=true&search=fine")).andExpect(jsonPath("$.totalElements").value(0));
         as(owner, get("/api/v1/url/my-links")).andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    /** An edit loads the link, and saves it a moment later. A block that lands in between must survive the save. */
+    @Test
+    void editingALink_whileItIsBeingBlocked_doesNotUnblockIt() {
+        new TransactionTemplate(transactions).executeWithoutResult(edit -> {
+            UrlEntity link = links.findByShortId("it-sec").orElseThrow();
+            CompletableFuture.runAsync(() -> review.flag("it-sec", URL, "safe_browsing")).join(); // another transaction
+            link.setTitle("A new title");
+        });
+        assertThat(jdbc.queryForMap("SELECT title, status, security_state, security_version FROM urls WHERE short_id = 'it-sec'"))
+                .containsEntry("title", "A new title").containsEntry("status", "FLAGGED")
+                .containsEntry("security_state", "BLOCKED").containsEntry("security_version", 1L);
     }
 
     private int jobs() {

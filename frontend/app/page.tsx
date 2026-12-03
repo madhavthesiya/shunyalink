@@ -16,12 +16,12 @@ const LIFE = [
   ["Make", "Choose its name, a password, and the day it should end."],
   ["Organise", "Add titles and tags. Bring in old links from a CSV file."],
   ["Share", "Send it, print its QR code, or put it on your bio page."],
-  ["Watch", "See its clicks, and have its page checked every day."],
+  ["Watch", "See its clicks, and have its page checked every few hours."],
   ["Stop", "It ends on your date, or sooner if it turns dangerous."],
 ];
 const GUARD = [
   ["Assess", "Every page is checked before its link is made."],
-  ["Monitor", "Every working link is checked again each morning."],
+  ["Monitor", "Every working link is checked again every few hours."],
   ["Act", "Dangerous links stop, everywhere they were shared."],
 ];
 const TOOLS = [

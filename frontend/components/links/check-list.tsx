@@ -10,7 +10,7 @@ const when = (iso = "") => new Date(iso).toLocaleString("en-IN", { day: "numeric
 
 /** Every check of one link, newest first, and what each one found. */
 export function CheckList({ security, onCheck }: { security: Schema<"LinkSecurity">; onCheck: () => void }) {
-  const { state, checking, checks = [] } = security;
+  const { state, checking, lastCheckedAt, checks = [] } = security;
   return (
     <div className="flex flex-col gap-5">
       <div role="status" className="flex min-h-10 items-center gap-3">
@@ -18,6 +18,7 @@ export function CheckList({ security, onCheck }: { security: Schema<"LinkSecurit
           : state === "BLOCKED" ? "A blocked link stays blocked, even if its page changes."
           : <Button variant="outline" className="h-10 px-3.5" onClick={onCheck}>Check it now</Button>}
       </div>
+      {state !== "BLOCKED" && lastCheckedAt && <p className="text-muted-foreground">Looked up again every few hours. Last time: <time dateTime={lastCheckedAt} suppressHydrationWarning>{when(lastCheckedAt)}</time></p>}
       {!checks.length && !checking && <p className="text-muted-foreground">No checks on record yet.</p>}
       <ol>
         {checks.map(({ checkedAt, result, reasons }, i) => {

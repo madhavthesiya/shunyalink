@@ -1,86 +1,110 @@
 package com.shunyalink.safety;
 
-import com.shunyalink.url.ActiveLink;
-import com.shunyalink.url.UrlRepository;
+import com.shunyalink.safety.job.ScanJobRepository;
+import com.shunyalink.safety.job.ScanTrigger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.convert.DurationStyle;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Re-checks every link that still redirects against Google Safe Browsing, once a day (roadmap 3.4c, part 2). A link
- * that was safe when it was created can lead somewhere malicious later: the domain changes hands, or the page is
- * compromised. A listed link is flagged exactly as an AI flag would be ({@link LinkSafetyReview#flag}).
+ * Keeps checking links after they're made (plan PR 9, ADR 0042): a page that was fine can turn dangerous when its domain
+ * changes hands or it's broken into. Each link has its own due time, so a server that was asleep or restarting catches up,
+ * where a nightly job would have been missed.
  *
- * <p>Cost: one request per {@value SafeBrowsingClient#MAX_URLS_PER_REQUEST} links, far inside the free daily quota.
- * Running twice (two containers during a deploy) is harmless: flagging only changes an active link.
+ * <p>Claiming a link moves its due time 15 minutes ahead. That keeps other replicas away from it, and is also the retry: if
+ * Google can't be asked, or this server dies, the link is simply due again.
+ *
+ * <p>Cost: one free request per {@value SafeBrowsingClient#MAX_URLS_PER_REQUEST} links, so every link gets the same interval.
  */
 @Component
 public class LinkSafetyRecheck {
     private static final Logger log = LoggerFactory.getLogger(LinkSafetyRecheck.class);
 
-    private final UrlRepository links;
+    private final JdbcTemplate jdbc;
     private final SafeBrowsingClient safeBrowsing;
     private final LinkSafetyReview review;
-    private final Clock clock;
+    private final ScanJobRepository scans;
+    private final double intervalSeconds;
 
-    @Autowired
-    public LinkSafetyRecheck(UrlRepository links, SafeBrowsingClient safeBrowsing, LinkSafetyReview review) {
-        this(links, safeBrowsing, review, Clock.systemUTC());
-    }
-
-    LinkSafetyRecheck(UrlRepository links, SafeBrowsingClient safeBrowsing, LinkSafetyReview review, Clock clock) {
-        this.links = links;
+    public LinkSafetyRecheck(JdbcTemplate jdbc, SafeBrowsingClient safeBrowsing, LinkSafetyReview review, ScanJobRepository scans,
+                             @Value("${app.linkguard.recheck-every:6h}") String interval) {
+        this.jdbc = jdbc;
         this.safeBrowsing = safeBrowsing;
         this.review = review;
-        this.clock = clock;
-    }
-
-    /** 03:30 UTC (09:00 in India): a quiet hour. */
-    @Scheduled(cron = "${app.safety.recheck-cron:0 30 3 * * *}", zone = "UTC")
-    public void recheckDaily() {
-        recheckActiveLinks();
+        this.scans = scans;
+        this.intervalSeconds = DurationStyle.detectAndParse(interval).toSeconds();
     }
 
     /** What one run did; {@code complete} is false if Safe Browsing couldn't be asked, so the run stopped early. */
-    public record Result(int checked, int flagged, boolean complete) {
+    public record Result(int checked, int blocked, boolean complete) {
     }
 
-    public Result recheckActiveLinks() {
+    private record DueLink(long id, String shortId, String longUrl, SecurityState state) {
+    }
+
+    @Scheduled(fixedDelayString = "${app.linkguard.recheck-poll:5m}")
+    public Result recheckDueLinks() {
         if (!safeBrowsing.isEnabled()) {
             return new Result(0, 0, false);
         }
-        long afterId = 0;
         int checked = 0;
-        int flagged = 0;
-        while (true) {
-            List<ActiveLink> page = links.findActiveAfter(afterId, clock.instant(),
-                    PageRequest.of(0, SafeBrowsingClient.MAX_URLS_PER_REQUEST));
-            if (page.isEmpty()) {
+        int blocked = 0;
+        List<DueLink> due;
+        do {
+            due = claim();
+            if (due.isEmpty()) {
                 break;
             }
-            Optional<Set<String>> listed = safeBrowsing.findListed(page.stream().map(ActiveLink::longUrl).distinct().toList());
+            Optional<Set<String>> listed = safeBrowsing.findListed(due.stream().map(DueLink::longUrl).distinct().toList());
             if (listed.isEmpty()) {
-                // An unknown answer is not "all clear": stop, and say how far the run got
-                log.warn("Safe Browsing re-check stopped: Google couldn't be asked; {} links checked, {} flagged", checked, flagged);
-                return new Result(checked, flagged, false);
+                // An unknown answer is not "all clear"
+                log.warn("Re-check stopped: Safe Browsing couldn't be asked; {} links are due again in 15 minutes", due.size());
+                return new Result(checked, blocked, false);
             }
-            for (ActiveLink link : page) {
-                if (listed.get().contains(link.longUrl()) && review.flag(link.shortId(), link.longUrl(), "safe_browsing")) {
-                    flagged++;
+            for (DueLink link : due) {
+                if (!listed.get().contains(link.longUrl())) {
+                    stillFine(link);
+                } else if (review.flag(link.shortId(), link.longUrl(), "safe_browsing")) {
+                    blocked++;
                 }
             }
-            checked += page.size();
-            afterId = page.getLast().id();
+            checked += due.size();
+        } while (due.size() == SafeBrowsingClient.MAX_URLS_PER_REQUEST);
+        if (checked > 0) {
+            log.info("Re-check: {} links checked, {} blocked", checked, blocked);
         }
-        log.info("Safe Browsing re-check: {} active links checked, {} flagged", checked, flagged);
-        return new Result(checked, flagged, true);
+        return new Result(checked, blocked, true);
+    }
+
+    private List<DueLink> claim() {
+        return jdbc.query("""
+                UPDATE urls SET next_scan_at = now() + interval '15 minutes'
+                 WHERE id IN (SELECT id FROM urls
+                               WHERE next_scan_at <= now() AND security_state <> 'BLOCKED'
+                                 AND (expiry_time IS NULL OR expiry_time > (now() AT TIME ZONE 'UTC'))
+                               ORDER BY next_scan_at LIMIT ? FOR UPDATE SKIP LOCKED)
+             RETURNING id, short_id, long_url, security_state
+                """, (rs, row) -> new DueLink(rs.getLong("id"), rs.getString("short_id"), rs.getString("long_url"),
+                        SecurityState.valueOf(rs.getString("security_state"))), SafeBrowsingClient.MAX_URLS_PER_REQUEST);
+    }
+
+    private void stillFine(DueLink link) {
+        // ±10%, so links that were made together don't stay due together
+        jdbc.update("""
+                UPDATE urls SET last_assessed_at = now(), next_scan_at = now() + make_interval(secs => ? * (0.9 + 0.2 * random())),
+                       verdict_valid_until = CASE WHEN security_state = 'ALLOWED' THEN now() + interval '24 hours' END
+                 WHERE id = ?
+                """, intervalSeconds, link.id());
+        if (link.state() == SecurityState.UNKNOWN) {
+            scans.enqueue(link.id(), ScanTrigger.SCHEDULED); // its full check never finished; Google can be reached now
+        }
     }
 }

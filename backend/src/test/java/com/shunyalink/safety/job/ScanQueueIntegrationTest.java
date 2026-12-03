@@ -309,6 +309,7 @@ class ScanQueueIntegrationTest {
     @Test
     void failures_areRetriedWithBackoff_thenFail_andNeverAllow() {
         long link = link("flaky");
+        jdbc.update("UPDATE urls SET security_state = 'PENDING' WHERE id = ?", link); // a new link, never assessed
         jobs.enqueue(link, ScanTrigger.CREATED);
         FakeStage down = new FakeStage(target -> {
             throw new ScanFailedException("PROVIDER_DOWN", "provider unavailable for " + target.url());
@@ -365,6 +366,7 @@ class ScanQueueIntegrationTest {
     @Test
     void aWorkerThatDiesOnTheLastAttempt_failsTheJob_withoutAnotherRun() {
         long link = link("last");
+        jdbc.update("UPDATE urls SET security_state = 'PENDING' WHERE id = ?", link); // a new link, never assessed
         jobs.enqueue(link, ScanTrigger.CREATED);
         jdbc.update("UPDATE link_scan_job SET attempts = 3"); // two failed runs and one that died mid-scan
         jdbc.update("UPDATE link_scan_job SET state = 'RUNNING', lease_token = gen_random_uuid(), "

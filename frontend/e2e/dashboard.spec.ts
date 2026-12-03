@@ -199,3 +199,17 @@ test("a new check is followed until it's done, and its result appears everywhere
   await page.waitForTimeout(4_000);
   expect(asked).toBe(total); // it stops asking
 });
+
+test("emails about blocked links can be switched off, and the switch goes back if that fails", async ({ page }) => {
+  await open(page, "/dashboard/account");
+  const sent = calls(page, "/profile/settings");
+  const emails = page.getByRole("switch", { name: "Email me when a link is blocked" });
+  await expect(emails).toBeChecked();
+  await emails.click();
+  await expect(emails).not.toBeChecked();
+  await expect.poll(() => sent).toEqual(['{"securityEmails":false}']); // nothing else of the profile
+  await page.route("**/profile/settings", (route) => route.fulfill({ status: 500, contentType: "application/problem+json", body: '{"detail":"Not now."}', headers: { "Access-Control-Allow-Origin": "*" } }));
+  await emails.click();
+  await expect(page.getByText("Not now.")).toBeVisible();
+  await expect(emails).not.toBeChecked();
+});

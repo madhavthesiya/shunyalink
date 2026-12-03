@@ -24,6 +24,7 @@ export const EXAMPLE_LINKS: LinkData[] = [
 export const exampleSecurity = ({ securityState: state }: LinkData): Schema<"LinkSecurity"> => ({
   state,
   checking: state === "PENDING",
+  lastCheckedAt: state === "PENDING" ? undefined : "2026-12-04T06:40:00Z",
   checks: state === "PENDING" ? [] : [
     ...(state === "BLOCKED" ? [{ result: state, reasons: ["SAFE_BROWSING_MATCH"], checkedAt: "2026-12-03T03:30:00Z" }] : []),
     { result: "ALLOWED", reasons: ["SAFE_BROWSING_CLEAR", "AI_CLEAR"], checkedAt: "2026-11-20T08:05:00Z" },

@@ -37,7 +37,8 @@ public interface UrlRepository extends JpaRepository<UrlEntity, Long>, UrlReposi
     @Query(nativeQuery = true, value = """
             WITH blocked AS (
                 UPDATE urls SET security_state = 'BLOCKED', status = 'FLAGGED', security_version = security_version + 1,
-                                last_assessed_at = now(), verdict_valid_until = NULL
+                                last_assessed_at = now(), verdict_valid_until = NULL,
+                                owner_notice_due = CASE WHEN user_id IS NOT NULL THEN now() END
                  WHERE short_id = :shortId AND security_state <> 'BLOCKED'
              RETURNING id, destination_version),
             job AS (
@@ -50,16 +51,6 @@ public interface UrlRepository extends JpaRepository<UrlEntity, Long>, UrlReposi
                    'safe_browsing', now() FROM job
             """)
     int block(@Param("shortId") String shortId);
-
-    /**
-     * One page of links that still redirect (active, not expired), after {@code afterId} in id order: keyset pagination,
-     * so each page is an index range scan, and links added or flagged during a run don't shift the pages.
-     */
-    @Query("SELECT new com.shunyalink.url.ActiveLink(u.id, u.shortId, u.longUrl) FROM UrlEntity u "
-            + "WHERE u.status = com.shunyalink.url.LinkStatus.ACTIVE AND u.id > :afterId "
-            + "AND (u.expiryTime IS NULL OR u.expiryTime > :now) ORDER BY u.id")
-    List<ActiveLink> findActiveAfter(@Param("afterId") long afterId, @Param("now") java.time.Instant now,
-                                     org.springframework.data.domain.Pageable limit);
 
     /** One DELETE for a whole bulk delete. Tags and analytics rows go with it: their foreign keys cascade. */
     @Modifying
