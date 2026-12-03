@@ -1,18 +1,21 @@
 package com.shunyalink.safety;
 
 import com.shunyalink.cache.RedirectCache;
-import com.shunyalink.cp.LlmIntegrationService;
+import com.shunyalink.safety.job.ClaimedJob;
+import com.shunyalink.safety.job.ScanTrigger;
+import com.shunyalink.safety.job.ScanVerdict;
 import com.shunyalink.url.UrlRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -23,26 +26,23 @@ import static org.mockito.Mockito.when;
 class LinkSafetyReviewTest {
     private static final String URL = "https://paypa1-login.example/verify";
 
-    private final LlmIntegrationService ai = mock(LlmIntegrationService.class);
     private final UrlRepository links = mock(UrlRepository.class);
     private final RedirectCache redirectCache = mock(RedirectCache.class);
     private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
     /** The delayed second eviction, captured so the test decides when it runs. */
     private final List<Runnable> laterEvictions = new ArrayList<>();
-    private final LinkSafetyReview review =
-            new LinkSafetyReview(ai, links, redirectCache, metrics, Runnable::run, laterEvictions::add);
+    private final LinkSafetyReview review = new LinkSafetyReview(links, redirectCache, metrics, laterEvictions::add);
 
-    private double count(String outcome) {
-        var counter = metrics.find("shunyalink.phishing.reviews").tag("outcome", outcome).counter();
+    private double flagged(String source) {
+        var counter = metrics.find("shunyalink.links.flagged").tag("source", source).counter();
         return counter == null ? 0 : counter.count();
     }
 
     @Test
-    void aLinkTheAiFlags_isFlagged_andItsCachedRedirectIsDroppedNow_andAgainShortlyAfter() {
-        when(ai.isPhishing(URL)).thenReturn(true);
+    void flaggingALink_blocksIt_andDropsItsCachedRedirectNow_andAgainShortlyAfter() {
         when(links.block("evil")).thenReturn(1);
 
-        review.reviewAfterCreation("evil", URL);
+        assertThat(review.flag("evil", URL, "safe_browsing")).isTrue();
 
         verify(links).block("evil");
         verify(redirectCache).forgetQuietly("evil");
@@ -50,49 +50,44 @@ class LinkSafetyReviewTest {
         assertThat(laterEvictions).hasSize(1);
         laterEvictions.getFirst().run();
         verify(redirectCache, times(2)).forgetQuietly("evil");
-        assertThat(count("flagged")).isEqualTo(1);
-    }
-
-    @Test
-    void aLinkTheAiClears_isLeftAlone() {
-        when(ai.isPhishing(URL)).thenReturn(false);
-
-        review.reviewAfterCreation("fine", URL);
-
-        verifyNoInteractions(links, redirectCache);
-        assertThat(count("clear")).isEqualTo(1);
+        assertThat(flagged("safe_browsing")).isEqualTo(1);
     }
 
     @Test
     void aLinkAlreadyFlaggedOrDeleted_isNotTouchedAgain() {
-        when(ai.isPhishing(URL)).thenReturn(true);
         when(links.block("gone")).thenReturn(0);
 
-        review.reviewAfterCreation("gone", URL);
+        assertThat(review.flag("gone", URL, "safe_browsing")).isFalse();
 
         verify(redirectCache, never()).forgetQuietly("gone");
         assertThat(laterEvictions).isEmpty();
-        assertThat(count("not_active")).isEqualTo(1);
     }
 
     @Test
-    void aFullQueue_neverFailsLinkCreation_andIsCounted() {
-        Executor full = task -> { throw new RejectedExecutionException("queue full"); };
-        var reviewWithFullQueue = new LinkSafetyReview(ai, links, redirectCache, metrics, full, laterEvictions::add);
+    void aBlockedVerdictFromTheQueue_dropsTheCachedRedirect_withoutWritingTheLinkAgain() {
+        review.published(job("evil"), verdict(SecurityState.BLOCKED));
 
-        assertThatCode(() -> reviewWithFullQueue.reviewAfterCreation("new", URL)).doesNotThrowAnyException();
-
-        verifyNoInteractions(ai);
-        assertThat(count("not_queued")).isEqualTo(1);
+        verifyNoInteractions(links); // the queue already wrote the state, fenced
+        verify(redirectCache).forgetQuietly("evil");
+        laterEvictions.getFirst().run();
+        verify(redirectCache, times(2)).forgetQuietly("evil");
+        assertThat(flagged("ai")).isEqualTo(1);
     }
 
     @Test
-    void aDatabaseErrorWhileFlagging_isCounted_notThrownIntoThePool() {
-        when(ai.isPhishing(URL)).thenReturn(true);
-        when(links.block("evil")).thenThrow(new org.springframework.dao.QueryTimeoutException("slow"));
+    void anAllowedVerdictFromTheQueue_changesNothing() {
+        review.published(job("fine"), verdict(SecurityState.ALLOWED));
 
-        assertThatCode(() -> review.reviewAfterCreation("evil", URL)).doesNotThrowAnyException();
+        verifyNoInteractions(links, redirectCache);
+        assertThat(laterEvictions).isEmpty();
+    }
 
-        assertThat(count("failed")).isEqualTo(1);
+    private static ClaimedJob job(String shortId) {
+        return new ClaimedJob(1, 7, shortId, 1, ScanTrigger.CREATED, 1, UUID.randomUUID(), URL);
+    }
+
+    private static ScanVerdict verdict(SecurityState decision) {
+        return new ScanVerdict(decision, "0", null, List.of(), Map.of(), true, "llm", Instant.now(),
+                decision == SecurityState.ALLOWED ? Duration.ofHours(24) : null);
     }
 }

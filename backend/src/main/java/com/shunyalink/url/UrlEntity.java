@@ -205,6 +205,17 @@ public class UrlEntity {
 
     public SecurityState getSecurityState() { return securityState; }
 
+    /**
+     * A new link whose first LinkGuard check is queued (plan PR 4). Only for a link being created: afterwards the
+     * security state changes only through the scan queue's fenced publication or {@link UrlRepository#block}.
+     */
+    public void awaitFirstAssessment() {
+        if (id != null) {
+            throw new IllegalStateException("Only a new link awaits its first assessment");
+        }
+        this.securityState = SecurityState.PENDING;
+    }
+
     public long getSecurityVersion() { return securityVersion; }
 
     public int getDestinationVersion() { return destinationVersion; }

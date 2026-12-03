@@ -10,7 +10,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-/** The worker only runs when asked to, with a real stage, and never in tests (ADR 0031). */
+/** Nothing runs without a real stage; the worker runs only when asked to, and never in tests (ADR 0031). */
 class ScanQueueConfigTest {
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
@@ -24,9 +24,9 @@ class ScanQueueConfigTest {
     };
 
     @Test
-    void byDefault_theQueueExists_butNoWorkerRuns() {
+    void withoutTheProperty_theQueueAndProcessorExist_butNoWorkerRuns() {
         context.withBean(ScanStage.class, () -> STAGE).run(app -> {
-            assertThat(app).hasSingleBean(ScanJobRepository.class);
+            assertThat(app).hasSingleBean(ScanJobRepository.class).hasSingleBean(ScanJobProcessor.class);
             assertThat(app).doesNotHaveBean(ScanWorker.class);
         });
     }
@@ -38,7 +38,7 @@ class ScanQueueConfigTest {
     }
 
     @Test
-    void enabled_withoutAStage_failsStartup_ratherThanRunningAPlaceholder() {
+    void withoutAStage_startupFails_ratherThanRunningAPlaceholder() {
         context.withPropertyValues("app.linkguard.worker.enabled=true").run(app -> {
             assertThat(app).hasFailed();
             assertThat(app.getStartupFailure()).hasStackTraceContaining(ScanStage.class.getName());

@@ -19,11 +19,8 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -56,7 +53,8 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
     void flaggingALink_blocksIt_inBothStatusAndSecurityState_atomically() throws Exception {
         String alias = "it-block-" + suffix;
         shorten("https://example.com/turns-bad-" + suffix, alias, null).andExpect(status().isOk());
-        assertThat(securityOf(alias)).containsEntry("security_state", "LEGACY").containsEntry("security_version", 0L);
+        assertThat(securityOf(alias)).as("its first check is queued, not yet run")
+                .containsEntry("security_state", "PENDING").containsEntry("security_version", 0L);
 
         assertThat(review.flag(alias, "https://example.com/turns-bad-" + suffix, "safe_browsing")).isTrue();
 
@@ -97,9 +95,9 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
     @Test
     void shortening_doesNotWaitForTheAiCheck() throws Exception {
         String url = "https://slow-ai.example/" + suffix;
-        when(llmIntegrationService.isPhishing(url)).thenAnswer(call -> {
+        when(llmIntegrationService.phishingVerdict(url)).thenAnswer(call -> {
             Thread.sleep(3_000); // the AI providers take seconds
-            return false;
+            return java.util.Optional.of(false);
         });
 
         // Warm the shorten path first: when this test runs first in a fresh JVM, the first request also pays for
@@ -121,28 +119,29 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
         shorten(url, "it-sb-" + suffix, null).andExpect(status().isBadRequest());
 
         assertThat(links.findByShortId("it-sb-" + suffix)).isEmpty();
-        verify(llmIntegrationService, never()).isPhishing(url); // certain already: no AI call is spent
+        verify(llmIntegrationService, never()).phishingVerdict(url); // certain already: no AI call is spent
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM link_scan_job j JOIN urls u ON u.id = j.url_id "
+                + "WHERE u.long_url = ?", Integer.class, url)).isZero();
     }
 
     @Test
     void aLinkTheAiFlags_worksUntilTheVerdict_thenIsBlocked_evenWhereItWasCached() throws Exception {
         String url = "https://paypa1-login.example/" + suffix;
         String alias = "it-ai-" + suffix;
-        var verdictDue = new CountDownLatch(1);
-        when(llmIntegrationService.isPhishing(url)).thenAnswer(call -> {
-            verdictDue.await(10, TimeUnit.SECONDS);
-            return true;
-        });
+        when(llmIntegrationService.phishingVerdict(url)).thenReturn(java.util.Optional.of(true));
 
         // Created at once, before the AI has answered; it redirects, and the redirect is cached as ACTIVE
         shorten(url, alias, null).andExpect(status().isOk());
         http.perform(get("/" + alias)).andExpect(status().isFound()).andExpect(header().string("Location", url));
         assertThat(redis.<String, String>opsForHash().get("url:entity:" + alias, "status")).isEqualTo("ACTIVE");
 
-        verdictDue.countDown();
-        await().atMost(Duration.ofSeconds(10)).until(() ->
-                links.findByShortId(alias).orElseThrow().getStatus() == LinkStatus.FLAGGED
-                        && !Boolean.TRUE.equals(redis.hasKey("url:entity:" + alias)));
+        // The worker runs the queued check: the verdict is published, and the cached ACTIVE copy is dropped
+        runScanJobs();
+        assertThat(links.findByShortId(alias).orElseThrow().getStatus()).isEqualTo(LinkStatus.FLAGGED);
+        assertThat(securityOf(alias)).containsEntry("security_state", "BLOCKED").containsEntry("security_version", 1L);
+        assertThat(redis.hasKey("url:entity:" + alias)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT reason_codes::text FROM link_scan_result r JOIN urls u ON u.id = r.url_id "
+                + "WHERE u.short_id = ?", String.class, alias)).isEqualTo("[\"AI_PHISHING\"]");
 
         // The cached ACTIVE copy is gone: visitors get the warning page, never the destination
         http.perform(get("/" + alias))
@@ -155,6 +154,48 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(preview).contains("Blocked link").doesNotContain("paypa1-login");
+    }
+
+    @Test
+    void aLinkTheAiClears_isAllowedForADay_andKeepsRedirecting() throws Exception {
+        String url = "https://example.com/clean-" + suffix;
+        String alias = "it-clean-" + suffix;
+        when(llmIntegrationService.phishingVerdict(url)).thenReturn(java.util.Optional.of(false));
+        shorten(url, alias, null).andExpect(status().isOk());
+
+        runScanJobs();
+
+        assertThat(securityOf(alias)).containsEntry("status", "ACTIVE").containsEntry("security_state", "ALLOWED")
+                .containsEntry("security_version", 1L);
+        assertThat(jdbc.queryForObject("SELECT verdict_valid_until > now() + interval '23 hours' FROM urls "
+                + "WHERE short_id = ?", Boolean.class, alias)).isTrue();
+        http.perform(get("/" + alias)).andExpect(status().isFound()).andExpect(header().string("Location", url));
+    }
+
+    /**
+     * An AI outage used to count as "not phishing": the link was simply left alone, and nothing on it said it was
+     * never checked. Now the job retries, then records UNKNOWN, never ALLOWED. Visitors still reach the link, exactly
+     * as before, until UNKNOWN is enforced on the redirect path (plan PR 6).
+     */
+    @Test
+    void anAiOutage_isRetried_thenTheLinkIsUnknown_neverAllowed_andStillRedirectsAsBefore() throws Exception {
+        String url = "https://example.com/outage-" + suffix;
+        String alias = "it-outage-" + suffix;
+        when(llmIntegrationService.phishingVerdict(url)).thenReturn(java.util.Optional.empty());
+        shorten(url, alias, null).andExpect(status().isOk());
+
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            runScanJobs();
+            // the backoff is real (15 s or more): move this job's due time instead of waiting for it
+            jdbc.update("UPDATE link_scan_job SET run_after = now() WHERE state = 'QUEUED' "
+                    + "AND url_id = (SELECT id FROM urls WHERE short_id = ?)", alias);
+        }
+
+        verify(llmIntegrationService, org.mockito.Mockito.times(3)).phishingVerdict(url);
+        assertThat(securityOf(alias)).containsEntry("status", "ACTIVE").containsEntry("security_state", "UNKNOWN");
+        assertThat(jdbc.queryForMap("SELECT j.state, j.failure_code FROM link_scan_job j JOIN urls u ON u.id = j.url_id "
+                + "WHERE u.short_id = ?", alias)).containsEntry("state", "FAILED").containsEntry("failure_code", "AI_UNAVAILABLE");
+        http.perform(get("/" + alias)).andExpect(status().isFound()).andExpect(header().string("Location", url));
     }
 
     @Test
