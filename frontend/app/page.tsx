@@ -2,12 +2,10 @@ import localFont from "next/font/local";
 import Link from "next/link";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
-import { DashboardDemo } from "@/components/home/dashboard-demo";
-import { EXAMPLE_LINKS } from "@/components/home/example-links";
+import { DashboardDemo, PanelDemo } from "@/components/home/dashboard-demo";
 import { LifeChain } from "@/components/home/life-chain";
 import { LinkTimeline } from "@/components/home/link-timeline";
 import { QuickShorten } from "@/components/home/quick-shorten";
-import { LinkPanel } from "@/components/links/link-panel";
 import { Button } from "@/components/ui/button";
 
 // Anek Devanagari Bold (OFL), cut down to the letters of one word: 3 KB
@@ -91,7 +89,7 @@ export default function Home() {
         </section>
 
         <section id="analytics" className={`${wide} grid items-center gap-x-20 gap-y-10 py-20 lg:grid-cols-2 lg:py-28`}>
-          <LinkPanel link={EXAMPLE_LINKS[0]} className="surface rounded-xl border sm:p-7" />
+          <PanelDemo />
           <div>
             <h2 className={title}>Know which links people use</h2>
             <p className="mt-5 max-w-prose text-xl text-muted-foreground">See clicks by day, country and device, and the sites people came from.</p>

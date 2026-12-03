@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { everyDay, linkState, shortDay } from "./links";
+import { everyDay, last30Days, linkState, shortDay, withCampaign } from "./links";
 
 describe("linkState", () => {
   it("claims nothing about a link that was never assessed", () => {
@@ -27,4 +27,19 @@ describe("everyDay", () => {
   });
 });
 
+it("shows 30 days even when clicks came on one of them, and never the 31st the API touches", () => {
+  const days = Object.entries(last30Days({ "2026-11-03": 9, "2026-11-30": 5 }, Date.parse("2026-12-03T18:00:00Z")));
+  expect(days).toHaveLength(30);
+  expect([days[0], days[26], days[29]]).toEqual([["2026-11-04", 0], ["2026-11-30", 5], ["2026-12-03", 0]]);
+});
+
 it("writes a day the way people do", () => expect(shortDay("2026-12-03")).toBe("3 Dec"));
+
+describe("withCampaign", () => {
+  it("adds what people leave out, and keeps what they wrote", () => {
+    expect(withCampaign("example.com/a?b=1#c", {})).toBe("https://example.com/a?b=1#c");
+    expect(withCampaign("http://example.com/a?b=1#c", { utm_source: "x y", utm_medium: undefined })).toBe("http://example.com/a?b=1&utm_source=x+y#c");
+  });
+
+  it("leaves an unreadable address to the server's explanation", () => expect(withCampaign("not a url", { utm_source: "x" })).toBe("https://not a url"));
+});

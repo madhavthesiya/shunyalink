@@ -223,11 +223,3 @@
   display: none;
 }
 
-@keyframes celebrate {
-  0% { transform: scale(0) rotate(0deg) translateY(0px) translateX(-50%); opacity: 0; }
-  50% { opacity: 1; }
-  100% { transform: scale(1) rotate(180deg) translateY(-150px) translateX(-50%); opacity: 0; }
-}
-.animate-celebrate {
-  animation: celebrate 1.5s ease-out forwards;
-}

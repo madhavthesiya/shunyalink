@@ -38,3 +38,21 @@ export function everyDay(series: Record<string, number>): [day: string, clicks: 
   }
   return result;
 }
+
+/** The last 30 days up to today, quiet ones included. The API's 30 days start mid-day, so they touch a 31st. */
+export function last30Days(series: Record<string, number> = {}, today = Date.now()) {
+  const day = (daysAgo: number) => new Date(today - daysAgo * 86_400_000).toISOString().slice(0, 10);
+  return Object.fromEntries(everyDay({ [day(29)]: 0, [day(0)]: 0, ...series }).slice(-30));
+}
+
+export const splitTags = (text = "") => [...new Set(text.split(",").map((tag) => tag.trim()).filter(Boolean))];
+
+/** People leave out https://. Campaign values go into the address, where analytics tools look for them. */
+export function withCampaign(address: string, campaign: Record<string, string | undefined>) {
+  const full = /^https?:\/\//i.test(address) ? address : `https://${address}`;
+  const added = Object.entries(campaign).filter((entry): entry is [string, string] => !!entry[1]);
+  if (!added.length || !URL.canParse(full)) return full; // an address we can't read goes to the server, which explains what's wrong
+  const url = new URL(full);
+  added.forEach(([name, value]) => url.searchParams.set(name, value));
+  return url.href;
+}

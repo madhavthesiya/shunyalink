@@ -15,12 +15,16 @@ export class ApiError extends Error {
 type Options = Omit<RequestInit, "body"> & {
   /** Sent as JSON. */
   json?: unknown;
+  /** Sent as a form, for files. */
+  form?: FormData;
   /** Send the login, if there is one. Only then can a 401 mean it has expired. */
   auth?: boolean;
+  /** Give the answer back as a file. */
+  blob?: boolean;
 };
 
 /** The one way to call the backend: address, JSON, login and errors are handled here. */
-export async function api<T = void>(path: string, { json, auth = false, ...init }: Options = {}): Promise<T> {
+export async function api<T = void>(path: string, { json, form, auth = false, blob = false, ...init }: Options = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (json !== undefined) headers.set("Content-Type", "application/json");
   const token = auth ? getToken() : null;
@@ -28,11 +32,12 @@ export async function api<T = void>(path: string, { json, auth = false, ...init 
 
   let response: Response;
   try {
-    response = await fetch(API_URL + path, { ...init, headers, body: json === undefined ? undefined : JSON.stringify(json) });
+    response = await fetch(API_URL + path, { ...init, headers, body: json === undefined ? form : JSON.stringify(json) });
   } catch {
     throw new ApiError("Can't reach ShunyaLink. Check your connection and try again.", 0);
   }
 
+  if (response.ok && blob) return (await response.blob()) as T;
   const text = await response.text();
   if (response.ok) return (text === "" ? undefined : isJson(response) ? JSON.parse(text) : text) as T;
 

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 /** Runs a form: one submission at a time, and any failure becomes a message to show. */
-export function useSubmit(action: (form: FormData) => Promise<void>) {
+export function useSubmit(action: (form: FormData) => Promise<void> = async () => {}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

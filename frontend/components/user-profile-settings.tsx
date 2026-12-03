@@ -10,17 +10,15 @@ import {
   Loader2, 
   Smartphone,
   Palette,
+  Link,
   Type,
   Sparkles,
-  Link,
-  Copy,
-  ExternalLink,
   Code2,
   Github,
   Camera
 } from "lucide-react"
 import { toast } from "sonner"
-import { motion, AnimatePresence } from "framer-motion"
+import { motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -208,50 +206,10 @@ export function UserProfileSettings() {
       <div className="p-6 md:p-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
-            Profile Settings
-          </h1>
+          <h2 className="text-xl font-semibold">Profile</h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
             Customize your public profile appearance
           </p>
-          
-        {username && (
-          <motion.div 
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mt-4 flex flex-wrap items-center gap-2 p-3 bg-primary/5 rounded-xl border border-primary/10 w-fit"
-          >
-            <div className="flex items-center gap-1.5 mr-2">
-              <Link className="h-3.5 w-3.5 text-primary" />
-              <span className="text-[10px] font-bold text-primary/60 uppercase tracking-widest">Public Bio Link</span>
-            </div>
-            <code className="text-sm font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
-              {typeof window !== 'undefined' ? window.location.host : 'shunyalink.madhavv.me'}/@{username}
-            </code>
-            <div className="flex items-center gap-1 ml-2">
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="h-8 w-8 p-0 rounded-full hover:bg-primary/20"
-                onClick={() => {
-                  const url = `${window.location.protocol}//${window.location.host}/@${username}`;
-                  navigator.clipboard.writeText(url);
-                  toast.success("Link copied to clipboard!");
-                }}
-              >
-                <Copy className="h-3.5 w-3.5 text-primary" />
-              </Button>
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="h-8 w-8 p-0 rounded-full hover:bg-primary/20"
-                onClick={() => window.open(`/@${username}`, '_blank')}
-              >
-                <ExternalLink className="h-3.5 w-3.5 text-primary" />
-              </Button>
-            </div>
-          </motion.div>
-        )}
         </div>
 
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
@@ -305,7 +263,7 @@ export function UserProfileSettings() {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Your display name"
-                  className="h-11 border-border/50 bg-input/50 text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring/50"
+                  className="h-11 border-border/50 bg-transparent text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring/50"
                 />
               </div>
 
@@ -316,7 +274,7 @@ export function UserProfileSettings() {
                   Unique Username
                 </Label>
                 <div className="relative">
-                  <div className="flex items-center gap-0 rounded-lg border border-border/50 bg-input/50 focus-within:ring-1 focus-within:ring-ring/50">
+                  <div className="flex items-center gap-0 rounded-lg border border-border/50 bg-transparent focus-within:ring-1 focus-within:ring-ring/50">
                     <span className="whitespace-nowrap pl-3 text-sm text-muted-foreground">
                       @{/* Changed to show only @ for simplicity */}
                     </span>
@@ -375,7 +333,7 @@ export function UserProfileSettings() {
                   onChange={(e) => setBio(e.target.value.slice(0, maxBioChars))}
                   placeholder="Tell others about yourself..."
                   rows={4}
-                  className="resize-none border-border/50 bg-input/50 text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring/50"
+                  className="resize-none border-border/50 bg-transparent text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring/50"
                 />
               </div>
 
@@ -426,7 +384,7 @@ export function UserProfileSettings() {
                       value={customHex.replace('#', '')}
                       onChange={(e) => handleCustomHexChange('#' + e.target.value.replace('#', '').slice(0, 6))}
                       placeholder="Custom hex (e.g., 6366f1)"
-                      className="h-10 border-border/50 bg-input/50 pl-7 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring/50"
+                      className="h-10 border-border/50 bg-transparent pl-7 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring/50"
                       maxLength={6}
                     />
                   </div>
@@ -480,23 +438,23 @@ export function UserProfileSettings() {
                   <div className="space-y-4">
                     <div>
                       <Label htmlFor="githubUser" className="text-xs text-muted-foreground mb-1.5 block">GitHub Username</Label>
-                      <Input id="githubUser" value={githubUsername} onChange={(e) => setGithubUsername(e.target.value)} placeholder="e.g. torvalds" className="h-10 border-border/50 bg-input/50" />
+                      <Input id="githubUser" value={githubUsername} onChange={(e) => setGithubUsername(e.target.value)} placeholder="e.g. torvalds" className="h-10 border-border/50 bg-transparent" />
                     </div>
                     <div>
                       <Label htmlFor="lcUser" className="text-xs text-muted-foreground mb-1.5 block">LeetCode Username</Label>
-                      <Input id="lcUser" value={leetcodeUsername} onChange={(e) => setLeetcodeUsername(e.target.value)} placeholder="e.g. neal_wu" className="h-10 border-border/50 bg-input/50" />
+                      <Input id="lcUser" value={leetcodeUsername} onChange={(e) => setLeetcodeUsername(e.target.value)} placeholder="e.g. neal_wu" className="h-10 border-border/50 bg-transparent" />
                     </div>
                     <div>
                       <Label htmlFor="cfUser" className="text-xs text-muted-foreground mb-1.5 block">Codeforces Handle</Label>
-                      <Input id="cfUser" value={codeforcesUsername} onChange={(e) => setCodeforcesUsername(e.target.value)} placeholder="e.g. tourist" className="h-10 border-border/50 bg-input/50" />
+                      <Input id="cfUser" value={codeforcesUsername} onChange={(e) => setCodeforcesUsername(e.target.value)} placeholder="e.g. tourist" className="h-10 border-border/50 bg-transparent" />
                     </div>
                     <div>
                       <Label htmlFor="ccUser" className="text-xs text-muted-foreground mb-1.5 block">CodeChef Handle</Label>
-                      <Input id="ccUser" value={codeChefHandle} onChange={(e) => setCodeChefHandle(e.target.value)} placeholder="e.g. admin" className="h-10 border-border/50 bg-input/50" />
+                      <Input id="ccUser" value={codeChefHandle} onChange={(e) => setCodeChefHandle(e.target.value)} placeholder="e.g. admin" className="h-10 border-border/50 bg-transparent" />
                     </div>
                     <div>
                       <Label htmlFor="acUser" className="text-xs text-muted-foreground mb-1.5 block">AtCoder Handle</Label>
-                      <Input id="acUser" value={atCoderHandle} onChange={(e) => setAtCoderHandle(e.target.value)} placeholder="e.g. chokudai" className="h-10 border-border/50 bg-input/50" />
+                      <Input id="acUser" value={atCoderHandle} onChange={(e) => setAtCoderHandle(e.target.value)} placeholder="e.g. chokudai" className="h-10 border-border/50 bg-transparent" />
                     </div>
                   </div>
                 </div>
@@ -508,10 +466,6 @@ export function UserProfileSettings() {
               onClick={handleSave}
               disabled={isSaving || availabilityStatus === "taken" || !username}
               className="h-12 w-full text-base font-medium transition-all duration-200 disabled:opacity-50"
-              style={{ 
-                backgroundColor: themeColor,
-                color: '#ffffff'
-              }}
             >
               {isSaving ? (
                 <span className="flex items-center gap-2">
