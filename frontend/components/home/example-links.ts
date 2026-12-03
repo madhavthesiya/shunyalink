@@ -1,3 +1,4 @@
+import type { Schema } from "@/lib/api";
 import type { LinkData } from "@/lib/links";
 
 /** Fourteen days of clicks, from 20 November to 3 December. */
@@ -12,9 +13,19 @@ export const EXAMPLE_LINKS: LinkData[] = [
     tags: ["Offers"], timeSeries: days(0, 0, 0, 0, 2, 5, 4, 7, 3, 6, 4, 5, 1, 0), countries: { India: 31, Nepal: 6 } },
   { shortId: "portfolio", title: "Placement portfolio", longUrl: "https://portfolio.example", clickCount: 412, securityState: "ALLOWED",
     tags: ["Placement"], showOnBio: true, timeSeries: days(18, 22, 31, 25, 27, 39, 28, 24, 33, 41, 30, 29, 34, 31), countries: { India: 361, USA: 38, Germany: 13 } },
-  { shortId: "robotics-club", title: "Robotics club group", longUrl: "https://chat.example/join/robotics", clickCount: 0, securityState: "REVIEW", tags: ["Clubs"] },
+  { shortId: "robotics-club", title: "Robotics club group", longUrl: "https://chat.example/join/robotics", clickCount: 0, securityState: "PENDING", tags: ["Clubs"] },
   { shortId: "dbms-notes", title: "DBMS notes", longUrl: "https://drive.example/dbms", clickCount: 268, securityState: "ALLOWED", passwordProtected: true,
     tags: ["Notes"], timeSeries: days(9, 12, 18, 22, 14, 11, 16, 25, 31, 28, 19, 17, 24, 22), countries: { India: 268 } },
   { shortId: "resume", title: "Résumé", longUrl: "https://drive.example/resume", clickCount: 95, securityState: "ALLOWED",
     tags: ["Placement"], timeSeries: days(4, 6, 3, 8, 9, 5, 7, 11, 6, 8, 7, 9, 5, 7), countries: { India: 83, USA: 12 } },
 ];
+
+/** The checks behind an example link's state. */
+export const exampleSecurity = ({ securityState: state }: LinkData): Schema<"LinkSecurity"> => ({
+  state,
+  checking: state === "PENDING",
+  checks: state === "PENDING" ? [] : [
+    ...(state === "BLOCKED" ? [{ result: state, reasons: ["SAFE_BROWSING_MATCH"], checkedAt: "2026-12-03T03:30:00Z" }] : []),
+    { result: "ALLOWED", reasons: ["SAFE_BROWSING_CLEAR", "AI_CLEAR"], checkedAt: "2026-11-20T08:05:00Z" },
+  ],
+});

@@ -2,26 +2,33 @@
 
 import { useState } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { CheckList } from "@/components/links/check-list";
 import { ClickChart, TopList } from "@/components/links/click-chart";
 import { StateBanner } from "@/components/links/link-state";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { API_URL } from "@/lib/site";
+import type { Schema } from "@/lib/api";
 import { linkState, type LinkData } from "@/lib/links";
+import { inWords } from "@/lib/reasons";
+import { API_URL } from "@/lib/site";
 
 const withoutScheme = (url = "") => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
-export type LinkAction = "qr" | "edit" | "bio" | "delete" | "stats";
+export type LinkAction = "qr" | "edit" | "bio" | "delete" | "stats" | "check";
+const TABS = ["Clicks", "Checks", "Details"] as const;
 
 /** One link, opened: its safety, its clicks, its details. The dashboard and the home page both use it. */
-export function LinkPanel({ link, loading, onCopy, onAction }: {
+export function LinkPanel({ link, security, loading, onCopy, onAction }: {
   link: LinkData;
+  /** Undefined while it loads, null if it can't be had. */
+  security?: Schema<"LinkSecurity"> | null;
   loading?: boolean;
   onCopy: (link: LinkData) => Promise<boolean> | void;
   onAction: (action: LinkAction) => void;
 }) {
-  const [tab, setTab] = useState<"Clicks" | "Details">("Clicks");
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Clicks");
   const state = linkState(link);
+  const why = state === "blocked" || state === "review" ? security?.checks?.find(({ result }) => linkState({ securityState: result }) === state) : undefined;
   const name = link.title || link.shortId;
   const details = [
     ["Goes to", withoutScheme(link.longUrl)],
@@ -39,21 +46,25 @@ export function LinkPanel({ link, loading, onCopy, onAction }: {
         <span className="min-w-0 flex-1 truncate font-semibold">{withoutScheme(API_URL)}/{link.shortId}</span>
         <CopyButton key={link.shortId} className="h-10 px-4" onCopy={() => onCopy(link)} />
       </div>
-      {state && <StateBanner state={state} />}
+      {state && <StateBanner state={state} reason={inWords(why?.reasons)[0]} />}
       <div className="flex gap-2">
         <Button variant="outline" className="h-10 px-3.5" onClick={() => onAction("qr")}>QR code</Button>
         <Button variant="outline" className="h-10 px-3.5" onClick={() => onAction("edit")}>Edit</Button>
         <Button variant="outline" className="h-10 px-3.5 text-blocked-ink" onClick={() => onAction("delete")}>Delete</Button>
       </div>
       <div className="-mx-1 flex border-b">
-        {(["Clicks", "Details"] as const).map((name) => (
+        {TABS.map((name) => (
           <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}
             className="-mb-px border-b-3 border-transparent px-2.5 py-2 text-muted-foreground aria-pressed:border-foreground aria-pressed:font-semibold aria-pressed:text-foreground">
             {name}
           </button>
         ))}
       </div>
-      {tab === "Details" ? (
+      {tab === "Checks" ? (
+        security ? <CheckList security={security} onCheck={() => onAction("check")} />
+          : security === null ? <p>{"The checks can't be shown right now."}</p>
+          : <div role="status" aria-label="Loading checks" className="h-44 animate-pulse rounded-md bg-muted" />
+      ) : tab === "Details" ? (
         <dl>
           {details.map(([name, value]) => (
             <div key={name} className="flex justify-between gap-6 border-b py-3">

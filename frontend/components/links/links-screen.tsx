@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  * The dashboard's main screen: the list, and beside it the open link. It holds no data of its own. The home page gives it example
  * links, so what visitors see there is the product itself.
  */
-export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onSearch, searchRef, action, footer, panel, narrow, children }: {
+export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onSearch, searchRef, action, notice, footer, panel, narrow, children }: {
   links: LinkData[];
   openId?: string;
   onOpen: (link: LinkData) => void;
@@ -18,6 +18,7 @@ export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onS
   onSearch: (text: string) => void;
   searchRef?: React.Ref<HTMLInputElement>;
   action: React.ReactNode;
+  notice?: React.ReactNode;
   footer?: React.ReactNode;
   panel: React.ReactNode;
   /** What a narrow screen has room for. Left out: both, one after the other. */
@@ -34,6 +35,7 @@ export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onS
             className="h-10 w-28 min-w-0 rounded-md border border-input bg-transparent px-3 placeholder:text-muted-foreground @lg:w-40 @7xl:w-64" />
           {action}
         </div>
+        {notice}
         {children ?? (
           <ul>
             {links.map((link) => {

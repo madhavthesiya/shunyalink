@@ -64,7 +64,7 @@ test("the home page's dashboard works: search, open a link, see its state in wor
   await page.getByLabel("Search your links").fill("notes");
   await page.getByRole("button", { name: /^DBMS notes/ }).click();
   const panel = page.getByRole("region", { name: "DBMS notes" });
-  await expect(panel.getByText("Safe", { exact: true })).toBeVisible();
+  await expect(panel.getByText("No issues", { exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Details" }).click();
   await expect(panel.getByText("Needed to open it")).toBeVisible();
 });
@@ -76,7 +76,7 @@ test("the timeline can be moved with the keyboard, to the day before the link tu
   await expect(guard.getByText("Blocked", { exact: true })).toBeVisible();
   await day.press("ArrowLeft");
   await expect(day).toHaveAttribute("aria-valuetext", "14 Oct");
-  await expect(guard.getByText("Safe", { exact: true })).toBeVisible();
+  await expect(guard.getByText("No issues", { exact: true })).toBeVisible();
 });
 
 test("shortening a link from the home page", async ({ page }) => {

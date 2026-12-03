@@ -13,7 +13,8 @@ describe("linkState", () => {
   });
 
   it("never calls an unfinished check safe", () => {
-    expect(linkState({ securityState: "REVIEW" })).toBe("checking");
+    expect(linkState({ securityState: "REVIEW" })).toBe("review");
+    expect(linkState({ securityState: "PENDING" })).toBe("checking");
     expect(linkState({ securityState: "UNKNOWN" })).toBe("delayed");
   });
 });

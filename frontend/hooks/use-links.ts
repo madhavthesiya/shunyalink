@@ -1,19 +1,21 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, type Schema } from "@/lib/api";
+import { api, ApiError, type Schema } from "@/lib/api";
 import { linkState, type LinkData } from "@/lib/links";
 
 type Page = Schema<"PageUrlStatsResponse">;
+type Security = Schema<"LinkSecurity">;
+const securityUrl = (shortId: string) => `/api/v1/url/${encodeURIComponent(shortId)}/security`;
 const UNDO_MS = 6000;
 const bioKey = ["bio-links"];
 
 const isChecking = (links: LinkData[] = []) => links.some((link) => linkState(link) === "checking");
 
 /** One page of the owner's links. It refreshes by itself, sooner while a check is running, and not while the tab is hidden. */
-export function useLinks(search: string, page: number) {
+export function useLinks(search: string, page: number, blocked = false) {
   return useQuery({
-    queryKey: ["links", search, page],
-    queryFn: ({ signal }) => api<Page>(`/api/v1/url/my-links?${new URLSearchParams({ page: `${page}`, size: "20", search })}`, { auth: true, signal }),
+    queryKey: ["links", search, page, blocked],
+    queryFn: ({ signal }) => api<Page>(`/api/v1/url/my-links?${new URLSearchParams({ page: `${page}`, size: "20", search, blocked: `${blocked}` })}`, { auth: true, signal }),
     placeholderData: keepPreviousData, // the old list stays while the new one loads, instead of flashing
     refetchInterval: ({ state }) => (isChecking(state.data?.content) ? 5_000 : 30_000),
   });
@@ -25,6 +27,30 @@ export function useLink(shortId = "", range: "7d" | "30d" | "all" = "30d") {
     queryKey: ["link", shortId, range],
     queryFn: ({ signal }) => api<LinkData>(`/api/v1/url/stats/${encodeURIComponent(shortId)}?range=${range}`, { auth: true, signal }),
     enabled: shortId !== "",
+  });
+}
+
+/** What the safety checks found. While one runs, it asks again until it's done, then the link's state changes everywhere. */
+export function useSecurity(shortId = "") {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: ["security", shortId],
+    queryFn: async ({ signal }) => {
+      const security = await api<Security>(securityUrl(shortId), { auth: true, signal });
+      patch(client, shortId, { securityState: security.state });
+      return security;
+    },
+    enabled: shortId !== "",
+    refetchInterval: ({ state }) => state.data?.checking && 3_000,
+  });
+}
+
+export function useCheckNow() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (shortId: string) => api<Security>(`${securityUrl(shortId)}/recheck`, { method: "POST", auth: true }),
+    onSuccess: (security, shortId) => client.setQueryData(["security", shortId], security),
+    onError: (error) => toast.error(error instanceof ApiError && error.status === 429 ? "That's enough checks for today. Try again tomorrow." : error.message),
   });
 }
 
