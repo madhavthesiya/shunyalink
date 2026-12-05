@@ -23,6 +23,7 @@ import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(RedirectController.class)
@@ -181,6 +182,18 @@ class RedirectControllerTest {
 
         verifyNoInteractions(urlRepository);
         verify(analyticsService).recordClick(eq(42L), eq("abc123"), any(), eq(BROWSER_UA), any());
+    }
+
+    @Test
+    void aHeadRequest_looksWithoutVisiting_soItIsNotAClick() throws Exception {
+        cached("abc123", "https://google.com", false, "");
+
+        mockMvc.perform(head("/abc123").header("User-Agent", BROWSER_UA))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", "https://google.com"));
+
+        verifyNoInteractions(urlRepository);
+        verify(analyticsService, never()).recordClick(anyLong(), any(), any(), any(), any());
     }
 
     @Test

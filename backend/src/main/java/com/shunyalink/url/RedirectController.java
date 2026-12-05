@@ -120,7 +120,9 @@ public class RedirectController {
 
         // Record Analytics with IP (Only for non-password links here)
         // Password links are recorded in UrlController.resolvePassword instead
-        analyticsService.recordClick(link.id(), shortId, clientIpResolver.resolve(request), request.getHeader("User-Agent"), request.getHeader("Referer"));
+        if (!request.getMethod().equals("HEAD")) { // a link checker looking where it leads, our own included
+            analyticsService.recordClick(link.id(), shortId, clientIpResolver.resolve(request), request.getHeader("User-Agent"), request.getHeader("Referer"));
+        }
 
         // No password -> Proceed with normal redirect (Fix #3: use longUrl directly, no redundant getLongUrl call)
         return ResponseEntity.status(HttpStatus.FOUND)

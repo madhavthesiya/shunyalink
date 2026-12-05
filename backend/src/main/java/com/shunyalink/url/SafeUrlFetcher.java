@@ -3,6 +3,7 @@ package com.shunyalink.url;
 import com.shunyalink.util.InternalAddresses;
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpHead;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -27,6 +28,12 @@ import java.nio.charset.Charset;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 
@@ -46,6 +53,7 @@ import java.util.function.Predicate;
 public class SafeUrlFetcher {
 
     static final int MAX_REDIRECTS = 3;
+    private static final int MAX_LANDING_REDIRECTS = 6;
     static final int MAX_BODY_BYTES = 512 * 1024;
     private static final String USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -92,14 +100,59 @@ public class SafeUrlFetcher {
         throw new IOException("Too many redirects (max " + MAX_REDIRECTS + ")");
     }
 
+    /**
+     * Where a visitor of this URL ends up, after its redirects; empty if that can't be told (the site is down, loops, or leads
+     * somewhere internal). Asks with HEAD, so the page is never opened: opening can confirm, unsubscribe or use up a one-time link.
+     */
+    public Optional<String> landing(String url) {
+        return landing(url, Duration.ofSeconds(10));
+    }
+
+    /** The limit covers the whole chain. Socket timeouts restart with every byte, so a server that drips its answer could hold us forever. */
+    Optional<String> landing(String url, Duration limit) {
+        FutureTask<String> task = new FutureTask<>(() -> follow(url));
+        Thread.ofVirtual().start(task);
+        try {
+            return Optional.ofNullable(task.get(limit.toMillis(), TimeUnit.MILLISECONDS));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException unknown) {
+            // not an answer, so not a change either
+        } finally {
+            task.cancel(true); // interrupting a virtual thread closes the socket it's waiting on
+        }
+        return Optional.empty();
+    }
+
+    private String follow(String url) throws IOException {
+        URI current = validate(url);
+        try (CloseableHttpClient client = newClient(3_000)) {
+            for (int hop = 0; hop <= MAX_LANDING_REDIRECTS; hop++) {
+                HttpHead head = new HttpHead(current);
+                head.setHeader(HttpHeaders.USER_AGENT, USER_AGENT);
+                String redirect = client.execute(head, SafeUrlFetcher::redirect);
+                if (redirect == null) {
+                    return current.toString();
+                }
+                current = validate(resolveRedirect(current, redirect));
+            }
+        }
+        return null;
+    }
+
+    private static String redirect(ClassicHttpResponse response) {
+        Header location = response.getFirstHeader(HttpHeaders.LOCATION);
+        return response.getCode() >= 300 && response.getCode() < 400 && location != null ? location.getValue() : null;
+    }
+
     /** One response: either a redirect target to validate next, or the parsed page. */
     private record Hop(String redirect, Document document) { }
 
     private static Hop readHop(URI requested, ClassicHttpResponse response) throws IOException {
         int status = response.getCode();
-        Header location = response.getFirstHeader(HttpHeaders.LOCATION);
-        if (status >= 300 && status < 400 && location != null) {
-            return new Hop(location.getValue(), null);
+        String redirect = redirect(response);
+        if (redirect != null) {
+            return new Hop(redirect, null);
         }
         if (status >= 400) {
             throw new IOException("HTTP " + status + " from " + requested.getHost());

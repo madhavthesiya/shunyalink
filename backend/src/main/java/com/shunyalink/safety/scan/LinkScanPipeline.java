@@ -8,18 +8,22 @@ import com.shunyalink.safety.job.ScanStage;
 import com.shunyalink.safety.job.ScanVerdict;
 import com.shunyalink.safety.scan.PolicyV1.AiOpinion;
 import com.shunyalink.safety.scan.PolicyV1.Reputation;
+import com.shunyalink.url.SafeUrlFetcher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * What a scan job does (plan PR 5): gather the evidence, then let {@link PolicyV1} decide.
+ * <p>If the page sends visitors to another site, the evidence is about that site too: it's where they end up.
  * <ol>
  *   <li>Google Safe Browsing. If it can't be asked, the job fails and is retried; after the last attempt the link is
  *       UNKNOWN, never allowed (ADR 0031).</li>
@@ -45,17 +49,19 @@ public class LinkScanPipeline implements ScanStage {
     private final UrlShapeSignals shape;
     private final LlmIntegrationService ai;
     private final PolicyV1 policy;
+    private final SafeUrlFetcher fetcher;
     private final AiMode aiMode;
     private final Clock clock;
 
     @Autowired
     public LinkScanPipeline(SafeBrowsingClient safeBrowsing, UrlShapeSignals shape, LlmIntegrationService ai,
-                            PolicyV1 policy, @Value("${app.linkguard.ai.mode:ALL}") AiMode aiMode) {
-        this(safeBrowsing, shape, ai, policy, aiMode, Clock.systemUTC());
+                            PolicyV1 policy, SafeUrlFetcher fetcher, @Value("${app.linkguard.ai.mode:ALL}") AiMode aiMode) {
+        this(safeBrowsing, shape, ai, policy, fetcher, aiMode, Clock.systemUTC());
     }
 
     LinkScanPipeline(SafeBrowsingClient safeBrowsing, UrlShapeSignals shape, LlmIntegrationService ai,
-                     PolicyV1 policy, AiMode aiMode, Clock clock) {
+                     PolicyV1 policy, SafeUrlFetcher fetcher, AiMode aiMode, Clock clock) {
+        this.fetcher = fetcher;
         this.safeBrowsing = safeBrowsing;
         this.shape = shape;
         this.ai = ai;
@@ -66,12 +72,20 @@ public class LinkScanPipeline implements ScanStage {
 
     @Override
     public ScanVerdict scan(Target target) {
+        Optional<String> elsewhere = fetcher.landing(target.url())
+                .filter(landing -> !UrlShapeSignals.site(landing).equals(UrlShapeSignals.site(target.url())));
         Reputation reputation = reputation(safeBrowsing.check(target.url()));
+        if (elsewhere.isPresent() && reputation != Reputation.MATCH && reputation != Reputation.UNAVAILABLE) {
+            reputation = reputation(safeBrowsing.check(elsewhere.get()));
+        }
         if (reputation == Reputation.UNAVAILABLE) {
             throw new ScanFailedException("SAFE_BROWSING_UNAVAILABLE", "Safe Browsing couldn't be asked");
         }
-        List<UrlSignal> signals = shape.of(target.url());
-        AiOpinion opinion = askAi(target.url(), reputation, signals);
+        Map<String, UrlSignal> byCode = new LinkedHashMap<>(); // one fact about both addresses counts once
+        Stream.concat(shape.of(target.url()).stream(), elsewhere.stream().flatMap(landing -> shape.of(landing).stream()))
+                .forEach(signal -> byCode.putIfAbsent(signal.code(), signal));
+        List<UrlSignal> signals = List.copyOf(byCode.values());
+        AiOpinion opinion = askAi(elsewhere.orElse(target.url()), reputation, signals);
         PolicyV1.Decision decision = policy.decide(new PolicyV1.Evidence(reputation, signals, opinion));
 
         Map<String, Object> items = new LinkedHashMap<>();
@@ -81,9 +95,13 @@ public class LinkScanPipeline implements ScanStage {
         }
         signals.forEach(signal -> items.put(signal.evidenceId(),
                 Map.of("strength", signal.strength().name(), "facts", signal.facts())));
+        List<String> reasons = new ArrayList<>(decision.reasonCodes());
+        if (elsewhere.isPresent()) {
+            reasons.add("SENDS_ELSEWHERE"); // for the owner; plenty of fine pages do, so the policy doesn't weigh it
+        }
         Map<String, Object> evidence = Map.of("items", items, "rule", decision.rule(), "cites", decision.cites());
 
-        return new ScanVerdict(decision.state(), PolicyV1.VERSION, riskBand(decision.state()), decision.reasonCodes(),
+        return new ScanVerdict(decision.state(), PolicyV1.VERSION, riskBand(decision.state()), reasons,
                 evidence, opinion != AiOpinion.NOT_ASKED, opinion == AiOpinion.NOT_ASKED ? "safe_browsing" : "safe_browsing+llm",
                 clock.instant(), decision.state() == SecurityState.ALLOWED ? PolicyV1.ALLOWED_FOR : null);
     }

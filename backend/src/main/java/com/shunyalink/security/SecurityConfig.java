@@ -45,6 +45,7 @@ public class SecurityConfig {
                         // Public endpoints
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/{shortId}").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/{shortId}").permitAll() // link checkers, which would call it broken
                         .requestMatchers(HttpMethod.POST, "/api/v1/url/shorten").permitAll()
                         // Only the aggregate landing-page counters are public; per-link stats are owner-only
                         .requestMatchers(HttpMethod.GET, "/api/v1/url/stats/public").permitAll()
