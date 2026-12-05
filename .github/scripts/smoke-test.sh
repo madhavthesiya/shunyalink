@@ -4,7 +4,7 @@
 #   smoke-test.sh <base-url> <expected-commit> <short-id>
 #
 # 1. Waits until <base-url>/actuator/info reports <expected-commit>. A healthy response alone is not
-#    enough: until Azure switches containers, the OLD build keeps answering and would pass.
+#    enough: until the host switches containers, the OLD build keeps answering and would pass.
 # 2. Checks /actuator/health reports UP overall, retrying for up to SMOKE_HEALTH_SECONDS (default 60).
 # 3. Checks that /<short-id>, a real link, still answers 302 with a Location. This exercises routing,
 #    PostgreSQL or the Redis cache, and the redirect itself.

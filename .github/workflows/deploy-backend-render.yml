@@ -1,0 +1,196 @@
+# Builds, scans and publishes the backend image to GitHub's registry (GHCR), deploys it to Render, proves the new
+# build is serving (smoke test), and rolls back to the previous deploy if it isn't. See docs/adr/0045 and 0006.
+#
+# - Called by CI (ci.yml) on main, only after the backend tests pass. While PRODUCTION_PAUSED is true, CI calls it
+#   with deploy=false: the image is still built, scanned and published, so there is always one to create the Render
+#   service from or to roll back to, but nothing is deployed.
+# - Run by hand (Actions → Deploy backend → Run workflow) with `image_tag` = an earlier commit SHA to redeploy that
+#   already-published image, e.g. a manual rollback. Nothing is rebuilt.
+name: Deploy backend
+
+on:
+  workflow_call:
+    inputs:
+      image_tag:
+        description: Existing image tag (full commit SHA) to redeploy instead of building
+        type: string
+        required: false
+        default: ""
+      deploy:
+        description: Deploy the image after publishing it (false while production is paused)
+        type: boolean
+        required: false
+        default: true
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Existing image tag (full commit SHA in main history) to redeploy. Select main.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write # publishes the image to GHCR
+
+concurrency:
+  # One deployment at a time, never cancelled halfway
+  group: deploy-backend-production
+  cancel-in-progress: false
+
+env:
+  IMAGE_REPOSITORY: ghcr.io/madhavthesiya/shunyalink-backend
+  # The public address the smoke test checks. Set the repository variable BACKEND_URL to the onrender.com address
+  # until sl.madhavv.me points at Render.
+  PUBLIC_URL: ${{ vars.BACKEND_URL || 'https://sl.madhavv.me' }}
+  # A real short link that must keep redirecting. Override with the repository variable SMOKE_SHORT_ID.
+  SMOKE_SHORT_ID: ${{ vars.SMOKE_SHORT_ID || 'ce' }}
+
+jobs:
+  deploy:
+    name: Build, scan, publish, deploy & verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: backend-production
+      url: ${{ vars.BACKEND_URL || 'https://sl.madhavv.me' }}/actuator/info
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Validate deployment source
+        env:
+          REQUESTED_TAG: ${{ inputs.image_tag }}
+          DEPLOY_EVENT: ${{ github.event_name }}
+          DEPLOY_REF: ${{ github.ref }}
+          DEPLOY_SHA: ${{ github.sha }}
+        run: bash .github/scripts/validate-deploy-inputs.sh "$DEPLOY_EVENT" "$DEPLOY_REF" "$REQUESTED_TAG" "$DEPLOY_SHA"
+
+      - name: Choose the image to deploy
+        id: target
+        env:
+          REQUESTED_TAG: ${{ inputs.image_tag }}
+          # A manual run always deploys; CI passes deploy=false while production is paused
+          DEPLOY: ${{ github.event_name == 'workflow_dispatch' || inputs.deploy }}
+        run: |
+          if [ -n "$REQUESTED_TAG" ]; then
+            [[ "$REQUESTED_TAG" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::image_tag must be a full 40-character commit SHA"; exit 1; }
+            tag=$REQUESTED_TAG build=false
+          else
+            tag=$GITHUB_SHA build=true
+          fi
+          {
+            echo "tag=$tag"
+            echo "build=$build"
+            echo "image=$IMAGE_REPOSITORY:$tag"
+            echo "deploy=$DEPLOY"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        if: steps.target.outputs.build == 'true'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build the image
+        if: steps.target.outputs.build == 'true'
+        working-directory: backend
+        env:
+          IMAGE: ${{ steps.target.outputs.image }}
+        run: docker build -f Dockerfile.backend --build-arg APP_COMMIT="$GITHUB_SHA" -t "$IMAGE" .
+
+      # Gate: fixable CRITICAL vulnerabilities block the release. HIGH ones are reported, not blocking.
+      # The same script already gated the pull request; this run covers the exact image being pushed,
+      # with that day's vulnerability database.
+      - name: Scan the image (Trivy)
+        if: steps.target.outputs.build == 'true'
+        env:
+          IMAGE: ${{ steps.target.outputs.image }}
+        run: bash .github/scripts/scan-image.sh "$IMAGE"
+
+      # The commit tag is what deploys and rollbacks use; "main" is only where the Render service starts (render.yaml)
+      - name: Publish the image
+        if: steps.target.outputs.build == 'true'
+        env:
+          IMAGE: ${{ steps.target.outputs.image }}
+        run: |
+          docker push "$IMAGE"
+          docker tag "$IMAGE" "$IMAGE_REPOSITORY:main"
+          docker push "$IMAGE_REPOSITORY:main"
+
+      # Best effort: without it the deploy still runs, it just cannot roll back automatically
+      - name: Record the deploy serving traffic now (rollback target)
+        id: previous
+        if: steps.target.outputs.deploy == 'true'
+        continue-on-error: true
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: |
+          read -r deploy image < <(bash .github/scripts/render-deploy.sh live) || true
+          echo "Currently serving: ${image:-unknown} (deploy ${deploy:-unknown})"
+          if [ -n "${deploy:-}" ]; then
+            { echo "deploy=$deploy"; echo "image=${image:-unknown}"; } >> "$GITHUB_OUTPUT"
+            tag=${image##*:}
+            if [[ "$tag" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "::warning::No live deploy found on Render; automatic rollback is unavailable for this run"
+          fi
+
+      - name: Deploy to Render
+        id: deploy
+        if: steps.target.outputs.deploy == 'true'
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          IMAGE: ${{ steps.target.outputs.image }}
+        run: bash .github/scripts/render-deploy.sh deploy "$IMAGE"
+
+      - name: Smoke test the new build
+        id: smoke
+        if: steps.target.outputs.deploy == 'true'
+        env:
+          EXPECTED_COMMIT: ${{ steps.target.outputs.tag }}
+        run: .github/scripts/smoke-test.sh "$PUBLIC_URL" "$EXPECTED_COMMIT" "$SMOKE_SHORT_ID"
+
+      - name: Roll back to the previous deploy
+        id: rollback
+        if: ${{ !cancelled() && steps.previous.outputs.image != '' && (steps.deploy.outcome == 'failure' || steps.smoke.outcome == 'failure') }}
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          PREVIOUS_DEPLOY: ${{ steps.previous.outputs.deploy }}
+        run: bash .github/scripts/render-deploy.sh rollback "$PREVIOUS_DEPLOY"
+
+      # A previous image that doesn't publish its commit can't be verified this way; check /actuator/health by hand
+      - name: Verify the rollback
+        if: failure() && steps.rollback.outcome == 'success' && steps.previous.outputs.tag != ''
+        env:
+          PREVIOUS_COMMIT: ${{ steps.previous.outputs.tag }}
+        run: .github/scripts/smoke-test.sh "$PUBLIC_URL" "$PREVIOUS_COMMIT" "$SMOKE_SHORT_ID"
+
+      - name: Summary
+        if: always()
+        env:
+          IMAGE: ${{ steps.target.outputs.image }}
+          DEPLOY: ${{ steps.target.outputs.deploy }}
+          PREVIOUS: ${{ steps.previous.outputs.image }}
+          SMOKE: ${{ steps.smoke.outcome }}
+          ROLLBACK: ${{ steps.rollback.outcome }}
+        run: |
+          {
+            echo "### Backend deployment"
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Image | \`${IMAGE:-none}\` |"
+            if [ "$DEPLOY" = true ]; then
+              echo "| Previously serving | \`${PREVIOUS:-unknown}\` |"
+              echo "| Smoke test | ${SMOKE:-not run} |"
+              echo "| Rollback | ${ROLLBACK:-not needed} |"
+            else
+              echo "| Deployed | no: production is paused (PRODUCTION_PAUSED), the image is only published |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

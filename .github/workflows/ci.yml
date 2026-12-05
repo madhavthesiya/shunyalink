@@ -2,10 +2,10 @@
 # - Pull requests: branch protection requires the checks listed in repository settings. A pull request
 #   that changes what the backend image is built from also builds that image and scans it with the
 #   deploy's gate, so a vulnerable dependency is caught before merge, not at deploy time.
-# - main: the same checks, then the backend is deployed, but only once its tests have passed and only
-#   if something the backend is built from changed (a deploy restarts the single backend instance).
-#   The repository variable PRODUCTION_PAUSED=true stops these automatic deploys while production is
-#   deliberately off (ADR 0006).
+# - main: the same checks, then the backend image is published and deployed to Render, but only once its
+#   tests have passed and only if something the backend is built from changed (a deploy restarts the single
+#   backend instance). The repository variable PRODUCTION_PAUSED=true stops the deploy while production is
+#   deliberately off; the image is still published (ADR 0006, ADR 0045).
 #
 # Third-party actions are pinned to full commit SHAs (tags can be moved; see docs/adr/0007).
 name: CI
@@ -130,6 +130,10 @@ jobs:
       - name: Test the deploy smoke test
         run: bash .github/scripts/test-smoke-test.sh
 
+      # It decides whether a deploy counts as live or is rolled back, so each way a deploy can end is tested
+      - name: Test the Render deploy script
+        run: bash .github/scripts/test-render-deploy.sh
+
   dependency-review:
     name: Dependencies · review
     if: github.event_name == 'pull_request'
@@ -164,7 +168,7 @@ jobs:
           fi
           # Captured first: piping git into `grep -q` can end in SIGPIPE, which pipefail turns into "no match"
           changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-          if grep -qE '^(backend/|\.github/workflows/(ci|deploy-backend-azure)\.yml$|\.github/scripts/|\.github/trivy-exceptions\.yaml$)' <<< "$changed"; then
+          if grep -qE '^(backend/|\.github/workflows/(ci|deploy-backend-render)\.yml$|\.github/scripts/|\.github/trivy-exceptions\.yaml$)' <<< "$changed"; then
             echo "backend=true" >> "$GITHUB_OUTPUT"
           else
             echo "backend=false" >> "$GITHUB_OUTPUT"
@@ -193,12 +197,23 @@ jobs:
       - name: Scan the image (Trivy)
         run: bash .github/scripts/scan-image.sh shunyalink-backend:pr
 
+      - name: The image doesn't run as root
+        run: |
+          uid=$(docker run --rm --entrypoint id shunyalink-backend:pr -u)
+          echo "The backend runs as user id $uid"
+          [ "$uid" != 0 ] || { echo "::error::The backend image runs as root"; exit 1; }
+
   deploy-backend:
     name: Deploy backend
     needs: [backend, changes]
-    # PRODUCTION_PAUSED stops automatic deploys only; a manual run of the deploy workflow still works
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.backend == 'true' && vars.PRODUCTION_PAUSED != 'true'
-    uses: ./.github/workflows/deploy-backend-azure.yml
+    # Always publishes the image; PRODUCTION_PAUSED stops only the deploy. A manual run of the deploy workflow still works.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.backend == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy-backend-render.yml
+    with:
+      deploy: ${{ vars.PRODUCTION_PAUSED != 'true' }}
     secrets: inherit
 
   # A skipped deploy must be visible: this job says the commit was tested but not deployed, and why

@@ -1,7 +1,8 @@
 # ADR 0006: Deploys are gated on CI, verified by a smoke test, and rolled back automatically
 
-- **Status:** Accepted (2026-11-03)
-- **Code:** `.github/workflows/ci.yml`, `.github/workflows/deploy-backend-azure.yml`, `.github/scripts/smoke-test.sh`
+- **Status:** Accepted (2026-11-03). Since 6 Dec 2026 the same gates deploy to Render instead of Azure (ADR 0045).
+- **Code:** `.github/workflows/ci.yml`, `.github/workflows/deploy-backend-render.yml` (was `deploy-backend-azure.yml`),
+  `.github/scripts/smoke-test.sh`
 
 ## Context
 

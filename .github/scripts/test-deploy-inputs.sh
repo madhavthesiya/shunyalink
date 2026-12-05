@@ -41,7 +41,7 @@ echo 'Deployment input validation: 11 cases passed'
 
 # Keep the mock rehearsal tied to the expression used by the real deployment.
 workflow_dir="$script_dir/../workflows"
-real_condition=$(grep -F 'if: ${{ !cancelled() && steps.previous.outputs.image' "$workflow_dir/deploy-backend-azure.yml" | sed 's/^[[:space:]]*//')
+real_condition=$(grep -F 'if: ${{ !cancelled() && steps.previous.outputs.image' "$workflow_dir/deploy-backend-render.yml" | sed 's/^[[:space:]]*//')
 test -n "$real_condition"
 count=0
 while IFS= read -r condition; do

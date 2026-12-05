@@ -5,7 +5,7 @@
 # A scanner error also exits non-zero: an error is never a clean result.
 #
 # One script, so the gate cannot drift between its users: the pre-merge scan (ci.yml), the deploy
-# (deploy-backend-azure.yml) and the monthly review (docs/monthly-maintenance.md) read the pin from here.
+# (deploy-backend-render.yml) and the monthly review (docs/monthly-maintenance.md) read the pin from here.
 #
 # Usage: scan-image.sh IMAGE
 set -euo pipefail
