@@ -37,7 +37,9 @@ export function BioPage({ profile }: { profile: Schema<"ProfileResponse"> }) {
           </ul>
         </main>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the preview must not prefetch it */}
-        <a href="/" className="mt-auto flex items-center gap-2.5 self-start py-2 @3xl:self-end @3xl:justify-self-start underline-offset-4 hover:underline @3xl:col-span-2"><Mark className="size-6" /> Made with ShunyaLink</a>
+        <footer className="mt-auto self-start @3xl:self-end @3xl:col-span-2">
+          <a href="/" className="flex items-center gap-2.5 py-2 underline-offset-4 hover:underline"><Mark className="size-6" /> Made with ShunyaLink</a>
+        </footer>
       </div>
     </div>
   );

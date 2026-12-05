@@ -15,7 +15,7 @@ export default function InsightsPage() {
   const [range, setRange] = useState<(typeof RANGES)[number][0]>("30d");
   const { data: link, isPending, error, refetch } = useLink(shortId, range);
 
-  const back = <Link href={`/dashboard?link=${shortId}`} className="underline underline-offset-4">Back to the link</Link>;
+  const back = <Link href={`/dashboard?link=${shortId}`} className="inline-flex items-center underline underline-offset-4">Back to the link</Link>;
   if (error) return <div role="alert" className="flex flex-col items-start gap-4 p-8"><p>{error.message}</p><Button variant="outline" onClick={() => refetch()}>Load it again</Button>{back}</div>;
 
   const series = link?.timeSeries ?? {};

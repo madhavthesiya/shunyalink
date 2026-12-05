@@ -157,6 +157,24 @@
   }
 }
 
+/*
+ * On a touch screen every control is at least 44 px, so a thumb finds it; with a mouse the approved sizes stay.
+ * min-height wins over a fixed height. In the base layer with no specificity, so a component that sets its own
+ * minimum (the chart's day bars, min-w-0) keeps it. Switches stay switch-shaped: their whole row is the target.
+ * Inline links in text are left alone: min-height doesn't apply to them.
+ */
+@layer base {
+  @media (pointer: coarse) {
+    :where(a[href], button:not([role="switch"]), select, [role="button"], [role="tab"],
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"])) {
+      min-height: 44px;
+    }
+    :where(a[href], button:not([role="switch"]), [role="button"], [role="tab"]) {
+      min-width: 44px;
+    }
+  }
+}
+
 /* One focus style everywhere. Unlayered, so it also wins over components that set outline-none. */
 :focus-visible {
   outline: 3px solid var(--focus, var(--ink));

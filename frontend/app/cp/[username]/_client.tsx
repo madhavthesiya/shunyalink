@@ -46,26 +46,26 @@ export default function CpProfilePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <main className="min-h-screen flex items-center justify-center">
         <Loader2 className="w-10 h-10 animate-spin text-primary" />
-      </div>
+      </main>
     );
   }
 
   if (error || !profile) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center text-center p-4">
+      <main className="min-h-screen flex flex-col items-center justify-center text-center p-4">
         <UserX className="w-16 h-16 text-muted-foreground mb-4" />
         <h1 className="text-2xl font-bold">Profile Not Found</h1>
         <p className="text-muted-foreground mt-2">
           The user @{username} hasn&apos;t claimed this page yet.
         </p>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="bg-background min-h-screen relative">
+    <main className="bg-background min-h-screen relative">
       <div className="absolute top-4 right-4 z-50">
         <ThemeToggle />
       </div>
@@ -99,6 +99,6 @@ export default function CpProfilePage() {
           Back to Bio
         </Link>
       </div>
-    </div>
+    </main>
   );
 }
