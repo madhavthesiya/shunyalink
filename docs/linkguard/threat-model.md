@@ -28,7 +28,7 @@ Each one names its mitigation and the plan PR that delivers it. The paths and cl
 
 | # | Threat | Today | Mitigation | Plan PR |
 |---|---|---|---|---|
-| T1 | **Bait and switch:** a URL is clean at creation and turns malicious later | Mostly covered: Safe Browsing is asked again every 6 hours, and the owner is emailed (ADR 0042) | Following where the page redirects | 3, 9 |
+| T1 | **Bait and switch:** a URL is clean at creation and turns malicious later | Mostly covered: every 6 hours Google is asked about the address and where its page redirects; a new site gets a full check; the owner is emailed (ADR 0042, 0043). Script redirects and cloaking are not seen | Following script redirects | 3, 9 |
 | T2 | **Known-bad link created** | Mitigated: Safe Browsing runs before the insert; **since PR 5** URL-shape signals (brand lookalikes, IP hosts, the `@` trick, mixed scripts) hold a new link for review at creation (ADR 0035) | Kept; policy v1 adds URL-shape signals | 5 |
 | T3 | **A stale cache entry serves a blocked link** (a fill races the block, or an eviction is lost) | **Mitigated** by PR 6: a cached copy is re-checked after a minute, so a lost eviction can't last longer (ADR 0038) | Version-fenced cache writes (Lua compare-and-set), an allow lease, and the outbox writing the new state | 6 |
 | T4 | **A side path leaks the destination**: previews, password unlock, profile, email, QR | **Mitigated** by PR 6: one gate decides for every path, tested under every state (`EnforcementIntegrationTest`) | A parity suite over every path × every new state | 6 |

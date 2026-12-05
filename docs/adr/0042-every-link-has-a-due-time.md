@@ -14,7 +14,7 @@ Owners weren't told at all, and a link whose first check never finished was neve
 | Option | For | Against |
 |---|---|---|
 | Keep the nightly job | Simple | Missed while the server sleeps; up to a day late |
-| A due time per link, with tiers (new, popular, quiet) | Fewer checks | Nothing to save: 500 links cost one free request |
+| A due time per link, with tiers (new, popular, quiet) | Fewer checks | Nothing to save: 500 links cost one free request (250 since ADR 0043) |
 | **A due time per link, every 6 hours for all** | Catches up after any outage; one number to explain | A few small writes per link each day |
 
 For the emails:
@@ -40,5 +40,5 @@ For the emails:
 
 - A listed page is blocked about 6 hours after Google lists it at the latest, if the server is awake. A sleeping server checks when it wakes.
 - The owner sees when a link was last looked up. Routine looks add no rows to its history.
-- Where a link's page redirects isn't followed yet. That is the next step for detecting change.
+- Where a link's page redirects is followed since ADR 0043.
 - An email that can't be delivered is dropped after a day.
