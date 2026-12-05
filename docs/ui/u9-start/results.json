@@ -1,0 +1,422 @@
+{
+  "label": "u9-start",
+  "date": "2026-12-05T17:42:46.210Z",
+  "routes": {
+    "home": {
+      "path": "/",
+      "axe": {
+        "light": {
+          "byImpact": {
+            "moderate": 3
+          },
+          "rules": [
+            {
+              "id": "region",
+              "impact": "moderate",
+              "nodes": 3,
+              "help": "All page content should be contained by landmarks"
+            }
+          ]
+        },
+        "dark": {
+          "byImpact": {
+            "moderate": 3
+          },
+          "rules": [
+            {
+              "id": "region",
+              "impact": "moderate",
+              "nodes": 3,
+              "help": "All page content should be contained by landmarks"
+            }
+          ]
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "login": {
+      "path": "/login",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "register": {
+      "path": "/register",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "forgot-password": {
+      "path": "/forgot-password",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "reset-password": {
+      "path": "/reset-password?token=example",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "dashboard": {
+      "path": "/dashboard",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "insights": {
+      "path": "/dashboard/insights/NOxdFTm",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "bio-profile": {
+      "path": "/demo",
+      "axe": {
+        "light": {
+          "byImpact": {
+            "moderate": 1
+          },
+          "rules": [
+            {
+              "id": "region",
+              "impact": "moderate",
+              "nodes": 1,
+              "help": "All page content should be contained by landmarks"
+            }
+          ]
+        },
+        "dark": {
+          "byImpact": {
+            "moderate": 1
+          },
+          "rules": [
+            {
+              "id": "region",
+              "impact": "moderate",
+              "nodes": 1,
+              "help": "All page content should be contained by landmarks"
+            }
+          ]
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "cp-portfolio": {
+      "path": "/cp/demo",
+      "axe": {
+        "light": {
+          "byImpact": {
+            "moderate": 14
+          },
+          "rules": [
+            {
+              "id": "region",
+              "impact": "moderate",
+              "nodes": 14,
+              "help": "All page content should be contained by landmarks"
+            }
+          ]
+        },
+        "dark": {
+          "byImpact": {
+            "moderate": 14
+          },
+          "rules": [
+            {
+              "id": "region",
+              "impact": "moderate",
+              "nodes": 14,
+              "help": "All page content should be contained by landmarks"
+            }
+          ]
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "password-page": {
+      "path": "/p/FNdkggO",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "blocked-page": {
+      "path": "/blocked/NnvkL8A",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "not-found": {
+      "path": "/this-page-does-not-exist-xyz",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "bio-editor": {
+      "path": "/dashboard/bio",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    },
+    "account": {
+      "path": "/dashboard/account",
+      "axe": {
+        "light": {
+          "byImpact": {},
+          "rules": []
+        },
+        "dark": {
+          "byImpact": {},
+          "rules": []
+        }
+      },
+      "horizontalScroll360": false
+    }
+  },
+  "lighthouse": {
+    "home": {
+      "median": {
+        "performance": 60,
+        "accessibility": 97,
+        "bestPractices": 96,
+        "seo": 100,
+        "lcpMs": 4006,
+        "tbtMs": 1221,
+        "cls": 0
+      },
+      "runs": [
+        {
+          "performance": 55,
+          "accessibility": 97,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 4419,
+          "tbtMs": 1914,
+          "cls": 0
+        },
+        {
+          "performance": 60,
+          "accessibility": 97,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 4006,
+          "tbtMs": 1221,
+          "cls": 0
+        },
+        {
+          "performance": 69,
+          "accessibility": 97,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 3669,
+          "tbtMs": 801,
+          "cls": 0
+        }
+      ]
+    },
+    "bio-profile": {
+      "median": {
+        "performance": 79,
+        "accessibility": 100,
+        "bestPractices": 96,
+        "seo": 100,
+        "lcpMs": 3066,
+        "tbtMs": 854,
+        "cls": 0
+      },
+      "runs": [
+        {
+          "performance": 70,
+          "accessibility": 100,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 3446,
+          "tbtMs": 946,
+          "cls": 0
+        },
+        {
+          "performance": 79,
+          "accessibility": 100,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 2194,
+          "tbtMs": 854,
+          "cls": 0
+        },
+        {
+          "performance": 82,
+          "accessibility": 100,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 3066,
+          "tbtMs": 469,
+          "cls": 0
+        }
+      ]
+    },
+    "password-page": {
+      "median": {
+        "performance": 73,
+        "accessibility": 100,
+        "bestPractices": 96,
+        "seo": 100,
+        "lcpMs": 3284,
+        "tbtMs": 852,
+        "cls": 0
+      },
+      "runs": [
+        {
+          "performance": 75,
+          "accessibility": 100,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 3284,
+          "tbtMs": 723,
+          "cls": 0
+        },
+        {
+          "performance": 73,
+          "accessibility": 100,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 3234,
+          "tbtMs": 852,
+          "cls": 0
+        },
+        {
+          "performance": 64,
+          "accessibility": 100,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 3755,
+          "tbtMs": 1373,
+          "cls": 0
+        }
+      ]
+    },
+    "login": {
+      "median": {
+        "performance": 69,
+        "accessibility": 100,
+        "bestPractices": 96,
+        "seo": 100,
+        "lcpMs": 3452,
+        "tbtMs": 1023,
+        "cls": 0.032
+      },
+      "runs": [
+        {
+          "performance": 69,
+          "accessibility": 100,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 3452,
+          "tbtMs": 1023,
+          "cls": 0.032
+        },
+        {
+          "performance": 86,
+          "accessibility": 100,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 2124,
+          "tbtMs": 519,
+          "cls": 0.032
+        },
+        {
+          "performance": 62,
+          "accessibility": 100,
+          "bestPractices": 96,
+          "seo": 100,
+          "lcpMs": 3776,
+          "tbtMs": 1891,
+          "cls": 0.032
+        }
+      ]
+    }
+  },
+  "clientJs": {
+    "files": 28,
+    "kb": 1443
+  }
+}
