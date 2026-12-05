@@ -470,6 +470,7 @@ public class DbUrlService implements UrlService {
         if (response != null) {
             response.setStatus(entity.getStatus());
             response.setSecurityState(entity.getSecurityState());
+            response.setLastCheckedAt(entity.getLastAssessedAt());
         }
         return response;
     }
@@ -529,40 +530,13 @@ public class DbUrlService implements UrlService {
 
 
     @Override
-    public List<UrlStatsResponse> getBioLinks(Long userId) {
-        // A public page: a link visitors can't open is not listed (its owner still sees it, marked, in the dashboard)
-        List<UrlEntity> entities = urlRepository.findByUserIdAndShowOnBioTrueOrderByOrderIndexAscCreatedAtDesc(userId)
-                .stream()
-                .filter(link -> gate.decide(link.getStatus(), link.getSecurityState()) == VisitorGate.Visit.OPEN).toList();
-        if (durableAnalyticsReader != null) {
-            return List.copyOf(durableAnalyticsReader.summaries(entities).values());
-        }
-        return entities.stream().map(entity -> {
-            long dbClicks = entity.getClickCount();
-            long redisClicks = 0;
-            Object redisClicksObj = redisTemplate.opsForHash().get("analytics:click_counts", entity.getShortId());
-            if (redisClicksObj != null) {
-                redisClicks = Long.parseLong(redisClicksObj.toString());
-            }
-            long totalClicks = dbClicks + redisClicks;
-            return new UrlStatsResponse(
-                    entity.getShortId(),
-                    entity.getLongUrl(),
-                    totalClicks,
-                    entity.getLastAccessedTime(),
-                    entity.getCreatedAt(),
-                    entity.isShowOnBio(),
-                    entity.getTitle(),
-                    entity.getPassword() != null,
-                    new HashMap<>(),
-                    new HashMap<>(),
-                    new HashMap<>(),
-                    new HashMap<>(),
-                    entity.getOrderIndex(),
-                    entity.getCategory(),
-                    entity.getTags()
-            );
-        }).toList();
+    public List<PublicBioLink> getPublicBioLinks(Long userId) {
+        // A public page: a link visitors can't open is not listed (its owner still sees it, marked, in the dashboard).
+        // No click counts: the public page doesn't show them, so it doesn't pay to work them out.
+        return urlRepository.findByUserIdAndShowOnBioTrueOrderByOrderIndexAscCreatedAtDesc(userId).stream()
+                .filter(link -> gate.decide(link.getStatus(), link.getSecurityState()) == VisitorGate.Visit.OPEN)
+                .map(PublicBioLink::of)
+                .toList();
     }
 
     @Override

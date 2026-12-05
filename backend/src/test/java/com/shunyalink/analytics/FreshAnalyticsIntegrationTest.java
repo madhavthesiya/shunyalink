@@ -69,7 +69,6 @@ class FreshAnalyticsIntegrationTest extends BaseIntegrationTest {
     private void assertAllCounts(long expected) {
         assertThat(service.getStats(alias, owner, 0).getClickCount()).isEqualTo(expected);
         assertThat(service.getMyLinks(owner, null, false, PageRequest.of(0, 10)).getContent().getFirst().getClickCount()).isEqualTo(expected);
-        assertThat(concrete.getBioLinks(owner).getFirst().getClickCount()).isEqualTo(expected);
         assertThat(controller.getPublicStats().totalClicks()).isEqualTo(expected);
         String csv = exporter.exportToCsv(List.of(links.findById(urlId).orElseThrow()));
         assertThat(csv.split("\n")[1].split(",")[2]).isEqualTo("\"" + expected + "\"");

@@ -63,7 +63,7 @@ class EnforcementIntegrationTest extends BaseIntegrationTest {
         assertThat(unlocked.getResponse().getStatus()).as("the right password").isEqualTo(open ? 200 : 403);
         assertThat(unlocked.getResponse().getContentAsString()).matches(json -> json.contains("destination.example") == open);
 
-        assertThat(urls.getBioLinks(owner)).as("bio page").hasSize(open ? 2 : 0);
+        assertThat(urls.getPublicBioLinks(owner)).as("bio page").hasSize(open ? 2 : 0);
     }
 
     private String location(String path, String userAgent) throws Exception {

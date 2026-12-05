@@ -35,6 +35,10 @@ public class UrlStatsResponse {
     private com.shunyalink.safety.SecurityState securityState = com.shunyalink.safety.SecurityState.LEGACY;
     public com.shunyalink.safety.SecurityState getSecurityState() { return securityState; }
     public void setSecurityState(com.shunyalink.safety.SecurityState state) { securityState = state; }
+    /** For the owner: when LinkGuard last checked the destination, whatever it found. Null if it never has. */
+    private Instant lastCheckedAt;
+    public Instant getLastCheckedAt() { return lastCheckedAt; }
+    public void setLastCheckedAt(Instant at) { lastCheckedAt = at; }
     public void setCollectedTotals(long clicks, Instant last) { clickCount = clicks; lastAccessedTime = last; }
 
     public Long getBotClicks() { return botClicks; }

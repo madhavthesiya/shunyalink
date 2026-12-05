@@ -11,6 +11,7 @@ import { useDebounced } from "@/hooks/use-debounced";
 import { useBioLinks, useProfile } from "@/hooks/use-links";
 import { useSubmit } from "@/hooks/use-submit";
 import { api, type Schema } from "@/lib/api";
+import { asPublic } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 type Profile = Schema<"ProfileResponse">;
@@ -126,7 +127,7 @@ function Editor({ saved }: { saved: Profile }) {
       <div className="mt-12 @5xl:sticky @5xl:top-8 @5xl:mt-0 @5xl:self-start">
         <p className="mb-2 text-muted-foreground">What visitors see</p>
         <div inert className="h-[40rem] overflow-hidden rounded-xl border *:min-h-[40rem]">
-          <BioPage profile={{ ...profile, links: visible }} />
+          <BioPage profile={{ ...profile, links: visible.map(asPublic) }} />
         </div>
       </div>
     </div>

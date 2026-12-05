@@ -1,7 +1,8 @@
 # ADR 0029: Public responses are allowlists
 
-- **Status:** Accepted (found while preparing roadmap item 3.4c)
-- **Code:** `auth/PublicBioLink`, `auth/ProfileService.publicProfile`, `PublicProfileIntegrationTest`
+- **Status:** Accepted (found while preparing roadmap item 3.4c). Amended by [ADR 0047](0047-public-bio-links-show-site-and-check.md): public links also
+  show the site (host only, never for a password link) and when a check last found them fine.
+- **Code:** `url/PublicBioLink` (in `auth/` until ADR 0047), `auth/ProfileService.publicProfile`, `PublicProfileIntegrationTest`
 
 ## Context
 

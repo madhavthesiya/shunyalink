@@ -785,7 +785,10 @@ export interface components {
         };
         PublicBioLink: {
             category?: string;
+            /** Format: date-time */
+            checkedAt?: string;
             shortId?: string;
+            site?: string;
             title?: string;
         };
         PublicStats: {
@@ -869,6 +872,8 @@ export interface components {
             };
             /** Format: date-time */
             lastAccessedTime?: string;
+            /** Format: date-time */
+            lastCheckedAt?: string;
             longUrl?: string;
             /** Format: int32 */
             orderIndex?: number;

@@ -1530,7 +1530,14 @@
           "category" : {
             "type" : "string"
           },
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "shortId" : {
+            "type" : "string"
+          },
+          "site" : {
             "type" : "string"
           },
           "title" : {
@@ -1797,6 +1804,10 @@
             }
           },
           "lastAccessedTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastCheckedAt" : {
             "type" : "string",
             "format" : "date-time"
           },

@@ -1,7 +1,7 @@
 package com.shunyalink.auth;
 
 import com.shunyalink.url.UrlService;
-import com.shunyalink.url.UrlStatsResponse;
+import com.shunyalink.url.PublicBioLink;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -32,22 +32,18 @@ class ProfileServiceTest {
     void aPublicProfile_neverShowsTheEmailOrVerificationStatus_andCarriesTheBioLinks() {
         ProfileResponse full = new ProfileResponse("madhav", "Madhav", "me@example.com", true, "bio", "#fff",
                 "PROGRAMMER", "gh", "lc", "cf", "cc", "ac", "https://img.example/p.png", null);
-        UrlStatsResponse link = mock(UrlStatsResponse.class);
-        when(link.getShortId()).thenReturn("gh");
-        when(link.getTitle()).thenReturn("My GitHub");
-        when(link.getCategory()).thenReturn("CODE");
+        PublicBioLink link = new PublicBioLink("gh", "My GitHub", "CODE", "github.com", null);
         when(authService.getProfile("madhav")).thenReturn(full);
         when(users.findByUsername("madhav")).thenReturn(Optional.of(user(7L)));
-        when(urlService.getBioLinks(7L)).thenReturn(List.of(link));
+        when(urlService.getPublicBioLinks(7L)).thenReturn(List.of(link));
 
         ProfileResponse publicView = profiles.publicProfile("madhav");
 
         assertThat(publicView.getEmail()).isNull();
         assertThat(publicView.isEmailVerified()).isFalse();
         assertThat(publicView.getName()).isEqualTo("Madhav");
-        // Only what the bio page shows: never the destination (getLongUrl is not even read)
-        assertThat(publicView.getLinks()).containsExactly(new PublicBioLink("gh", "My GitHub", "CODE"));
-        verify(link, never()).getLongUrl();
+        // Only what the bio page shows (PublicBioLink decides what that is; DbUrlServiceTest checks it)
+        assertThat(publicView.getLinks()).containsExactly(link);
     }
 
     @Test

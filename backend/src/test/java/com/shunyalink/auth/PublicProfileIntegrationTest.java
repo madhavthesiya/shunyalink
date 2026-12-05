@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * A public bio page lists links by their short URL, which is where a password or a block is enforced. The public
  * profile API must therefore never carry a link's destination: it would bypass the password. Its links carry only
- * what the bio page shows.
+ * what the bio page shows: for a link with no password, the site it goes to, never the path (ADR 0047).
  */
 @AutoConfigureMockMvc
 class PublicProfileIntegrationTest extends BaseIntegrationTest {
@@ -64,5 +64,19 @@ class PublicProfileIntegrationTest extends BaseIntegrationTest {
 
         assertThat(body).doesNotContain(destination).doesNotContain("private.example");
         assertThat(body).doesNotContain("longUrl");
+    }
+
+    @Test
+    void aLinkWithNoPassword_showsTheSiteItGoesTo_butNeverThePath() throws Exception {
+        jdbc.update("INSERT INTO urls (short_id, long_url, is_custom, click_count, user_id, show_on_bio, title, created_at) "
+                + "VALUES (?, 'https://www.open.example/drafts/salary-notes?id=42', true, 0, ?, true, 'Open page', CURRENT_TIMESTAMP)",
+                shortId + "-open", owner);
+
+        String body = http.perform(get("/api/v1/profile/" + username))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.links[?(@.title == 'Open page')].site").value("open.example"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("salary-notes").doesNotContain("id=42");
     }
 }

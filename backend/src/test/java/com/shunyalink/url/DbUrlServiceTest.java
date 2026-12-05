@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -222,7 +223,43 @@ class DbUrlServiceTest {
         when(urlRepository.findByUserIdAndShowOnBioTrueOrderByOrderIndexAscCreatedAtDesc(7L))
                 .thenReturn(List.of(fine, blocked));
 
-        assertThat(dbUrlService.getBioLinks(7L)).extracting(UrlStatsResponse::getShortId).containsExactly("fine");
+        assertThat(dbUrlService.getPublicBioLinks(7L)).extracting(PublicBioLink::shortId).containsExactly("fine");
+    }
+
+    @Test
+    void aPublicBioLink_showsOnlyItsSite_neverThePath_andNothingForAPasswordLink() {
+        UrlEntity open = bioLink("gh", "https://WWW.GitHub.com/aarav/private-repo?token=secret#top");
+        UrlEntity locked = bioLink("notes", "https://notes.example/mine");
+        locked.setPassword("$2a$10$someHash");
+        UrlEntity odd = bioLink("odd", "not a url at all");
+        when(urlRepository.findByUserIdAndShowOnBioTrueOrderByOrderIndexAscCreatedAtDesc(7L)).thenReturn(List.of(open, locked, odd));
+
+        assertThat(dbUrlService.getPublicBioLinks(7L)).extracting(PublicBioLink::shortId, PublicBioLink::site)
+                .containsExactly(tuple("gh", "github.com"), tuple("notes", null), tuple("odd", null));
+    }
+
+    @Test
+    void aPublicBioLink_saysWhenItWasChecked_onlyIfThatCheckFoundItFine() {
+        UrlEntity fine = bioLink("fine", "https://fine.example");
+        fine.assessAtCreation(com.shunyalink.safety.SecurityState.ALLOWED, Duration.ofDays(1));
+        UrlEntity pending = bioLink("pending", "https://pending.example");
+        pending.assessAtCreation(com.shunyalink.safety.SecurityState.PENDING, Duration.ofDays(1));
+        UrlEntity old = bioLink("old", "https://old.example");
+        when(urlRepository.findByUserIdAndShowOnBioTrueOrderByOrderIndexAscCreatedAtDesc(7L)).thenReturn(List.of(fine, pending, old));
+
+        List<PublicBioLink> links = dbUrlService.getPublicBioLinks(7L);
+
+        assertThat(links.get(0).checkedAt()).isEqualTo(fine.getLastAssessedAt()).isNotNull();
+        assertThat(links.get(1).checkedAt()).as("assessed, but not found fine (yet)").isNull();
+        assertThat(links.get(2).checkedAt()).as("never assessed").isNull();
+    }
+
+    private static UrlEntity bioLink(String shortId, String destination) {
+        UrlEntity link = new UrlEntity();
+        link.setShortId(shortId);
+        link.setLongUrl(destination);
+        link.setTitle(shortId);
+        return link;
     }
 
     @Test
@@ -558,6 +595,19 @@ class DbUrlServiceTest {
 
         assertEquals("abc123", stats.getShortId());
         assertEquals(15L, stats.getClickCount()); // 10 DB + 5 Redis
+    }
+
+    @Test
+    void theOwner_seesWhenALinkWasLastChecked_whateverTheCheckFound() {
+        UrlEntity entity = new UrlEntity();
+        entity.setShortId("abc123");
+        entity.setLongUrl("https://google.com");
+        entity.assessAtCreation(com.shunyalink.safety.SecurityState.PENDING, Duration.ofDays(1));
+        when(urlRepository.findByShortIdAndUserId("abc123", 7L)).thenReturn(Optional.of(entity));
+
+        UrlStatsResponse stats = dbUrlService.getStats("abc123", 7L, 0L);
+
+        assertThat(stats.getLastCheckedAt()).isEqualTo(entity.getLastAssessedAt()).isNotNull();
     }
 
     @Test
