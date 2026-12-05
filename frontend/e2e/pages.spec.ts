@@ -12,6 +12,8 @@ const pages = [
   { name: "account page", path: "/dashboard/account", shows: "Email me when a link is blocked", loggedIn: true },
   { name: "a link's numbers", path: "/dashboard/insights/Kx9Qa2m", shows: "Came from", loggedIn: true },
   { name: "bio profile", path: "/@demo", shows: "Links I use every day." },
+  { name: "coding profile", path: "/cp/@coder", shows: "258 points from Candidate Master" },
+  { name: "coding profile with no accounts", path: "/cp/@demo", shows: "No coding accounts yet" },
   { name: "password page", path: "/p/Pd3Lw8t", shows: "This link needs a password" },
   { name: "blocked page", path: "/blocked/Zr5Bn1c", shows: "This link is blocked" },
   { name: "being checked page", path: "/checking/Zr5Bn1c", shows: "We're checking this link" },
@@ -141,4 +143,34 @@ test("someone with an account isn't asked to sign up", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Get started" })).toHaveCount(0);
   await page.getByRole("link", { name: "Open your dashboard" }).first().click();
   await expect(page).toHaveURL("/dashboard");
+});
+
+test("the coding profile's climb shows each contest, by pointer and by keyboard", async ({ page }) => {
+  await open(page, "/cp/@coder");
+  const climb = page.getByRole("group", { name: /Codeforces rating, 24 contests/ });
+  await climb.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("status")).toContainText("1642");
+  await expect(page.getByRole("status")).toContainText("Codeforces Round 923");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("status")).toContainText("1631");
+  await expect(page.getByRole("status")).toContainText("−59");
+  await climb.hover({ position: { x: 5, y: 100 } });
+  await expect(page.getByRole("status")).toContainText("first contest");
+});
+
+test("the coding profile shows real numbers only, says who didn't answer, and roasts on request", async ({ page }) => {
+  await open(page, "/cp/@coder");
+  const codechef = page.getByRole("row", { name: /CodeChef/ });
+  await expect(codechef).not.toContainText("N/A");
+  await expect(page.getByText("CodeChef didn't answer this time")).toBeVisible();
+  await expect(page.getByText("GitHub: 38 public repositories, 112 followers.")).toBeVisible();
+  await page.getByRole("button", { name: "Roast my profile" }).click();
+  await expect(page.getByText("still scared of Div. 1")).toBeVisible();
+  await page.getByRole("link", { name: "Back to the bio page" }).click();
+  await expect(page).toHaveURL("/@coder");
+});
+
+test("a coding profile for a name nobody has is a real 404", async ({ page }) => {
+  expect((await open(page, "/cp/@nobody-here"))?.status()).toBe(404);
 });

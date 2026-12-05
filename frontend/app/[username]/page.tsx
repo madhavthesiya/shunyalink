@@ -1,25 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { SERVER_API_URL, SITE_URL } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
 import { BioPage } from "@/components/bio/bio-page";
 import { Wordmark } from "@/components/brand/wordmark";
-import type { Schema } from "@/lib/api";
+import { serverGet, type Schema } from "@/lib/api";
 
 type Props = { params: Promise<{ username: string }> };
 
 const withoutAt = (username: string) => decodeURIComponent(username).replace(/^@/, "");
 
 /** "missing" only when the API says nobody has this name; null when it can't be asked. Once per request (cache). */
-const fetchProfile = cache(async (username: string) => {
-  try {
-    const res = await fetch(`${SERVER_API_URL}/api/v1/profile/${encodeURIComponent(username)}`, { cache: "no-store" });
-    if (res.status === 404) return "missing" as const;
-    return res.ok ? ((await res.json()) as Schema<"ProfileResponse">) : null;
-  } catch {
-    return null;
-  }
-});
+const fetchProfile = cache((username: string) =>
+  serverGet<Schema<"ProfileResponse">>(`/api/v1/profile/${encodeURIComponent(username)}`, { cache: "no-store" }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;

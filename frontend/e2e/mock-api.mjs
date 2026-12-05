@@ -12,6 +12,19 @@ const links = [
   link("Zr5Bn1c", "Old campaign", "https://example.com/old-campaign", { status: "FLAGGED", securityState: "BLOCKED", clickCount: 0, showOnBio: false }),
 ];
 
+// A coding profile: 24 Codeforces contests, a month apart, from 1180 to 1642 (best 1718)
+const RATINGS = [1180, 1236, 1301, 1265, 1342, 1388, 1410, 1376, 1442, 1489, 1455, 1521, 1567, 1540, 1598, 1626, 1588, 1651, 1702, 1718, 1664, 1690, 1631, 1642];
+const ratingHistory = RATINGS.map((newRating, i) => ({
+  contestName: `Codeforces Round ${900 + i} (Div. 2)`, ratingUpdateTimeSeconds: 1736000000 + i * 2592000, oldRating: i ? RATINGS[i - 1] : 0, newRating,
+}));
+const portfolio = {
+  codeforces: { rating: 1642, maxRating: 1718, rank: "expert", totalSolved: 612, ratingHistory },
+  leetcode: { totalSolved: 412, easySolved: 180, mediumSolved: 196, hardSolved: 36, rating: 1876, maxRating: 1876, badgeName: "Knight", globalRanking: 48210 },
+  codechef: { rating: "N/A", stars: "—", totalSolved: 0 },
+  github: { publicRepos: 38, followers: 112 },
+  unavailablePlatforms: ["codechef"],
+};
+
 const routes = {
   "GET /actuator/health": { status: "UP" },
   "GET /api/v1/url/stats/public": { totalLinks: 1284, totalUsers: 37, totalClicks: 9120 },
@@ -21,6 +34,10 @@ const routes = {
   "PUT /api/v1/url/Kx9Qa2m/bio-visibility": {},
   "PUT /api/v1/url/reorder": {},
   "POST /api/v1/profile/settings": {},
+  "GET /api/v1/profile/coder": { username: "coder", name: "Aarav Mehta", themeColor: "#0d3b2e", links: [], codeforcesUsername: "aarav", leetcodeUsername: "aarav", codeChefHandle: "aarav", githubUsername: "aarav" },
+  "GET /api/v1/portfolio/coder": portfolio,
+  "GET /api/v1/portfolio/coder/roast": { roast: "612 problems solved and still scared of Div. 1." },
+  "GET /api/v1/portfolio/demo": { totalGloballySolved: 0, unavailablePlatforms: [] },
   "GET /api/v1/profile/username-check": { available: true },
   "POST /api/v1/url/shorten": { shortId: "Kx9Qa2m", shortUrl: "https://sl.example/Kx9Qa2m", longUrl: "https://example.com" },
   "POST /api/v1/auth/login": { token: "test-token", email: "demo@example.com", name: "Demo User" },

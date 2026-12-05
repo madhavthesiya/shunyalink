@@ -1,82 +1,86 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache, Suspense } from "react";
+import { CpBand, CpLoading, CpPage } from "@/components/cp/cp-page";
+import { Wordmark } from "@/components/brand/wordmark";
+import { serverGet, type Schema } from "@/lib/api";
+import type { Portfolio } from "@/lib/cp";
 import { SITE_URL } from "@/lib/site";
-import CpProfilePage from "./_client";
-
-const SERVER_API = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 
 type Props = { params: Promise<{ username: string }> };
 
-async function fetchProfile(username: string) {
-  try {
-    const res = await fetch(`${SERVER_API}/api/v1/profile/${username}`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
+const withoutAt = (username: string) => decodeURIComponent(username).replace(/^@/, "");
+
+/** "missing" only when the API says nobody has this name; null when it can't be asked. Once per request (cache). */
+const fetchProfile = cache((username: string) =>
+  serverGet<Schema<"ProfileResponse">>(`/api/v1/profile/${encodeURIComponent(username)}`, { cache: "no-store" }));
+
+/**
+ * Kept for 5 minutes per person. The backend caches each platform for longer anyway, and all of this server's
+ * requests share one rate limit there, so asking once per person per 5 minutes keeps busy pages from using it up.
+ */
+async function fetchPortfolio(username: string): Promise<Portfolio | null> {
+  const portfolio = await serverGet<Portfolio>(`/api/v1/portfolio/${encodeURIComponent(username)}`, { next: { revalidate: 300 } });
+  return portfolio === "missing" ? null : portfolio;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;
-  const cleanUsername = username.startsWith("%40")
-    ? username.slice(3)
-    : username.startsWith("@") ? username.slice(1) : username;
+  const profile = await fetchProfile(withoutAt(username));
+  if (!profile || profile === "missing") return { title: "Coding profile not found | ShunyaLink" };
 
-  const profile = await fetchProfile(cleanUsername);
-
-  if (!profile) {
-    return {
-      title: "CP Profile Not Found | ShunyaLink",
-      description: "This competitive programming profile doesn't exist. Build your own on ShunyaLink!",
-    };
-  }
-
-  const displayName = profile.name || cleanUsername;
-
-  // Dynamically describe CP platforms the user has connected
-  const platforms: string[] = [];
-  if (profile.leetcodeUsername) platforms.push("LeetCode");
-  if (profile.codeforcesUsername) platforms.push("Codeforces");
-  if (profile.codeChefHandle) platforms.push("CodeChef");
-  if (profile.atCoderHandle) platforms.push("AtCoder");
-  if (profile.githubUsername) platforms.push("GitHub");
-
-  const platformStr = platforms.length > 0
-    ? `Solves on ${platforms.join(", ")}. `
-    : "";
-
-  const description = `${platformStr}Check out ${displayName}'s CP profile on ShunyaLink. Build your own for free!`;
-  const ogImage = profile.profilePictureUrl || `${SITE_URL}/logo-social.png`;
+  const name = profile.name || profile.username;
+  const platforms = [
+    profile.codeforcesUsername && "Codeforces",
+    profile.leetcodeUsername && "LeetCode",
+    profile.codeChefHandle && "CodeChef",
+    profile.atCoderHandle && "AtCoder",
+    profile.githubUsername && "GitHub",
+  ].filter(Boolean);
+  const description = platforms.length
+    ? `${name}'s ratings and solved problems on ${platforms.join(", ")}.`
+    : `${name}'s coding profile on ShunyaLink.`;
+  const image = profile.profilePictureUrl || `${SITE_URL}/logo-social.png`;
 
   return {
-    title: `${displayName} — CP Profile | ShunyaLink`,
+    title: `${name}, coding profile | ShunyaLink`,
     description,
     openGraph: {
-      title: `${displayName} — CP Profile | ShunyaLink`,
+      title: `${name}, coding profile`,
       description,
-      url: `${SITE_URL}/cp/@${cleanUsername}`,
+      url: `${SITE_URL}/cp/@${profile.username}`,
       siteName: "ShunyaLink",
-      images: [
-        {
-          url: ogImage,
-          width: 400,
-          height: 400,
-          alt: `${displayName}'s competitive programming profile`,
-        },
-      ],
+      images: [{ url: image, width: 400, height: 400, alt: "" }],
       type: "profile",
     },
-    twitter: {
-      card: "summary",
-      title: `${displayName} — CP Profile | ShunyaLink`,
-      description,
-      images: [ogImage],
-    },
+    twitter: { card: "summary", title: `${name}, coding profile`, description, images: [image] },
   };
 }
 
-export default function Page() {
-  return <CpProfilePage />;
+async function Numbers({ profile, username }: { profile: Schema<"ProfileResponse">; username: string }) {
+  return <CpPage profile={profile} username={username} portfolio={await fetchPortfolio(username)} />;
+}
+
+export default async function Page({ params }: Props) {
+  const { username } = await params;
+  const name = withoutAt(username);
+  const profile = await fetchProfile(name);
+  if (profile === "missing") notFound();
+  if (!profile) {
+    return (
+      <main className="flex min-h-screen flex-col items-start justify-center gap-6 px-6 sm:px-16">
+        <Wordmark />
+        <h1 className="display text-5xl">This page isn&apos;t loading</h1>
+        <p className="text-lg">The problem is on our side. Try again in a minute.</p>
+      </main>
+    );
+  }
+  // The band with the name shows at once; the numbers, which take a few seconds to gather, stream in after it
+  return (
+    <div className="min-h-dvh">
+      <Suspense fallback={<CpBand profile={profile} username={profile.username ?? name}><CpLoading /></CpBand>}>
+        <Numbers profile={profile} username={profile.username ?? name} />
+      </Suspense>
+    </div>
+  );
 }
