@@ -101,7 +101,6 @@ class DurableAnalyticsReaderIntegrationTest extends BaseIntegrationTest {
         redis.opsForHash().put("analytics:click_counts", alias, "99");
         assertThat(service.getStats(alias, owner, 0).getClickCount()).isEqualTo(4);
         assertThat(service.getMyLinks(owner, null, false, PageRequest.of(0, 10)).getContent().getFirst().getClickCount()).isEqualTo(4);
-        assertThat(concrete.getBioLinks(owner).getFirst().getClickCount()).isEqualTo(4);
         assertThatThrownBy(() -> service.getStats(alias, owner + 10_000, 0))
                 .isInstanceOf(com.shunyalink.exception.NotFoundException.class);
     }

@@ -1,5 +1,7 @@
 package com.shunyalink.auth;
 
+import com.shunyalink.url.PublicBioLink;
+
 import java.util.List;
 
 public class ProfileResponse {
