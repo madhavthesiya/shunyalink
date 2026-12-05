@@ -11,6 +11,7 @@ const REASONS: Record<string, string> = {
   USERINFO_IN_URL: "Its address is written to hide where it really goes.",
   DEEP_SUBDOMAINS: "Its address has unusually many parts.",
   SHORTENER_DESTINATION: "It leads to another short link.",
+  SENDS_ELSEWHERE: "It sends visitors on to another site.",
   CREDENTIAL_WORDS: "Its address has words that fake login pages use.",
   SAFE_BROWSING_CLEAR: "Google doesn't list it as dangerous.",
   AI_CLEAR: "The AI check found nothing.",
