@@ -9,6 +9,7 @@ import com.shunyalink.safety.job.ScanStage;
 import com.shunyalink.safety.job.ScanTrigger;
 import com.shunyalink.safety.job.ScanVerdict;
 import com.shunyalink.safety.scan.LinkScanPipeline.AiMode;
+import com.shunyalink.url.SafeUrlFetcher;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -35,9 +36,10 @@ class LinkScanPipelineTest {
 
     private final SafeBrowsingClient safeBrowsing = mock(SafeBrowsingClient.class);
     private final LlmIntegrationService ai = mock(LlmIntegrationService.class);
+    private final SafeUrlFetcher fetcher = mock(SafeUrlFetcher.class);
 
     private LinkScanPipeline pipeline(AiMode mode) {
-        return new LinkScanPipeline(safeBrowsing, new UrlShapeSignals(), ai, new PolicyV1(SecurityState.BLOCKED), mode,
+        return new LinkScanPipeline(safeBrowsing, new UrlShapeSignals(), ai, new PolicyV1(SecurityState.BLOCKED), fetcher, mode,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -130,6 +132,55 @@ class LinkScanPipelineTest {
         assertThat(ambiguous.scan(target(CLEAN)).aiUsed()).isFalse();
         verify(ai, never()).phishingVerdict(CLEAN);
         assertThat(ambiguous.scan(target(LOOKALIKE)).decision()).isEqualTo(SecurityState.BLOCKED); // AI flag, transitional
+    }
+
+    // ─── where the page sends visitors ───
+
+    @Test
+    void aCleanAddress_thatSendsVisitorsToAListedPage_isBlocked() {
+        when(fetcher.landing(CLEAN)).thenReturn(Optional.of("https://landing.example/x"));
+        when(safeBrowsing.check(CLEAN)).thenReturn(Verdict.CLEAR);
+        when(safeBrowsing.check("https://landing.example/x")).thenReturn(Verdict.UNSAFE);
+
+        ScanVerdict verdict = pipeline(AiMode.ALL).scan(target(CLEAN));
+
+        assertThat(verdict.decision()).isEqualTo(SecurityState.BLOCKED);
+        assertThat(verdict.reasonCodes()).containsExactly("SAFE_BROWSING_MATCH", "SENDS_ELSEWHERE");
+    }
+
+    @Test
+    void theAddressAndTheAi_areJudgedByWhereVisitorsEndUp() {
+        when(fetcher.landing(CLEAN)).thenReturn(Optional.of(LOOKALIKE));
+        when(safeBrowsing.check(anyString())).thenReturn(Verdict.CLEAR);
+        when(ai.phishingVerdict(LOOKALIKE)).thenReturn(Optional.of(false));
+
+        ScanVerdict verdict = pipeline(AiMode.ALL).scan(target(CLEAN));
+
+        assertThat(verdict.decision()).isEqualTo(SecurityState.REVIEW);
+        assertThat(verdict.reasonCodes()).contains("BRAND_LOOKALIKE");
+        assertThat(verdict.evidence().toString()).doesNotContain("paypa1");
+        verify(ai, never()).phishingVerdict(CLEAN);
+    }
+
+    @Test
+    void anotherPageOfTheSameSite_needsNoSecondLook() {
+        when(fetcher.landing(CLEAN)).thenReturn(Optional.of("https://www.example.com/en/recipes"));
+        when(safeBrowsing.check(CLEAN)).thenReturn(Verdict.CLEAR);
+
+        assertThat(pipeline(AiMode.OFF).scan(target(CLEAN)).reasonCodes()).doesNotContain("SENDS_ELSEWHERE");
+        verify(safeBrowsing, never()).check("https://www.example.com/en/recipes");
+    }
+
+    /** Two weak signals make a link REVIEW. A fact true of both addresses is still one fact. */
+    @Test
+    void aFactTrueOfBothAddresses_countsOnce() {
+        String address = "https://example.com/login";
+        when(fetcher.landing(address)).thenReturn(Optional.of("https://accounts.example.org/login"));
+        when(safeBrowsing.check(anyString())).thenReturn(Verdict.CLEAR);
+
+        ScanVerdict verdict = pipeline(AiMode.OFF).scan(target(address));
+
+        assertThat(verdict.decision()).isEqualTo(SecurityState.ALLOWED);
     }
 
     @Test

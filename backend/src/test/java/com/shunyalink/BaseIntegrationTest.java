@@ -52,6 +52,10 @@ public abstract class BaseIntegrationTest {
     @MockitoBean
     protected com.shunyalink.safety.SafeBrowsingClient safeBrowsing;
 
+    /** Following a link's redirects visits third-party sites; by default the mock can't tell where they lead. */
+    @MockitoBean
+    protected com.shunyalink.url.SafeUrlFetcher urlFetcher;
+
     @Autowired
     private com.shunyalink.safety.job.ScanJobRepository scanJobs;
 

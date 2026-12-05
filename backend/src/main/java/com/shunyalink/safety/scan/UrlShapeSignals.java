@@ -120,10 +120,25 @@ public class UrlShapeSignals {
             signals.add(signal("DEEP_SUBDOMAINS", Strength.WEAK, Map.of("depth", subdomains.size())));
         }
         if (SHORTENERS.contains(registrable)) {
-            // The real destination is hidden behind a second hop that we don't follow
+            // The real destination is behind a second hop, which its owner can change at any time
             signals.add(signal("SHORTENER_DESTINATION", Strength.WEAK, Map.of()));
         }
         return List.copyOf(signals);
+    }
+
+    /** The site a URL belongs to: the part of its host that someone registered, e.g. example.co.in. Empty if it has none. */
+    public static String site(String url) {
+        Matcher m = AUTHORITY.matcher(url == null ? "" : url.strip());
+        if (!m.find()) {
+            return "";
+        }
+        String host = hostOf(m.group(1).substring(m.group(1).lastIndexOf('@') + 1));
+        try {
+            InternetDomainName domain = InternetDomainName.from(IDN.toASCII(host, IDN.ALLOW_UNASSIGNED).toLowerCase(Locale.ROOT));
+            return domain.isUnderPublicSuffix() ? domain.topPrivateDomain().toString() : domain.toString();
+        } catch (IllegalArgumentException noDomain) {
+            return host; // an IP address
+        }
     }
 
     // ─── individual checks ───

@@ -82,12 +82,19 @@ class SafeUrlFetcherTest {
     private SafeUrlFetcher fetcher;
     private String base;
     private final AtomicInteger pageHits = new AtomicInteger();
+    private final java.util.List<String> methods = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     @BeforeEach
     void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/page", exchange -> {
             pageHits.incrementAndGet();
+            methods.add(exchange.getRequestMethod());
+            if (exchange.getRequestMethod().equals("HEAD")) {
+                exchange.sendResponseHeaders(200, -1);
+                exchange.close();
+                return;
+            }
             byte[] body = "<html><head><title>Hello</title></head></html>".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
             exchange.sendResponseHeaders(200, body.length);
@@ -111,6 +118,65 @@ class SafeUrlFetcherTest {
         // Test policy: only the loopback test server itself is exempt, and any port is allowed
         fetcher = new SafeUrlFetcher(a -> InternalAddresses.isInternal(a) && !a.isLoopbackAddress(),
                 port -> true, SafeUrlFetcherTest::fakeResolve);
+    }
+
+    /** Never opens the page: opening can confirm, unsubscribe or use up a one-time link. */
+    @Test
+    void landing_followsToTheEnd_withoutOpeningThePage() {
+        assertThat(fetcher.landing(base + "/to-page")).contains(base + "/page");
+        assertThat(methods).containsExactly("HEAD");
+    }
+
+    /** Socket timeouts restart with every byte. Without a limit on the whole chain, this server would hold a scan worker forever. */
+    @Test
+    void landing_givesUpOnAServerThatDripsItsAnswer() throws Exception {
+        try (java.net.ServerSocket dripping = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            Thread server = Thread.ofVirtual().start(() -> {
+                try (var socket = dripping.accept()) {
+                    socket.getOutputStream().write("HTTP/1.1 200 OK\r\nX: ".getBytes(StandardCharsets.US_ASCII));
+                    while (true) {
+                        socket.getOutputStream().write('a');
+                        Thread.sleep(50);
+                    }
+                } catch (IOException | InterruptedException closed) {
+                    // the fetcher hung up
+                }
+            });
+            var answer = java.util.concurrent.CompletableFuture.supplyAsync(() -> fetcher.landing(
+                    "http://127.0.0.1:" + dripping.getLocalPort() + "/", java.time.Duration.ofSeconds(1)));
+            assertThat(answer.get(5, java.util.concurrent.TimeUnit.SECONDS)).isEmpty();
+            assertThat(server.join(java.time.Duration.ofSeconds(5))).as("the connection was closed, not left open").isTrue();
+        }
+    }
+
+    @Test
+    void landing_isUnknown_forInternalTargets_loops_andDeadHosts() {
+        assertThat(fetcher.landing(base + "/to-metadata")).isEmpty();
+        assertThat(fetcher.landing(base + "/to-private")).isEmpty();
+        assertThat(fetcher.landing(base + "/loop")).isEmpty();
+        assertThat(fetcher.landing("http://nowhere.example/")).isEmpty();
+    }
+
+    /** Every hop is checked like the first. Internal addresses are also refused when connecting, but ports and schemes only here. */
+    @Test
+    void landing_checksEveryHop_notOnlyTheFirst() throws Exception {
+        HttpServer other = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        other.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        other.start();
+        try {
+            String elsewhere = "http://127.0.0.1:" + other.getAddress().getPort() + "/";
+            redirect("/to-other-port", elsewhere);
+            SafeUrlFetcher onlyThisPort = new SafeUrlFetcher(a -> InternalAddresses.isInternal(a) && !a.isLoopbackAddress(),
+                    port -> port == server.getAddress().getPort(), SafeUrlFetcherTest::fakeResolve);
+
+            assertThat(fetcher.landing(base + "/to-other-port")).as("reachable when the port is allowed").contains(elsewhere);
+            assertThat(onlyThisPort.landing(base + "/to-other-port")).isEmpty();
+        } finally {
+            other.stop(0);
+        }
     }
 
     private void redirect(String path, String location) {

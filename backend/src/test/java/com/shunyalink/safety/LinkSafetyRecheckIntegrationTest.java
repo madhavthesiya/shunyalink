@@ -102,6 +102,30 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void aPageThatStartsSendingVisitorsToAListedPage_isBlocked_thoughItsOwnAddressIsClean() {
+        when(urlFetcher.landing(PAGE)).thenReturn(Optional.of("https://evil.example/login"));
+        listed.add("https://evil.example/login");
+        due("rc-page");
+
+        assertThat(recheck.recheckDueLinks().blocked()).isEqualTo(1);
+        assertThat(state("rc-page")).isEqualTo("BLOCKED");
+    }
+
+    @Test
+    void sendingVisitorsToAnotherSite_getsOneFullCheck_perChange_andIsNotABlock() {
+        runScanJobs();
+        int before = scans("rc-page");
+        for (String landing : List.of("https://was-fine.example/en", "https://new-owner.example/", "https://new-owner.example/2", "")) {
+            when(urlFetcher.landing(PAGE)).thenReturn(Optional.of(landing).filter(to -> !to.isEmpty())); // last: the site is down
+            due("rc-page");
+            recheck.recheckDueLinks();
+            runScanJobs();
+        }
+        assertThat(scans("rc-page") - before).isEqualTo(1);
+        assertThat(state("rc-page")).isEqualTo("ALLOWED");
+    }
+
+    @Test
     void whenGoogleCantBeAsked_nothingIsDecided_andTheLinksComeBackSoon() {
         when(safeBrowsing.findListed(anyList())).thenReturn(Optional.empty());
         due("rc-page");
@@ -126,6 +150,24 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
 
         assertThat(state("rc-page")).isEqualTo("ALLOWED");
         assertThat(state("rc-old")).isEqualTo("LEGACY");
+    }
+
+    /** The first look: a new link is compared with its own site; a link from before LinkGuard with where it has led for months. */
+    @Test
+    void theFirstLook_comparesANewLinkWithItsOwnSite_butAnOldLinkWithWhereItLeadsToday() {
+        link("rc-old", "https://old.example/");
+        runScanJobs();
+        jdbc.update("UPDATE urls SET security_state = 'LEGACY' WHERE short_id = 'rc-old'");
+        int newBefore = scans("rc-page"), oldBefore = scans("rc-old");
+        when(urlFetcher.landing(PAGE)).thenReturn(Optional.of("https://elsewhere.example/"));
+        when(urlFetcher.landing("https://old.example/")).thenReturn(Optional.of("https://moved.example/"));
+        due("rc-page");
+        due("rc-old");
+
+        recheck.recheckDueLinks();
+
+        assertThat(scans("rc-page") - newBefore).isEqualTo(1);
+        assertThat(scans("rc-old") - oldBefore).isZero();
     }
 
     @Test
@@ -176,6 +218,10 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
 
     private void link(String shortId, String url) {
         urls.shortenUrl(url, shortId, null, owner, "T", null, false, null);
+    }
+
+    private int scans(String shortId) {
+        return jdbc.queryForObject("SELECT count(*) FROM link_scan_job j JOIN urls u ON u.id = j.url_id WHERE u.short_id = ?", Integer.class, shortId);
     }
 
     private void due(String shortId) {
