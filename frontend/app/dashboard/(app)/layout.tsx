@@ -8,6 +8,7 @@ import { ConfirmEmail } from "@/components/dashboard/confirm-email";
 import { AppFrame, MENU, menuItem } from "@/components/links/app-frame";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
 import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import { useProfile } from "@/hooks/use-links";
 import { useLogOut } from "@/hooks/use-log-out";
@@ -22,7 +23,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (getToken() === null) router.replace("/login"); // not `loggedIn`: that is still false while the page wakes up
   }, [loggedIn, router]);
 
-  return <QueryClientProvider client={client}>{loggedIn ? <Frame>{children}</Frame> : null}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      {loggedIn ? <Frame>{children}</Frame> : null}
+      <Toaster position="bottom-center" />
+    </QueryClientProvider>
+  );
 }
 
 function Frame({ children }: { children: React.ReactNode }) {

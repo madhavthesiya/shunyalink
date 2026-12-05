@@ -122,6 +122,13 @@ test("public pages don't poll the backend's health", async ({ page }) => {
   expect(health).toEqual([]);
 });
 
+/** The toast code is only loaded where toasts are shown: the dashboard, and the home page's demo. */
+test("public pages don't load the dashboard's notifications", async ({ page }) => {
+  await open(page, "/login");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Notifications/ })).toHaveCount(0);
+});
+
 test("the email link confirms without a second login, and an old one explains itself", async ({ page }) => {
   await page.goto("/login?verified=false");
   await expect(page.getByRole("status").filter({ hasText: "too old" })).toBeVisible();

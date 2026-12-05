@@ -3,7 +3,6 @@ import { Anek_Latin } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
-import { Toaster } from '@/components/ui/sonner'
 import { SITE_URL } from '@/lib/site'
 
 const anek = Anek_Latin({ subsets: ['latin'], variable: '--font-anek' })
@@ -59,7 +58,7 @@ export default function RootLayout({
       <body className="font-sans antialiased min-h-screen">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {children}
-          <Toaster position="bottom-center" />
+          {/* No Toaster here: only the dashboard and the home page's demo show toasts, so only they load it */}
           <Analytics />
         </ThemeProvider>
       </body>
