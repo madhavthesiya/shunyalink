@@ -31,6 +31,9 @@ const routes = [
   { name: 'password-page', path: `/p/${stack.passwordLink}` },
   { name: 'blocked-page', path: `/blocked/${stack.blockedLink}` },
   { name: 'not-found', path: '/this-page-does-not-exist-xyz' },
+  // pages added by the revamp (not in the U0 baseline)
+  { name: 'bio-editor', path: '/dashboard/bio', auth: true },
+  { name: 'account', path: '/dashboard/account', auth: true },
 ];
 const viewports = { mobile: { width: 360, height: 800 }, desktop: { width: 1280, height: 800 } };
 const themes = ['light', 'dark'];
@@ -110,6 +113,12 @@ for (const name of ['home', 'bio-profile', 'password-page', 'login']) {
   };
   console.log(`lighthouse ${name}: ${JSON.stringify(results.lighthouse[name].median)}`);
 }
+// Client JavaScript, measured as in U0: every file in .next/static/chunks, uncompressed
+const chunks = path.join(here, '..', '..', 'frontend', '.next', 'static', 'chunks');
+const js = fs.readdirSync(chunks, { recursive: true }).filter(f => f.endsWith('.js'))
+  .map(f => fs.statSync(path.join(chunks, f)).size);
+results.clientJs = { files: js.length, kb: Math.round(js.reduce((a, b) => a + b, 0) / 1024) };
+console.log(`client JS: ${results.clientJs.files} files, ${results.clientJs.kb} KB`);
 fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 2));
 console.log(`Results in ${out}`);
 // On Windows, chrome-launcher can fail to delete its temporary profile (EPERM) after Chrome exits.
