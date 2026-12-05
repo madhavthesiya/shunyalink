@@ -12,6 +12,8 @@ const pages = [
   { name: "account page", path: "/dashboard/account", shows: "Email me when a link is blocked", loggedIn: true },
   { name: "a link's numbers", path: "/dashboard/insights/Kx9Qa2m", shows: "Came from", loggedIn: true },
   { name: "bio profile", path: "/@demo", shows: "Links I use every day." },
+  { name: "bio profile with a coding profile", path: "/@coder", shows: "Résumé, December 2026" },
+  { name: "bio profile in a pale colour", path: "/@sunny", shows: "Sunny Rao" },
   { name: "coding profile", path: "/cp/@coder", shows: "258 points from Candidate Master" },
   { name: "coding profile with no accounts", path: "/cp/@demo", shows: "No coding accounts yet" },
   { name: "password page", path: "/p/Pd3Lw8t", shows: "This link needs a password" },
@@ -60,6 +62,27 @@ test("an address nobody has says so, with a way out", async ({ page }) => {
 test("when the API can't answer, a profile is not declared missing", async ({ page }) => {
   // The mock answers 503 for this name: "can't ask" must not become "doesn't exist", which search engines would believe
   expect((await open(page, "/@outage"))?.status()).toBe(200);
+});
+
+test("a bio page says where each link goes and when it was checked, never the path", async ({ page }) => {
+  await open(page, "/@demo");
+  const github = page.getByRole("link", { name: /My GitHub/ });
+  await expect(github).toContainText("github.com");
+  await expect(github).toContainText("Checked 2 hours ago");
+  await expect(github).toHaveAttribute("href", /\/Kx9Qa2m$/);
+  const notes = page.getByRole("link", { name: /Private notes/ });
+  await expect(notes).toContainText("Needs a password");
+  await expect(notes).not.toContainText("example.com");
+  await expect(page.getByRole("link", { name: /Coding profile/ })).toHaveCount(0); // no coding accounts
+});
+
+test("a bio page leads to the coding profile, named by its platforms", async ({ page }) => {
+  await open(page, "/@coder");
+  const card = page.getByRole("link", { name: /Coding profile/ });
+  await expect(page.getByRole("link", { name: /College fest registration/ })).not.toContainText("Checked"); // not found fine yet
+  await expect(card).toContainText("Codeforces, LeetCode, CodeChef and GitHub");
+  await card.click();
+  await expect(page).toHaveURL("/cp/@coder");
 });
 
 test("the home page's dashboard works: search, open a link, see its state in words", async ({ page }) => {

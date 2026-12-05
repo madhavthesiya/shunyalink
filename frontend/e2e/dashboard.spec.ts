@@ -147,7 +147,8 @@ test("the bio page is built in one place, next to what visitors will see", async
   const saved = calls(page, "/profile/settings");
   await open(page, "/dashboard/bio");
   const preview = page.locator("[inert]");
-  await expect(preview.getByRole("listitem", { includeHidden: true })).toHaveText(["My GitHub", "Private notes"]); // not the blocked one
+  // Not the blocked one; each says what visitors will read: the site, or that it needs a password
+  await expect(preview.getByRole("listitem", { includeHidden: true })).toHaveText([/^My GitHubgithub\.comChecked/, /^Private notesNeeds a password/]);
   await expect(page.getByText("Blocked")).toBeVisible();
 
   await page.getByRole("button", { name: "Remove Private notes" }).click();

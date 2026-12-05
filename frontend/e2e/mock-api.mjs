@@ -2,9 +2,10 @@
 // The browser and the Next.js server both call it, so server-rendered pages are covered too.
 import http from "node:http";
 
+const hoursAgo = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
 const link = (shortId, title, longUrl, extra = {}) => ({
   shortId, title, longUrl, clickCount: 12, lastAccessedTime: "2026-12-01T10:00:00Z", createdAt: "2026-11-20T10:00:00Z",
-  showOnBio: true, passwordProtected: false, status: "ACTIVE", securityState: "ALLOWED", category: "GENERAL", tags: [], ...extra,
+  showOnBio: true, passwordProtected: false, status: "ACTIVE", securityState: "ALLOWED", lastCheckedAt: hoursAgo(2), category: "GENERAL", tags: [], ...extra,
 });
 const links = [
   link("Kx9Qa2m", "My GitHub", "https://github.com/", { tags: ["dev"], clickCount: 128 }),
@@ -25,16 +26,30 @@ const portfolio = {
   unavailablePlatforms: ["codechef"],
 };
 
+const aaravsLinks = [
+  { shortId: "cv", title: "Résumé, December 2026", site: "drive.google.com", checkedAt: hoursAgo(1) },
+  { shortId: "site", title: "Portfolio", site: "aarav.dev", checkedAt: hoursAgo(3) },
+  { shortId: "gh", title: "GitHub", site: "github.com", checkedAt: hoursAgo(3) },
+  { shortId: "fest", title: "College fest registration", site: "forms.gle" },
+  { shortId: "in", title: "LinkedIn", site: "linkedin.com", checkedAt: hoursAgo(5) },
+];
+
 const routes = {
   "GET /actuator/health": { status: "UP" },
   "GET /api/v1/url/stats/public": { totalLinks: 1284, totalUsers: 37, totalClicks: 9120 },
   "GET /api/v1/profile/me": { username: "demo", email: "demo@example.com", name: "Demo User", emailVerified: true },
-  "GET /api/v1/profile/demo": { username: "demo", name: "Demo User", bioText: "Links I use every day.", links: [links[0]] },
+  "GET /api/v1/profile/demo": { username: "demo", name: "Demo User", bioText: "Links I use every day.", links: [
+    { shortId: "Kx9Qa2m", title: "My GitHub", site: "github.com", checkedAt: hoursAgo(2) },
+    { shortId: "Pd3Lw8t", title: "Private notes", checkedAt: hoursAgo(2) }, // a password hides the site, not the check
+  ] },
   "POST /api/v1/url/bulk-delete": { message: "URLs deleted successfully" },
   "PUT /api/v1/url/Kx9Qa2m/bio-visibility": {},
   "PUT /api/v1/url/reorder": {},
   "POST /api/v1/profile/settings": {},
-  "GET /api/v1/profile/coder": { username: "coder", name: "Aarav Mehta", themeColor: "#0d3b2e", links: [], codeforcesUsername: "aarav", leetcodeUsername: "aarav", codeChefHandle: "aarav", githubUsername: "aarav" },
+  "GET /api/v1/profile/coder": { username: "coder", name: "Aarav Mehta", themeColor: "#0d3b2e", links: aaravsLinks,
+    bioText: "Final-year computer science student. I build small tools for my college.", codeforcesUsername: "aarav", leetcodeUsername: "aarav", codeChefHandle: "aarav", githubUsername: "aarav" },
+  // A pale colour: the chain must fall back to the text colour on white
+  "GET /api/v1/profile/sunny": { username: "sunny", name: "Sunny Rao", themeColor: "#f2c230", links: aaravsLinks.slice(0, 3) },
   "GET /api/v1/portfolio/coder": portfolio,
   "GET /api/v1/portfolio/coder/roast": { roast: "612 problems solved and still scared of Div. 1." },
   "GET /api/v1/portfolio/demo": { totalGloballySolved: 0, unavailablePlatforms: [] },

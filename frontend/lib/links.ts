@@ -57,3 +57,33 @@ export function withCampaign(address: string, campaign: Record<string, string | 
   added.forEach(([name, value]) => url.searchParams.set(name, value));
   return url.href;
 }
+
+/** The site a link goes to, as its public page shows it: "github.com". The server's PublicBioLink.siteOf does the same. */
+export function siteOf(address = "") {
+  try {
+    return new URL(address).hostname.replace(/^www\./, "") || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const UNITS = [["day", 86_400], ["hour", 3_600], ["minute", 60]] as const;
+
+/** "Checked 2 hours ago": when ShunyaLink last checked a link, in words. */
+export function checkedAgo(iso: string, now = Date.now()) {
+  const seconds = Math.max(0, (now - Date.parse(iso)) / 1000);
+  const words = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  for (const [unit, size] of UNITS) if (seconds >= size) return `Checked ${words.format(-Math.floor(seconds / size), unit)}`;
+  return "Checked just now";
+}
+
+/** What a bio page shows of one of your links, decided as the server's PublicBioLink decides it. For the editor's preview. */
+export function asPublic(link: LinkData): Schema<"PublicBioLink"> {
+  return {
+    shortId: link.shortId,
+    title: link.title,
+    category: link.category,
+    site: link.passwordProtected ? undefined : siteOf(link.longUrl),
+    checkedAt: link.securityState === "ALLOWED" ? link.lastCheckedAt : undefined,
+  };
+}
