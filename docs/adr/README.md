@@ -49,6 +49,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0042](0042-every-link-has-a-due-time.md) | Every link has a due time, and a block carries its own notice | Accepted |
 | [0043](0043-follow-where-a-page-sends-visitors.md) | Follow where a link's page sends its visitors, without opening it | Accepted |
 | [0044](0044-measured-speed-and-touch-targets.md) | Touch targets for thumbs, and speed changes only when measured | Accepted |
+| [0045](0045-render-free-with-ghcr.md) | The backend moves to Render's free plan, with images on GHCR | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.

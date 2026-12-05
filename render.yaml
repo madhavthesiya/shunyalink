@@ -1,0 +1,73 @@
+# Render Blueprint for the backend (ADR 0045; steps in docs/operations/render.md).
+#
+# The service runs the image CI published to GHCR. Deploys after the first go through the deploy workflow
+# (.github/workflows/deploy-backend-render.yml), which picks the image by commit; the url below is only where the
+# service starts. Secrets are never written here: every `sync: false` value is entered in Render's dashboard, copied
+# from the old Azure App Service settings.
+services:
+  - type: web
+    name: shunyalink-backend
+    runtime: image
+    image:
+      # The newest image published from main. Deploys name the exact commit instead (same repository, another tag).
+      url: ghcr.io/madhavthesiya/shunyalink-backend:main
+      creds:
+        fromRegistryCreds:
+          name: ghcr # a GitHub token with read:packages only, saved in Render as a registry credential
+    plan: free
+    # Nearest to the users in India. It can't be changed after the service is created.
+    region: singapore
+    healthCheckPath: /actuator/health
+    # SIGTERM, then a kill after 30 s. Spring finishes within 20 s (spring.lifecycle.timeout-per-shutdown-phase).
+    maxShutdownDelaySeconds: 30
+    envVars:
+      # Spring listens on 8080; this tells Render where to send traffic
+      - key: PORT
+        value: "8080"
+      # Measured for 0.1 CPU / 512 MB (plan log, Dec 2): healthy after 214 s instead of 627 s, with 145 MB to spare.
+      # Set here, not in the image, because they slow down every other environment.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k
+      - key: LINKGUARD_ENFORCEMENT
+        value: OBSERVE
+      # Database (Supabase) and cache
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: SPRING_DATA_REDIS_URL
+        sync: false
+      # Addresses
+      - key: APP_BASE_URL
+        sync: false
+      - key: ALLOWED_ORIGIN
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      # Keys. ENCRYPTION_SECRET and LINK_PASSWORD_KEY protect data already stored: copy them from Azure exactly, never
+      # generate new ones. SHORTCODE_SECRET is new (PR 2b): generate it once (openssl rand -hex 32), then never change it.
+      - key: JWT_SECRET
+        sync: false
+      - key: ENCRYPTION_SECRET
+        sync: false
+      - key: LINK_PASSWORD_KEY
+        sync: false
+      - key: SHORTCODE_SECRET
+        sync: false
+      # Outside services
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SAFE_BROWSING_API_KEY
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: SCRAPER_API_KEY
+        sync: false
