@@ -48,6 +48,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0041](0041-owners-see-reasons-not-evidence.md) | Owners see why a link was blocked, not the evidence behind it | Accepted |
 | [0042](0042-every-link-has-a-due-time.md) | Every link has a due time, and a block carries its own notice | Accepted |
 | [0043](0043-follow-where-a-page-sends-visitors.md) | Follow where a link's page sends its visitors, without opening it | Accepted |
+| [0044](0044-measured-speed-and-touch-targets.md) | Touch targets for thumbs, and speed changes only when measured | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.
