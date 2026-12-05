@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api-types";
 import { endSession, getToken } from "@/lib/session";
-import { API_URL } from "@/lib/site";
+import { API_URL, SERVER_API_URL } from "@/lib/site";
 
 /** A type from the backend's API description, e.g. Schema<"ShortenResponse">. Every field is optional: an older backend may not send it. */
 export type Schema<Name extends keyof components["schemas"]> = components["schemas"][Name];
@@ -46,6 +46,20 @@ export async function api<T = void>(path: string, { json, form, auth = false, bl
     window.location.assign("/login?expired");
   }
   throw new ApiError(problemMessage(response, text), response.status);
+}
+
+/**
+ * For server components: one GET from the backend at its server-side address. "missing" when the backend says there
+ * is no such thing (404), null when it can't be asked or fails, so a page never calls an outage "not found".
+ */
+export async function serverGet<T>(path: string, init: RequestInit = {}): Promise<T | "missing" | null> {
+  try {
+    const response = await fetch(SERVER_API_URL + path, init);
+    if (response.status === 404) return "missing";
+    return response.ok ? ((await response.json()) as T) : null;
+  } catch {
+    return null;
+  }
 }
 
 const isJson = (response: Response) => /[/+]json/.test(response.headers.get("Content-Type") ?? "");
