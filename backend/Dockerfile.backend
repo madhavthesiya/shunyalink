@@ -32,6 +32,11 @@ RUN curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 120 \
     && gunzip -c /tmp/dbip.mmdb.gz > /app/dbip-country.mmdb \
     && rm /tmp/dbip.mmdb.gz
 
+# Runs as an unprivileged user: someone who gets code execution in the app can't change the image's files or
+# install tools as root. Everything it needs in /app is readable, and Tomcat's temporary files go to /tmp.
+RUN addgroup -S app && adduser -S -G app -H app
+USER app
+
 # One JSON object per log line (Elastic Common Schema) in the deployed container only: a stack trace stays in
 # one entry instead of 80 lines, and fields such as requestId can be searched. Local runs and tests stay plain text.
 ENV LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs
@@ -43,4 +48,7 @@ ENV APP_COMMIT=${APP_COMMIT}
 
 EXPOSE 8080
 
+# Exec form: java is PID 1 and receives the SIGTERM of a stop itself, so Spring's graceful shutdown runs (ADR 0045).
+# Startup flags for a small instance are set by the host (JAVA_TOOL_OPTIONS in render.yaml), not here: they would
+# slow down every other environment, the load tests included.
 ENTRYPOINT ["java", "-jar", "app.jar"]

@@ -89,6 +89,18 @@ class ApplicationContextWiringTest {
     }
 
     /**
+     * A deploy or restart stops the old container with SIGTERM, and Render kills it 30 seconds later. Requests in flight
+     * must finish first, and the shutdown must end before the kill: otherwise a redirect is cut off mid-answer (ADR 0045).
+     */
+    @Test
+    void aStop_letsRequestsInFlightFinish_beforeRenderKillsTheContainer() {
+        var environment = context.getEnvironment();
+        assertThat(environment.getProperty("server.shutdown")).isEqualTo("graceful");
+        assertThat(java.time.Duration.parse("PT" + environment.getProperty("spring.lifecycle.timeout-per-shutdown-phase", "30s").toUpperCase()))
+                .isLessThan(java.time.Duration.ofSeconds(30));
+    }
+
+    /**
      * Caching is enabled in RedisConfig rather than on the main class (slice tests inherit the main class's
      * annotations). Without it, every portfolio view would pay for a new AI roast; this proves it is still on.
      */
