@@ -10,10 +10,8 @@ services:
     runtime: image
     image:
       # The newest image published from main. Deploys name the exact commit instead (same repository, another tag).
+      # The image is public (ADR 0045, amended): it holds no secrets, the source is public, and Render needs no token to pull it.
       url: ghcr.io/madhavthesiya/shunyalink-backend:main
-      creds:
-        fromRegistryCreds:
-          name: ghcr # a GitHub token with read:packages only, saved in Render as a registry credential
     plan: free
     # Nearest to the users in India. It can't be changed after the service is created.
     region: singapore

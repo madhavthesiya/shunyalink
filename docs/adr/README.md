@@ -49,7 +49,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0042](0042-every-link-has-a-due-time.md) | Every link has a due time, and a block carries its own notice | Accepted |
 | [0043](0043-follow-where-a-page-sends-visitors.md) | Follow where a link's page sends its visitors, without opening it | Accepted |
 | [0044](0044-measured-speed-and-touch-targets.md) | Touch targets for thumbs, and speed changes only when measured | Accepted |
-| [0045](0045-render-free-with-ghcr.md) | The backend moves to Render's free plan, with images on GHCR | Accepted |
+| [0045](0045-render-free-with-ghcr.md) | The backend moves to Render's free plan, with images on GHCR | Accepted (amended: public image) |
 | [0046](0046-coding-profile-as-a-climb.md) | The coding profile is drawn as a climb, rendered on the server | Accepted |
 | [0047](0047-public-bio-links-show-site-and-check.md) | A public bio link shows the site it goes to, and when it was last checked | Accepted |
 | [0048](0048-dashboard-summary-in-words.md) | The dashboard says how every link stands, in words, counted by the database | Accepted |
