@@ -1,5 +1,6 @@
 import { Wordmark } from "@/components/brand/wordmark";
 import { Sign, type SignName } from "@/components/brand/sign";
+import { ReportThisLink } from "@/components/report-this-link";
 import { Button } from "@/components/ui/button";
 import { API_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,8 @@ export function StoppedLink({ sign, shortId, title, children }: {
           {!blocked && (
             <Button asChild><a href={`${API_URL}/${encodeURIComponent(shortId)}`}>Try the link again</a></Button>
           )}
+          {/* A blocked link is already stopped: a report would add nothing */}
+          {!blocked && <ReportThisLink shortId={shortId} />}
         </div>
       </main>
     </div>

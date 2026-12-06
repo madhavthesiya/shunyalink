@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { Wordmark } from "@/components/brand/wordmark";
 import { FormError, PasswordField } from "@/components/form";
+import { ReportThisLink } from "@/components/report-this-link";
 import { Button } from "@/components/ui/button";
 import { useSubmit } from "@/hooks/use-submit";
 import { api } from "@/lib/api";
@@ -26,6 +27,7 @@ export default function PasswordPage() {
           <Button type="submit" variant="signal" size="lg" disabled={busy}>{busy ? "Opening…" : "Open the link"}</Button>
         </form>
         <p className="text-muted-foreground">/{shortId}</p>
+        <ReportThisLink shortId={shortId} />
       </main>
     </div>
   );

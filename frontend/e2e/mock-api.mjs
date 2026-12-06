@@ -64,6 +64,7 @@ const fine = { result: "ALLOWED", reasons: ["NO_ADVERSE_EVIDENCE", "SAFE_BROWSIN
 const CHECKS = { ALLOWED: [fine], BLOCKED: [{ result: "BLOCKED", reasons: ["SAFE_BROWSING_MATCH"], checkedAt: "2026-12-01T03:30:00Z" }, fine] };
 
 const received = [];
+const reported = new Set(); // like the server's one-a-day limit: a second report of the same link is refused
 const port = Number(process.env.MOCK_API_PORT ?? 18081);
 http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "http://127.0.0.1:3101");
@@ -75,6 +76,15 @@ http.createServer((req, res) => {
   if (pathname === "/received") return res.end(JSON.stringify(received)); // for tests whose page is gone by then
   if (pathname === "/api/v1/url/bulk-delete") req.on("data", (body) => received.push(body.toString()));
   if (pathname === "/api/v1/profile/outage") return res.writeHead(503).end();
+  const report = pathname.startsWith("/api/v1/report/") && [pathname, pathname.slice("/api/v1/report/".length)];
+  if (report && req.method === "POST") {
+    const known = report[1] === "Pd3Lw8t" || report[1] === "Zr5Bn1c" || links.some((link) => link.shortId === report[1]);
+    if (!known) return res.writeHead(404, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 404, detail: "Link not found" }));
+    if (reported.has(report[1])) return res.writeHead(429, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 429, detail: "Rate limit exceeded. Try again later." }));
+    reported.add(report[1]);
+    req.on("data", (body) => received.push(body.toString()));
+    return req.on("end", () => res.writeHead(202).end());
+  }
   if (pathname === "/api/v1/url/resolve/Pd3Lw8t") {
     return res.writeHead(401, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 401, detail: "Incorrect password" }));
   }

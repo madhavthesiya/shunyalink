@@ -21,6 +21,7 @@ const pages = [
   { name: "being checked page", path: "/checking/Zr5Bn1c", shows: "We're checking this link" },
   { name: "check delayed page", path: "/delayed/Zr5Bn1c", shows: "We couldn't check this link" },
   { name: "not found", path: "/nobody-here", shows: "Nothing at this address", status: 404 },
+  { name: "report page", path: "/report", shows: "What's wrong with it?" },
 ];
 
 async function open(page: Page, path: string, { theme = "light", loggedIn = false } = {}) {
@@ -207,4 +208,50 @@ test("the coding profile shows real numbers only, says who didn't answer, and ro
 
 test("a coding profile for a name nobody has is a real 404", async ({ page }) => {
   expect((await open(page, "/cp/@nobody-here"))?.status()).toBe(404);
+});
+
+test("anyone can report a pasted link; the page says what a report does, and a second report is refused kindly", async ({ page, request }) => {
+  await open(page, "/report");
+  await page.getByLabel("The link").fill("  http://127.0.0.1:18081/Kx9Qa2m?utm_source=wa  ");
+  await page.getByLabel("It's a scam or a fake offer").check();
+  await page.getByLabel(/Anything we should know/).fill("Promises free recharge");
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await expect(page.getByRole("status")).toContainText("We're checking the link again now. A report alone never blocks a link");
+  await expect.poll(async () => (await request.get("http://127.0.0.1:18081/received")).json())
+    .toContain(JSON.stringify({ reason: "SCAM", note: "Promises free recharge" }));
+
+  await page.reload();
+  await page.getByLabel("The link").fill("Kx9Qa2m");
+  await page.getByLabel("It's spam").check();
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("You've already reported this link today. Thank you, we're on it.");
+});
+
+test("a report form catches what isn't a short link, and a link nobody has", async ({ page }) => {
+  await open(page, "/report");
+  await page.getByLabel("The link").fill("hello world");
+  await page.getByLabel("Something else").check();
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("That isn't a ShunyaLink. Paste the whole link, like 127.0.0.1:18081/abc123.");
+  await page.getByLabel("The link").fill("127.0.0.1:18081/Nobody99");
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("There's no ShunyaLink at that address. Check the link and try again.");
+});
+
+test("the being-checked page can report its own link; the blocked page doesn't offer to", async ({ page }) => {
+  await open(page, "/checking/Zr5Bn1c");
+  await page.getByText("Report this link").click();
+  await page.getByLabel("It asks for a password or bank details").check();
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await expect(page.getByRole("status")).toContainText("We're checking the link again now.");
+
+  await open(page, "/blocked/Zr5Bn1c");
+  await expect(page.getByText("This link is blocked")).toBeVisible();
+  await expect(page.getByText("Report this link")).toHaveCount(0);
+});
+
+test("the footer leads to the report page", async ({ page }) => {
+  await open(page, "/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Report a link" }).click();
+  await expect(page).toHaveURL("/report");
 });
