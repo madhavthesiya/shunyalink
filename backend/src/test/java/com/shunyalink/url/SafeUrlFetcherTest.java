@@ -252,6 +252,40 @@ class SafeUrlFetcherTest {
         assertThat(pageHits).hasValue(1);
     }
 
+    /**
+     * The page's title is read the same way: a server that sends one byte every 50 ms never trips the socket timeout, and the
+     * 512 KB cap would take hours to reach. The timeout given is a limit on the whole fetch, and the connection is closed.
+     */
+    @Test
+    void fetch_givesUpOnAServerThatDripsItsPage() throws Exception {
+        try (java.net.ServerSocket dripping = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            Thread server = Thread.ofVirtual().start(() -> {
+                try (var socket = dripping.accept()) {
+                    socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<title>"
+                            .getBytes(StandardCharsets.US_ASCII));
+                    while (true) {
+                        socket.getOutputStream().write('a');
+                        Thread.sleep(50);
+                    }
+                } catch (IOException | InterruptedException closed) {
+                    // the fetcher hung up
+                }
+            });
+            SafeUrlFetcher anyPort = new SafeUrlFetcher(a -> false, port -> true, InetAddress::getAllByName);
+            long start = System.nanoTime();
+            var answer = java.util.concurrent.CompletableFuture.<Object>supplyAsync(() -> {
+                try {
+                    return anyPort.fetch("http://127.0.0.1:" + dripping.getLocalPort() + "/", 1000);
+                } catch (IOException e) {
+                    return e;
+                }
+            });
+            assertThat(answer.get(5, java.util.concurrent.TimeUnit.SECONDS)).isInstanceOf(IOException.class);
+            assertThat(java.time.Duration.ofNanos(System.nanoTime() - start)).isLessThan(java.time.Duration.ofSeconds(3));
+            assertThat(server.join(java.time.Duration.ofSeconds(5))).as("the connection was closed, not left open").isTrue();
+        }
+    }
+
     @Test
     void fetch_redirectLoop_stopsAfterTheLimit() {
         assertThatThrownBy(() -> fetcher.fetch(base + "/loop", 5000))
