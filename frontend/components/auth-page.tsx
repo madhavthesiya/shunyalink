@@ -6,7 +6,8 @@ export function AuthPage({ title, children }: { title: string; children: React.R
     <div className="flex min-h-screen flex-col overflow-x-clip">
       <Header />
       <div className="relative mx-auto flex w-full max-w-7xl flex-1 px-4 sm:px-8">
-        <main className="flex w-full max-w-md flex-col justify-center gap-8 py-12">
+        {/* 400 px: the widest Google draws its button, so every control in the column lines up */}
+        <main className="flex w-full max-w-[25rem] flex-col justify-center gap-8 py-12">
           <h1 className="display text-5xl sm:text-6xl">{title}</h1>
           {children}
         </main>
