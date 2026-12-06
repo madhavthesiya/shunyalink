@@ -24,4 +24,6 @@ public interface UrlService {
     void reorderLinks(Long userId, List<String> shortIds);
     /** The links a user chose to show on their public bio page, in their order, as visitors may see them. */
     List<PublicBioLink> getPublicBioLinks(Long userId);
+
+    LinkSummary summarize(Long userId);
 }

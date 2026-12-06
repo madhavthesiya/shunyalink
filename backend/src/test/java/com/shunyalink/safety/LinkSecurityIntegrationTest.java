@@ -138,6 +138,29 @@ class LinkSecurityIntegrationTest extends BaseIntegrationTest {
         as(owner, get("/api/v1/url/my-links")).andExpect(jsonPath("$.totalElements").value(2));
     }
 
+    @Test
+    void theSummaryCountsEveryLinkOfTheOwner_byState_andNobodyElses() throws Exception {
+        urls.shortenUrl("https://destination.example/fine", "it-sec-fine", null, owner, "Fine", null, false, null);
+        urls.shortenUrl("https://destination.example/wait", "it-sec-wait", null, owner, "Waiting", null, false, null);
+        urls.shortenUrl("https://destination.example/old", "it-sec-old", null, owner, "Old", null, false, null);
+        urls.shortenUrl("https://destination.example/theirs", "it-sec-theirs", null, user("other@sec.example"), "Theirs", null, false, null);
+        review.flag("it-sec", URL, "safe_browsing");
+        jdbc.update("UPDATE urls SET security_state = 'ALLOWED', last_assessed_at = TIMESTAMPTZ '2026-12-06 07:00:00+00' WHERE short_id IN ('it-sec-fine', 'it-sec-theirs')");
+        jdbc.update("UPDATE urls SET security_state = 'PENDING' WHERE short_id = 'it-sec-wait'");
+        jdbc.update("UPDATE urls SET security_state = 'LEGACY', last_assessed_at = NULL WHERE short_id = 'it-sec-old'");
+
+        as(owner, get("/api/v1/url/my-links/summary")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fine").value(1)).andExpect(jsonPath("$.checking").value(1))
+                .andExpect(jsonPath("$.blocked").value(1)).andExpect(jsonPath("$.unchecked").value(1))
+                .andExpect(jsonPath("$.review").value(0)).andExpect(jsonPath("$.delayed").value(0))
+                .andExpect(jsonPath("$.oldestFineCheck").value("2026-12-06T07:00:00Z"));
+    }
+
+    @Test
+    void theSummaryNeedsASignedInOwner() throws Exception {
+        http.perform(get("/api/v1/url/my-links/summary")).andExpect(status().isUnauthorized());
+    }
+
     /** An edit loads the link, and saves it a moment later. A block that lands in between must survive the save. */
     @Test
     void editingALink_whileItIsBeingBlocked_doesNotUnblockIt() {

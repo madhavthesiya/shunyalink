@@ -46,7 +46,7 @@ export function LinkPanel({ link, security, loading, onCopy, onAction }: {
         <span className="min-w-0 flex-1 truncate font-semibold">{withoutScheme(API_URL)}/{link.shortId}</span>
         <CopyButton key={link.shortId} className="h-10 px-4" onCopy={() => onCopy(link)} />
       </div>
-      {state && <StateBanner state={state} reason={inWords(why?.reasons)[0]} />}
+      {state && <StateBanner state={state} reason={inWords(why?.reasons)[0]} checkedAt={link.lastCheckedAt} />}
       <div className="flex gap-2">
         <Button variant="outline" className="h-10 px-3.5" onClick={() => onAction("qr")}>QR code</Button>
         <Button variant="outline" className="h-10 px-3.5" onClick={() => onAction("edit")}>Edit</Button>

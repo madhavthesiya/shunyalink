@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asPublic, checkedAgo, everyDay, lastDays, linkState, shortDay, siteOf, withCampaign } from "./links";
+import { asPublic, checkedAgo, everyDay, lastDays, linkState, shortDay, siteOf, summarize, summaryInWords, withCampaign, worstState } from "./links";
 
 describe("linkState", () => {
   it("claims nothing about a link that was never assessed", () => {
@@ -83,5 +83,47 @@ describe("asPublic", () => {
   it("shows no site for a password link, and no check time unless the check found it fine", () => {
     expect(asPublic({ ...link, passwordProtected: true }).site).toBeUndefined();
     expect(asPublic({ ...link, securityState: "PENDING" }).checkedAt).toBeUndefined();
+  });
+});
+
+describe("summaryInWords", () => {
+  const none = { fine: 0, checking: 0, review: 0, delayed: 0, blocked: 0, unchecked: 0 };
+  const now = Date.parse("2026-12-06T12:00:00Z");
+
+  it("names every state there is, in words, with the right verb for one or many", () => {
+    expect(summaryInWords({ ...none, fine: 4, checking: 1, blocked: 1 }, now)?.headline)
+      .toBe("Four links are fine, one is being checked and one is blocked.");
+    expect(summaryInWords({ ...none, fine: 1, review: 2 }, now)?.headline).toBe("One link is fine and two look unusual.");
+    expect(summaryInWords({ ...none, fine: 12, blocked: 3 }, now)?.headline).toBe("12 links are fine and three are blocked.");
+  });
+
+  it("speaks of all of them when they share one state", () => {
+    expect(summaryInWords({ ...none, fine: 1 }, now)?.headline).toBe("Your link is fine.");
+    expect(summaryInWords({ ...none, fine: 2 }, now)?.headline).toBe("Both links are fine.");
+    expect(summaryInWords({ ...none, blocked: 5 }, now)?.headline).toBe("All five links are blocked.");
+    expect(summaryInWords(none, now)).toBeUndefined();
+  });
+
+  it("says how recently the fine links were checked, from the oldest check, rounded up", () => {
+    const fine = { ...none, fine: 3, oldestFineCheck: "2026-12-06T09:30:00Z" };
+    expect(summaryInWords(fine, now)?.checked).toBe("Every fine link was checked in the last 3 hours.");
+    expect(summaryInWords({ ...fine, oldestFineCheck: "2026-12-06T11:50:00Z" }, now)?.checked).toBe("Every fine link was checked in the last hour.");
+    expect(summaryInWords({ ...fine, fine: 1 }, now)?.checked).toBe("The fine link was checked in the last 3 hours.");
+    expect(summaryInWords({ ...fine, oldestFineCheck: "2026-12-03T12:00:00Z" }, now)?.checked).toBe("Every fine link was checked in the last 3 days.");
+  });
+
+  it("claims nothing about checks when no link is fine", () => {
+    expect(summaryInWords({ ...none, blocked: 1, oldestFineCheck: "2026-12-06T11:00:00Z" }, now)?.checked).toBeUndefined();
+  });
+});
+
+describe("summarize and worstState", () => {
+  it("counts example links the way the server does, and picks the worst state for the colour", () => {
+    const summary = summarize([{ securityState: "ALLOWED" }, { status: "FLAGGED", securityState: "LEGACY" }, { securityState: "LEGACY" }, { securityState: "PENDING" }]);
+    expect(summary).toEqual({ fine: 1, checking: 1, review: 0, delayed: 0, blocked: 1, unchecked: 1 });
+    expect(worstState(summary)).toBe("blocked");
+    expect(worstState({ ...summary, blocked: 0 })).toBe("checking");
+    expect(worstState({ ...summary, blocked: 0, review: 1 })).toBe("review"); // unusual outranks a check in progress
+    expect(worstState({ fine: 2, checking: 0, review: 0, delayed: 0, blocked: 0, unchecked: 0 })).toBe("safe");
   });
 });

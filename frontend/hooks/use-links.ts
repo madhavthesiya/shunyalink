@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, ApiError, type Schema } from "@/lib/api";
-import { linkState, type LinkData } from "@/lib/links";
+import { linkState, type LinkData, type LinkSummary } from "@/lib/links";
 
 type Page = Schema<"PageUrlStatsResponse">;
 type Security = Schema<"LinkSecurity">;
@@ -18,6 +18,15 @@ export function useLinks(search: string, page: number, blocked = false) {
     queryFn: ({ signal }) => api<Page>(`/api/v1/url/my-links?${new URLSearchParams({ page: `${page}`, size: "20", search, blocked: `${blocked}` })}`, { auth: true, signal }),
     placeholderData: keepPreviousData, // the old list stays while the new one loads, instead of flashing
     refetchInterval: ({ state }) => (isChecking(state.data?.content) ? 5_000 : 30_000),
+  });
+}
+
+/** How all the owner's links stand, counted by the server. Under "links", so whatever refreshes the list refreshes it too. */
+export function useLinkSummary() {
+  return useQuery({
+    queryKey: ["links", "summary"],
+    queryFn: ({ signal }) => api<LinkSummary>("/api/v1/url/my-links/summary", { auth: true, signal }),
+    refetchInterval: ({ state }) => (state.data?.checking ? 5_000 : 30_000),
   });
 }
 
@@ -71,7 +80,8 @@ export function useSecurityEmails() {
 /** Changes a link wherever it is already on screen. */
 function patch(client: QueryClient, shortId: string | undefined, change: Partial<LinkData>) {
   const apply = (link: LinkData) => (link.shortId === shortId ? { ...link, ...change } : link);
-  client.setQueriesData<Page>({ queryKey: ["links"] }, (page) => page && { ...page, content: page.content?.map(apply) });
+  client.setQueriesData<Page>({ queryKey: ["links"] }, (page) => (page?.content ? { ...page, content: page.content.map(apply) } : page)); // not the summary
+  if (change.securityState) void client.invalidateQueries({ queryKey: ["links", "summary"] });
   client.setQueryData<LinkData[]>(bioKey, (links) => links?.map(apply));
   client.setQueriesData<LinkData>({ queryKey: ["link", shortId] }, (link) => link && apply(link));
 }

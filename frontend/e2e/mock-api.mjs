@@ -45,6 +45,8 @@ const routes = {
   "POST /api/v1/url/bulk-delete": { message: "URLs deleted successfully" },
   "PUT /api/v1/url/Kx9Qa2m/bio-visibility": {},
   "PUT /api/v1/url/reorder": {},
+  // Counted from `links`, as the server would: two fine (the older checked 90 minutes ago), one blocked
+  "GET /api/v1/url/my-links/summary": { fine: 2, checking: 0, review: 0, delayed: 0, blocked: 1, unchecked: 0, oldestFineCheck: hoursAgo(1.5) },
   "POST /api/v1/profile/settings": {},
   "GET /api/v1/profile/coder": { username: "coder", name: "Aarav Mehta", themeColor: "#0d3b2e", links: aaravsLinks,
     bioText: "Final-year computer science student. I build small tools for my college.", codeforcesUsername: "aarav", leetcodeUsername: "aarav", codeChefHandle: "aarav", githubUsername: "aarav" },

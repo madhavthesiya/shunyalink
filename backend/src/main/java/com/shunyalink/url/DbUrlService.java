@@ -476,6 +476,11 @@ public class DbUrlService implements UrlService {
     }
 
     @Override
+    public LinkSummary summarize(Long userId) {
+        return LinkSummary.of(urlRepository.countByState(userId));
+    }
+
+    @Override
     public Page<UrlStatsResponse> getMyLinks(Long userId, String search, boolean onlyBlocked, Pageable pageable) {
         List<LinkStatus> statuses = onlyBlocked ? List.of(LinkStatus.FLAGGED) : List.of(LinkStatus.values());
         Page<UrlEntity> entities;

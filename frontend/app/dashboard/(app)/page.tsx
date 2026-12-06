@@ -10,15 +10,17 @@ import { ImportLinks } from "@/components/dashboard/import-links";
 import { NewLink } from "@/components/dashboard/new-link";
 import { QrCode } from "@/components/dashboard/qr-code";
 import { LinkPanel, type LinkAction } from "@/components/links/link-panel";
+import { SummaryBar } from "@/components/links/link-summary";
 import { LinksScreen } from "@/components/links/links-screen";
 import { Button } from "@/components/ui/button";
 import { useDebounced } from "@/hooks/use-debounced";
-import { useCheckNow, useDeleteLinks, useLeaving, useLink, useLinks, useProfile, useSecurity, useShowOnBio } from "@/hooks/use-links";
+import { useCheckNow, useDeleteLinks, useLeaving, useLink, useLinkSummary, useLinks, useProfile, useSecurity, useShowOnBio } from "@/hooks/use-links";
 import { download } from "@/lib/download";
 import { lastDays, type LinkData } from "@/lib/links";
 import { API_URL } from "@/lib/site";
 
 const quiet = "py-1 underline underline-offset-4 disabled:no-underline disabled:opacity-50";
+const tool = "h-9 px-3";
 
 /** The open link is part of the address, so a phone's back button closes it. */
 const show = (shortId?: string) => history.pushState(null, "", shortId ? `?link=${encodeURIComponent(shortId)}` : "/dashboard");
@@ -37,7 +39,7 @@ function Links() {
   const searchBox = useRef<HTMLInputElement>(null);
 
   const list = useLinks(settled, page, onlyBlocked);
-  const blocked = useLinks("", 0, true).data?.totalElements ?? 0;
+  const summary = useLinkSummary().data;
   const leaving = useLeaving();
   const links = (list.data?.content ?? []).filter((link) => !leaving.includes(link.shortId ?? ""));
   const { totalPages = 0, totalElements = 0 } = list.data ?? {};
@@ -102,35 +104,26 @@ function Links() {
       <div className="flex-1">
         <LinksScreen links={links} openId={shownId} onOpen={onOpen} onCopy={onCopy} picked={picked} search={search} onSearch={setSearch} searchRef={searchBox} narrow={openId && link ? "link" : "list"}
           action={<Button variant="signal" className="h-10 px-3.5" onClick={() => setDialog({ name: "new" })}>New link</Button>}
-          notice={(blocked > 0 || onlyBlocked) && (
-            <p className="flex flex-wrap items-center gap-x-4 border-b bg-blocked-wash px-4 py-2 text-blocked-ink">
-              {onlyBlocked ? "Only blocked links are shown." : blocked === 1 ? "1 link is blocked." : `${blocked} links are blocked.`}
-              <button type="button" className={quiet} onClick={() => { setOnlyBlocked(!onlyBlocked); setPlace({ search: settled, page: 0 }); }}>{onlyBlocked ? "Show all" : "Show"}</button>
-            </p>
+          summary={summary && <SummaryBar summary={summary} onlyBlocked={onlyBlocked} onToggleBlocked={() => { setOnlyBlocked(!onlyBlocked); setPlace({ search: settled, page: 0 }); }} />}
+          tools={picked ? (
+            <>
+              <Button variant="destructive" className={tool} disabled={!picked.length} onClick={() => remove(picked)}>Delete {picked.length === 1 ? "1 link" : `${picked.length} links`}</Button>
+              <Button variant="outline" className={tool} onClick={() => setPicked(undefined)}>Cancel</Button>
+            </>
+          ) : (
+            <>
+              {links.length > 0 && <Button variant="outline" className={tool} onClick={() => setPicked([])}>Select</Button>}
+              <Button variant="outline" className={tool} onClick={() => setDialog({ name: "import" })}>Import</Button>
+              {links.length > 0 && <Button variant="outline" className={tool} onClick={() => download("/api/v1/url/export/csv", "shunyalink-links.csv").catch((error) => toast.error(error.message))}>Export</Button>}
+            </>
           )}
-          footer={
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4">
-              {picked ? (
-                <>
-                  <Button variant="destructive" className="h-10 px-3.5" disabled={!picked.length} onClick={() => remove(picked)}>Delete {picked.length === 1 ? "1 link" : `${picked.length} links`}</Button>
-                  <button type="button" className={quiet} onClick={() => setPicked(undefined)}>Cancel</button>
-                </>
-              ) : (
-                <>
-                  {links.length > 0 && <button type="button" className={quiet} onClick={() => setPicked([])}>Pick several</button>}
-                  <button type="button" className={quiet} onClick={() => setDialog({ name: "import" })}>Import</button>
-                  {links.length > 0 && <button type="button" className={quiet} onClick={() => download("/api/v1/url/export/csv", "shunyalink-links.csv").catch((error) => toast.error(error.message))}>Export</button>}
-                </>
-              )}
-              {totalPages > 1 && (
-                <nav aria-label="Pages" className="ml-auto flex items-center gap-4">
-                  <button type="button" className={quiet} disabled={page === 0} onClick={() => setPlace({ search: settled, page: page - 1 })}>Newer</button>
-                  <span className="text-muted-foreground">{page * 20 + 1}–{Math.min((page + 1) * 20, totalElements)} of {totalElements}</span>
-                  <button type="button" className={quiet} disabled={page >= totalPages - 1} onClick={() => setPlace({ search: settled, page: page + 1 })}>Older</button>
-                </nav>
-              )}
-            </div>
-          }
+          footer={totalPages > 1 && (
+            <nav aria-label="Pages" className="flex items-center justify-end gap-4 px-4 py-4">
+              <button type="button" className={quiet} disabled={page === 0} onClick={() => setPlace({ search: settled, page: page - 1 })}>Newer</button>
+              <span className="text-muted-foreground">{page * 20 + 1}–{Math.min((page + 1) * 20, totalElements)} of {totalElements}</span>
+              <button type="button" className={quiet} disabled={page >= totalPages - 1} onClick={() => setPlace({ search: settled, page: page + 1 })}>Older</button>
+            </nav>
+          )}
           panel={link && (
             <>
               <button type="button" className="px-5 pt-5 underline underline-offset-4 @3xl:hidden" onClick={() => show()}>All links</button>

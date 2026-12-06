@@ -669,6 +669,38 @@
         "tags" : [ "URL Management" ]
       }
     },
+    "/api/v1/url/my-links/summary" : {
+      "get" : {
+        "description" : "Counts all of the authenticated user's links by safety state, for the dashboard's summary.",
+        "operationId" : "summarizeMyLinks",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LinkSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "How your links stand",
+        "tags" : [ "URL Management" ]
+      }
+    },
     "/api/v1/url/qr/{shortId}" : {
       "get" : {
         "description" : "Generates a high-quality QR code with a center-logo overlay. Uses Error Correction Level H to ensure scannability even with branding.",
@@ -1322,6 +1354,39 @@
           "state" : {
             "type" : "string",
             "enum" : [ "LEGACY", "PENDING", "ALLOWED", "REVIEW", "BLOCKED", "UNKNOWN" ]
+          }
+        }
+      },
+      "LinkSummary" : {
+        "type" : "object",
+        "properties" : {
+          "blocked" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "checking" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "delayed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fine" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "oldestFineCheck" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "review" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unchecked" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

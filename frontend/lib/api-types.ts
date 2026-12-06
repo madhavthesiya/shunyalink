@@ -378,6 +378,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/url/my-links/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How your links stand
+         * @description Counts all of the authenticated user's links by safety state, for the dashboard's summary.
+         */
+        get: operations["summarizeMyLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/url/qr/{shortId}": {
         parameters: {
             query?: never;
@@ -711,6 +731,22 @@ export interface components {
             lastCheckedAt?: string;
             /** @enum {string} */
             state?: "LEGACY" | "PENDING" | "ALLOWED" | "REVIEW" | "BLOCKED" | "UNKNOWN";
+        };
+        LinkSummary: {
+            /** Format: int64 */
+            blocked?: number;
+            /** Format: int64 */
+            checking?: number;
+            /** Format: int64 */
+            delayed?: number;
+            /** Format: int64 */
+            fine?: number;
+            /** Format: date-time */
+            oldestFineCheck?: string;
+            /** Format: int64 */
+            review?: number;
+            /** Format: int64 */
+            unchecked?: number;
         };
         LoginRequest: {
             /** Format: email */
@@ -1356,6 +1392,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageUrlStatsResponse"];
+                };
+            };
+        };
+    };
+    summarizeMyLinks: {
+        parameters: {
+            query: {
+                userId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LinkSummary"];
                 };
             };
         };

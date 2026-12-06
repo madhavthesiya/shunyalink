@@ -103,6 +103,11 @@ public interface UrlRepository extends JpaRepository<UrlEntity, Long>, UrlReposi
     Page<UrlEntity> searchByUserIdAndKeyword(@Param("userId") Long userId, @Param("search") String search,
                                               @Param("statuses") Collection<LinkStatus> statuses, Pageable pageable);
 
+    /** Every link of an owner, counted by status and safety state: one row per pair, for LinkSummary. */
+    @Query("SELECT u.status AS status, u.securityState AS state, COUNT(u) AS links, MIN(u.lastAssessedAt) AS oldest "
+            + "FROM UrlEntity u WHERE u.userId = :userId GROUP BY u.status, u.securityState")
+    List<LinkSummary.Count> countByState(@Param("userId") Long userId);
+
     @Query("SELECT COALESCE(SUM(u.clickCount), 0) FROM UrlEntity u")
     long sumTotalClicks();
 

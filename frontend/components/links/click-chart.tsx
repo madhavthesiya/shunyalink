@@ -17,10 +17,14 @@ export function ClickChart({ series, tall }: { series: Record<string, number>; t
   const max = Math.max(...bars.map(({ n }) => n), 1);
   const total = days.reduce((sum, [, n]) => sum + n, 0);
   const bar = at === undefined ? undefined : bars[at];
+  if (!total) return <p className="text-muted-foreground">No clicks in these {days.length} days. Share the link, and each click shows up here.</p>;
+  // The busiest day (or week), said only if it stands alone
+  const peaks = bars.filter(({ n }) => n === max);
+  const busiest = peaks.length === 1 ? `, most ${step === 1 ? "on" : "in the"} ${peaks[0].name.replace(/^W/, "w")}` : "";
 
   return (
     <div>
-      <p className="mb-2 text-lg font-semibold">{bar ? `${bar.name}: ${clicks(bar.n)}` : `${clicks(total)} in ${days.length} days`}</p>
+      <p className="mb-2 text-lg font-semibold">{bar ? `${bar.name}: ${clicks(bar.n)}` : `${clicks(total)} in ${days.length} days${busiest}`}</p>
       <div className={cn("flex items-end border-b border-muted-foreground", tall ? "h-64" : "h-36", bars.length > 40 ? "gap-px" : "gap-1")} onMouseLeave={() => setAt(undefined)}>
         {bars.map(({ name, n }, i) => (
           <button key={i} type="button" aria-label={`${name}: ${clicks(n)}`} className="group flex h-full min-w-0 flex-1 items-end"
