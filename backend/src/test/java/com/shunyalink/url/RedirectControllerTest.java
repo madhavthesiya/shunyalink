@@ -27,6 +27,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(RedirectController.class)
+@org.springframework.test.context.TestPropertySource(properties = {
+        "app.base-url=https://short.example", "app.frontend-url=https://site.example"})
 @Import({SecurityConfig.class, ClientIpResolver.class, com.shunyalink.cache.RedisGuard.class,
         com.shunyalink.cache.RedirectCache.class, com.shunyalink.safety.VisitorGate.class,
         io.micrometer.core.instrument.simple.SimpleMeterRegistry.class})
@@ -263,6 +265,22 @@ class RedirectControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<meta property=\"og:title\" content=\"Google\">")))
                 .andExpect(content().string(containsString("https://google.com")));
+    }
+
+    /**
+     * The preview's addresses come from the settings, so a new domain is a settings change. Never from the request: behind
+     * Render's proxy it arrives as plain http, and its Host header is whatever the visitor sends.
+     */
+    @Test
+    void redirect_botPreview_namesTheConfiguredAddresses_notTheRequestsHost() throws Exception {
+        cached("abc123", "https://google.com", false, "Google");
+
+        mockMvc.perform(get("http://attacker.example/abc123").header("User-Agent", WHATSAPP_UA))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<meta property=\"og:url\" content=\"https://short.example/abc123\">")))
+                .andExpect(content().string(containsString("<meta property=\"og:image\" content=\"https://site.example/logo-social.png\">")))
+                .andExpect(content().string(not(containsString("attacker.example"))))
+                .andExpect(content().string(not(containsString("madhavv"))));
     }
 
     @Test
