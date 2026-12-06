@@ -491,6 +491,37 @@
         "tags" : [ "User Profile" ]
       }
     },
+    "/api/v1/report/{shortId}" : {
+      "post" : {
+        "description" : "Asks for a check now; a report never blocks a link by itself. One report a link a day, and 10 a day in all, from each network address.",
+        "operationId" : "report",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LinkReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Report a link",
+        "tags" : [ "LinkGuard" ]
+      }
+    },
     "/api/v1/url/bulk-delete" : {
       "post" : {
         "operationId" : "bulkDelete",
@@ -1334,6 +1365,21 @@
           }
         },
         "required" : [ "idToken" ]
+      },
+      "LinkReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "PHISHING", "MALWARE", "SCAM", "SPAM", "OTHER" ]
+          }
+        },
+        "required" : [ "reason" ]
       },
       "LinkSecurity" : {
         "type" : "object",

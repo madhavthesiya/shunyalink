@@ -51,6 +51,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/url/stats/public").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/url/qr/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/url/resolve/**").permitAll()
+                        // Visitors report links without an account (plan PR 10); limited per network address
+                        .requestMatchers(HttpMethod.POST, "/api/v1/report/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/portfolio/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/profile/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/profile/settings").authenticated()

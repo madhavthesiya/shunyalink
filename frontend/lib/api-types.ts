@@ -304,6 +304,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/report/{shortId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a link
+         * @description Asks for a check now; a report never blocks a link by itself. One report a link a day, and 10 a day in all, from each network address.
+         */
+        post: operations["report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/url/bulk-delete": {
         parameters: {
             query?: never;
@@ -723,6 +743,11 @@ export interface components {
         };
         GoogleTokenRequest: {
             idToken: string;
+        };
+        LinkReportRequest: {
+            note?: string;
+            /** @enum {string} */
+            reason: "PHISHING" | "MALWARE" | "SCAM" | "SPAM" | "OTHER";
         };
         LinkSecurity: {
             checking?: boolean;
@@ -1291,6 +1316,30 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ProfileResponse"];
                 };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shortId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
