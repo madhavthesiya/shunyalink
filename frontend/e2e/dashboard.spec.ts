@@ -20,7 +20,7 @@ test("a blocked link is marked with a word, not only a colour", async ({ page })
 
 test("typing a search asks the server once, after the typing stops", async ({ page }) => {
   await open(page);
-  const sent = calls(page, "/my-links");
+  const sent = calls(page, "/my-links?"); // the list, not its summary
   await page.getByLabel("Search your links").pressSequentially("notes", { delay: 60 });
   await expect(page.getByRole("button", { name: /^My GitHub/ })).toBeHidden();
   await expect(page.getByRole("button", { name: /^Private notes/ })).toBeVisible();
@@ -58,7 +58,7 @@ test("a deleted link comes back with Undo, and the server never hears about it",
 
 test("leaving right after deleting still deletes", async ({ page, request }) => {
   await open(page);
-  await page.getByRole("button", { name: "Pick several" }).click();
+  await page.getByRole("button", { name: "Select" }).click();
   await page.getByRole("checkbox", { name: "Private notes" }).click();
   await page.getByRole("checkbox", { name: "Old campaign" }).click();
   await page.getByRole("button", { name: "Delete 2 links" }).click();
@@ -164,10 +164,13 @@ test("the bio page is built in one place, next to what visitors will see", async
   expect(saved.map((body) => JSON.parse(body))).toEqual([{ bioText: "Hello there", themeColor: "#f2c230" }]); // only what changed
 });
 
-test("a blocked link says why, in words, and can be found at once", async ({ page }) => {
+test("the summary says how every link stands, and leads to the blocked one", async ({ page }) => {
   await open(page);
-  await expect(page.getByText("1 link is blocked.")).toBeVisible();
-  await page.getByRole("button", { name: "Show", exact: true }).click();
+  const summary = page.getByRole("region", { name: "How your links stand" });
+  await expect(summary).toContainText("Two links are fine and one is blocked.");
+  await expect(summary).toContainText("Every fine link was checked in the last 2 hours.");
+  await expect(page.getByRole("button", { name: /^My GitHub/ })).toContainText("github.com"); // the site, not the code
+  await summary.getByRole("button", { name: "See the blocked one" }).click();
   await expect(page.getByRole("button", { name: /^My GitHub/ })).toBeHidden();
   await page.getByRole("button", { name: /^Old campaign/ }).click();
   const panel = page.getByRole("region", { name: "Old campaign" });
@@ -176,7 +179,7 @@ test("a blocked link says why, in words, and can be found at once", async ({ pag
   await expect(panel.getByRole("listitem")).toHaveCount(2);
   await expect(panel.getByRole("button", { name: "Check it now" })).toHaveCount(0); // a check never lifts a block
   expect((await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
-  await page.getByRole("button", { name: "Show all" }).click();
+  await summary.getByRole("button", { name: "Show every link" }).click();
   await expect(page.getByRole("button", { name: /^My GitHub/ })).toBeVisible();
 });
 

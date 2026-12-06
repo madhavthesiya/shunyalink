@@ -1,5 +1,5 @@
 import { Sign, type SignName } from "@/components/brand/sign";
-import type { LinkState } from "@/lib/links";
+import { checkedAgo, type LinkState } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 /** "No issues", never "safe": a check can only say what it didn't find. */
@@ -20,11 +20,13 @@ export function StateChip({ state }: { state: LinkState }) {
   );
 }
 
-export function StateBanner({ state, reason }: { state: LinkState; reason?: string }) {
+/** A link's state, why, and when it was last checked (not while a check is running: that one is newer). */
+export function StateBanner({ state, reason, checkedAt }: { state: LinkState; reason?: string; checkedAt?: string }) {
   return (
     <div className={cn("rounded-md px-4 py-3", STATE[state].colours, state === "blocked" && "bg-signal text-signal-ink")}>
       <p className="text-lg leading-snug font-semibold">{STATE[state].word}</p>
       <p>{reason} {STATE[state].explain}</p>
+      {checkedAt && state !== "checking" && <p className="mt-1">{checkedAgo(checkedAt)}.</p>}
     </div>
   );
 }

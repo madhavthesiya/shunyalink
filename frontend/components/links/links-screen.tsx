@@ -1,13 +1,15 @@
 import { CopyButton } from "@/components/copy-button";
 import { StateChip } from "@/components/links/link-state";
-import { linkState, type LinkData } from "@/lib/links";
+import { linkState, siteOf, type LinkData } from "@/lib/links";
 import { cn } from "@/lib/utils";
+
+const ROW = "grid-cols-[2.5rem_minmax(0,1fr)_auto] @lg:grid-cols-[2.5rem_minmax(0,1fr)_4rem_9rem]";
 
 /**
  * The dashboard's main screen: the list, and beside it the open link. It holds no data of its own. The home page gives it example
  * links, so what visitors see there is the product itself.
  */
-export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onSearch, searchRef, action, notice, footer, panel, narrow, children }: {
+export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onSearch, searchRef, action, summary, tools, footer, panel, narrow, children }: {
   links: LinkData[];
   openId?: string;
   onOpen: (link: LinkData) => void;
@@ -18,7 +20,10 @@ export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onS
   onSearch: (text: string) => void;
   searchRef?: React.Ref<HTMLInputElement>;
   action: React.ReactNode;
-  notice?: React.ReactNode;
+  /** How all the links stand, above the list. */
+  summary?: React.ReactNode;
+  /** Buttons that act on the list, in a row above it. */
+  tools?: React.ReactNode;
   footer?: React.ReactNode;
   panel: React.ReactNode;
   /** What a narrow screen has room for. Left out: both, one after the other. */
@@ -35,29 +40,44 @@ export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onS
             className="h-10 w-28 min-w-0 rounded-md border border-input bg-transparent px-3 placeholder:text-muted-foreground @lg:w-40 @7xl:w-64" />
           {action}
         </div>
-        {notice}
+        {summary}
+        {(tools || (!children && links.length > 0)) && (
+          <div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-2">
+            {tools}
+            {!children && links.length > 0 && (
+              <div aria-hidden className={cn("hidden w-full gap-x-4 pt-2 pr-1 text-[0.95rem] text-muted-foreground @lg:grid", ROW, !picked && "pr-[3.25rem]")}>
+                <span className="col-span-2">Link</span><span className="text-right">Clicks</span><span className="justify-self-end">Safety</span>
+              </div>
+            )}
+          </div>
+        )}
         {children ?? (
-          <ul>
+          <ul className="border-t">
             {links.map((link) => {
               const state = linkState(link);
               const isPicked = picked?.includes(link.shortId ?? "");
+              const name = link.title || link.shortId || "";
               return (
                 <li key={link.shortId} className={cn("flex items-center border-b hover:bg-muted", (picked ? isPicked : link.shortId === openId) && (narrow && !picked ? "@3xl:bg-muted" : "bg-muted"))}>
                   <button type="button" {...(picked ? { role: "checkbox", "aria-checked": isPicked } : { "aria-pressed": link.shortId === openId })} onClick={() => onOpen(link)}
-                    className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-3 pr-1 pl-4 text-left -outline-offset-3 @lg:grid-cols-[minmax(0,1fr)_3.5rem_9rem]">
-                    <span className="flex min-w-0 items-center gap-3">
-                      {picked && <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-xs border-[1.5px] border-foreground text-sm leading-none", isPicked && "bg-foreground text-background")}>{isPicked && "✓"}</span>}
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold">{link.title || link.shortId}</span>
-                        <span className="block truncate text-[0.95rem] text-muted-foreground">/{link.shortId}</span>
+                    className={cn("grid min-w-0 flex-1 items-center gap-x-4 py-3 pr-1 pl-4 text-left -outline-offset-3", ROW)}>
+                    {picked ? (
+                      <span aria-hidden className="grid size-10 place-items-center">
+                        <span className={cn("grid size-5 place-items-center rounded-xs border-[1.5px] border-foreground text-sm leading-none", isPicked && "bg-foreground text-background")}>{isPicked && "✓"}</span>
                       </span>
+                    ) : (
+                      <span aria-hidden className="grid size-10 place-items-center rounded-md border bg-background text-[1.0625rem] font-extrabold uppercase">{[...name][0]}</span>
+                    )}
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{name}</span>
+                      <span className="block truncate text-[0.95rem] text-muted-foreground">{siteOf(link.longUrl) ?? `/${link.shortId}`}</span>
                     </span>
                     <span className="hidden text-right tabular-nums @lg:block">
                       {(link.clickCount ?? 0).toLocaleString("en-IN")}<span className="sr-only"> clicks</span>
                     </span>
                     <span className="justify-self-end">{state && <StateChip state={state} />}</span>
                   </button>
-                  {!picked && <CopyButton onCopy={() => onCopy(link)} name={link.title || link.shortId} className="mr-2" />}
+                  {!picked && <CopyButton onCopy={() => onCopy(link)} name={name} className="mr-2" />}
                 </li>
               );
             })}

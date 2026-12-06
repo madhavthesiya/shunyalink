@@ -87,3 +87,67 @@ export function asPublic(link: LinkData): Schema<"PublicBioLink"> {
     checkedAt: link.securityState === "ALLOWED" ? link.lastCheckedAt : undefined,
   };
 }
+
+export type LinkSummary = Schema<"LinkSummary">;
+
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const count = (n: number) => WORDS[n] ?? n.toLocaleString("en-IN");
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+/** What each state says of one link, and of several. The same words as the list's state chips. */
+const SAYS: [keyof LinkSummary, string, string][] = [
+  ["fine", "is fine", "are fine"],
+  ["checking", "is being checked", "are being checked"],
+  ["review", "looks unusual", "look unusual"],
+  ["delayed", "couldn't be checked", "couldn't be checked"],
+  ["blocked", "is blocked", "are blocked"],
+  ["unchecked", "was made before checks began", "were made before checks began"],
+];
+
+/** For the home page's example links, which have no server to count them. The dashboard asks the server. */
+export function summarize(links: LinkData[]): LinkSummary {
+  const summary = { fine: 0, checking: 0, review: 0, delayed: 0, blocked: 0, unchecked: 0 };
+  const key = { safe: "fine", checking: "checking", review: "review", delayed: "delayed", blocked: "blocked" } as const;
+  let oldestFineCheck: string | undefined;
+  for (const link of links) {
+    const state = linkState(link);
+    summary[state ? key[state] : "unchecked"]++;
+    if (state === "safe" && link.lastCheckedAt && (!oldestFineCheck || link.lastCheckedAt < oldestFineCheck)) oldestFineCheck = link.lastCheckedAt;
+  }
+  return { ...summary, oldestFineCheck };
+}
+
+/** The worst state among the links, for the summary's colour and sign. Undefined if there are none. */
+export function worstState(summary: LinkSummary): LinkState | undefined {
+  if (summary.blocked) return "blocked";
+  if (summary.review) return "review";
+  if (summary.checking) return "checking";
+  if (summary.delayed || summary.unchecked) return "delayed";
+  return summary.fine ? "safe" : undefined;
+}
+
+/**
+ * The dashboard's summary in two sentences: how the links stand ("Four links are fine, one is being checked and one is
+ * blocked.") and, if any are fine, how recently they were all checked. Every count is of all the links, not one page.
+ */
+export function summaryInWords(summary: LinkSummary, now = Date.now()) {
+  const parts = SAYS.flatMap(([key, one, many]) => (summary[key] ? [[summary[key] as number, one, many] as const] : []));
+  const total = parts.reduce((sum, [n]) => sum + n, 0);
+  if (!total) return undefined;
+
+  let headline: string;
+  if (total === 1) headline = `Your link ${parts[0][1]}.`;
+  else if (parts.length === 1) headline = `${total === 2 ? "Both" : `All ${count(total)}`} links ${parts[0][2]}.`;
+  else {
+    const said = parts.map(([n, one, many], i) => `${count(n)}${i === 0 ? (n === 1 ? " link" : " links") : ""} ${n === 1 ? one : many}`);
+    headline = `${capital(new Intl.ListFormat("en-IN").format(said))}.`;
+  }
+
+  let checked: string | undefined;
+  if (summary.fine && summary.oldestFineCheck) {
+    const hours = Math.max(1, Math.ceil((now - Date.parse(summary.oldestFineCheck)) / 3_600_000));
+    const span = hours === 1 ? "hour" : hours < 48 ? `${hours} hours` : `${Math.floor(hours / 24)} days`;
+    checked = `${summary.fine === 1 ? "The fine link was" : "Every fine link was"} checked in the last ${span}.`;
+  }
+  return { headline, checked };
+}

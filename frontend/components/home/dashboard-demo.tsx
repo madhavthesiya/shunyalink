@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { EXAMPLE_LINKS, exampleSecurity } from "@/components/home/example-links";
 import { AppFrame, MENU, menuItem } from "@/components/links/app-frame";
 import { LinkPanel } from "@/components/links/link-panel";
+import { SummaryBar } from "@/components/links/link-summary";
 import { LinksScreen } from "@/components/links/links-screen";
+import { summarize } from "@/lib/links";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +23,7 @@ export function DashboardDemo({ className }: { className?: string }) {
     <AppFrame className={cn("overflow-hidden rounded-xl border", className)}
       menu={MENU.map(({ name }, i) => <span key={name} aria-current={i === 0 ? "page" : undefined} className={menuItem}>{name}</span>)}>
       <LinksScreen links={found} openId={open.shortId} onOpen={setOpen} onCopy={explain} search={search} onSearch={setSearch}
+        summary={<SummaryBar summary={summarize(EXAMPLE_LINKS)} />}
         action={<Button asChild variant="signal" className="h-10 px-3.5"><a href="#tools">New link</a></Button>}
         panel={<LinkPanel link={open} security={exampleSecurity(open)} onCopy={explain} onAction={explain} />}>
         {found.length ? undefined : <p className="px-4 py-8 text-muted-foreground">No links match. Try another word.</p>}
