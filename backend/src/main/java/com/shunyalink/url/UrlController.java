@@ -97,6 +97,12 @@ public class UrlController {
         return urlService.getMyLinks(userId, search, blocked, pageable);
     }
 
+    @Operation(summary = "How your links stand", description = "Counts all of the authenticated user's links by safety state, for the dashboard's summary.", security = @SecurityRequirement(name = "Bearer Authentication"))
+    @GetMapping("/my-links/summary")
+    public LinkSummary summarizeMyLinks(@CurrentUser Long userId) {
+        return urlService.summarize(userId);
+    }
+
     @Operation(summary = "Reorder links", description = "Updates the sequence of links for the authenticated user.", security = @SecurityRequirement(name = "Bearer Authentication"))
     @PutMapping("/reorder")
     public ResponseEntity<Void> reorderLinks(@CurrentUser Long userId, @Valid @RequestBody ReorderRequest request) {
