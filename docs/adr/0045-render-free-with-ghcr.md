@@ -1,6 +1,7 @@
 # ADR 0045: The backend moves to Render's free plan, with images on GHCR
 
-- **Status:** Accepted (6 Dec 2026). Changes where ADR 0006's pipeline deploys to; its gates (tests, image scan, smoke test,
+- **Status:** Accepted (6 Dec 2026), amended the same day: the image is public, not private (see "Amendment").
+  Changes where ADR 0006's pipeline deploys to; its gates (tests, image scan, smoke test,
   automatic rollback) stay as they were.
 - **Code:** `.github/workflows/deploy-backend-render.yml`, `.github/scripts/render-deploy.sh` (tested by
   `test-render-deploy.sh`), `render.yaml`, `backend/Dockerfile.backend`, `application.properties` (shutdown).
@@ -40,7 +41,8 @@ A spike on Dec 2 measured the image with those limits. Untuned, it was healthy a
      complete" in 3 s.
 5. **Keep-awake is external** (a 5-minute health check by an uptime monitor). It also alerts the owner when the site is down, and its
    traffic keeps the Supabase database from being paused for inactivity.
-6. **The image stays private**, pulled by Render with a GitHub token that can only read packages.
+6. ~~**The image stays private**, pulled by Render with a GitHub token that can only read packages.~~ Replaced: the image is
+   public. See "Amendment".
 
 ## Consequences
 
@@ -50,3 +52,18 @@ A spike on Dec 2 measured the image with those limits. Untuned, it was healthy a
   image (Actions → Deploy backend → Run workflow).
 - Bursts queue: 20 requests at once had a p95 of about 3.5 s in the spike. LinkGuard's workers share the same 0.1 CPU.
 - The Azure workflow is gone. Azure itself is deleted by the owner once Render is verified.
+
+## Amendment (6 Dec 2026): the image is public
+
+The first publish showed that the package took the repository's public visibility. We kept it public instead of making it private:
+
+- **Nothing secret is in it.** Every secret is an environment variable Render sets at start-up; the image has only the compiled code,
+  the JVM and the libraries. The code and `pom.xml` are already public, so the image shows nothing new, library versions included.
+  CI's image scan still fails the build on a known serious vulnerability.
+- **A private image needs a token that expires.** Render would pull with a `read:packages` token. When it expires (a year at most
+  for a token we'd want), every deploy fails until someone notices and replaces it.
+- **Private packages have free-plan storage and download limits; public ones don't.** Each Render deploy downloads the image.
+- **Cost:** anyone can pull and run the backend image. They could already build it from the source.
+
+Checked: an anonymous pull of `:main` returns the manifest (HTTP 200). `render.yaml` no longer names a registry credential, and the
+owner's steps lose the token and the credential.
