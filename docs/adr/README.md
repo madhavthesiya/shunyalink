@@ -54,6 +54,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0047](0047-public-bio-links-show-site-and-check.md) | A public bio link shows the site it goes to, and when it was last checked | Accepted |
 | [0048](0048-dashboard-summary-in-words.md) | The dashboard says how every link stands, in words, counted by the database | Accepted |
 | [0049](0049-visitor-reports-ask-for-a-check.md) | A visitor's report asks for a check; it never blocks a link | Accepted |
+| [0050](0050-operator-review.md) | A person decides what the checks couldn't settle, and a person's allow is remembered | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.

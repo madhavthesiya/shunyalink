@@ -4,6 +4,43 @@
  */
 
 export interface paths {
+    "/api/v1/admin/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** See what needs a decision */
+        get: operations["queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/review/{shortId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allow or block a link
+         * @description Refused with 409 if the link changed since the version you looked at.
+         */
+        post: operations["decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/forgot-password": {
         parameters: {
             query?: never;
@@ -876,6 +913,34 @@ export interface components {
         ResolveRequest: {
             password: string;
         };
+        ReviewDecisionRequest: {
+            /** @enum {string} */
+            decision: "ALLOW" | "BLOCK";
+            reason: string;
+            /** Format: int64 */
+            securityVersion: number;
+        };
+        ReviewItem: {
+            /** Format: date-time */
+            lastCheckedAt?: string;
+            longUrl?: string;
+            notes?: string[];
+            reasons?: ("PHISHING" | "MALWARE" | "SCAM" | "SPAM" | "OTHER")[];
+            /** Format: int32 */
+            reports?: number;
+            /** Format: int64 */
+            securityVersion?: number;
+            shortId?: string;
+            /** @enum {string} */
+            state?: "LEGACY" | "PENDING" | "ALLOWED" | "REVIEW" | "BLOCKED" | "UNKNOWN";
+            title?: string;
+        };
+        ReviewOutcome: {
+            /** Format: int64 */
+            securityVersion?: number;
+            /** @enum {string} */
+            state?: "LEGACY" | "PENDING" | "ALLOWED" | "REVIEW" | "BLOCKED" | "UNKNOWN";
+        };
         ShortenRequest: {
             customAlias?: string;
             /** Format: int32 */
@@ -963,6 +1028,56 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    queue: {
+        parameters: {
+            query: {
+                userId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewItem"][];
+                };
+            };
+        };
+    };
+    decide: {
+        parameters: {
+            query: {
+                userId: number;
+            };
+            header?: never;
+            path: {
+                shortId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewOutcome"];
+                };
+            };
+        };
+    };
     forgotPassword: {
         parameters: {
             query?: never;

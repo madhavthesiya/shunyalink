@@ -21,6 +21,9 @@
     "Bearer Authentication" : [ ]
   } ],
   "tags" : [ {
+    "description" : "For operators: what the checks couldn't settle, and what visitors reported",
+    "name" : "LinkGuard review"
+  }, {
     "description" : "Endpoints for managing user display names, bios, and theme colors",
     "name" : "User Profile"
   }, {
@@ -40,6 +43,89 @@
     "name" : "LinkGuard"
   } ],
   "paths" : {
+    "/api/v1/admin/review" : {
+      "get" : {
+        "operationId" : "queue",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReviewItem"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "See what needs a decision",
+        "tags" : [ "LinkGuard review" ]
+      }
+    },
+    "/api/v1/admin/review/{shortId}" : {
+      "post" : {
+        "description" : "Refused with 409 if the link changed since the version you looked at.",
+        "operationId" : "decide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shortId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewDecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReviewOutcome"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Allow or block a link",
+        "tags" : [ "LinkGuard review" ]
+      }
+    },
     "/api/v1/auth/forgot-password" : {
       "post" : {
         "description" : "Sends a password reset link if an account exists. The response is identical either way.",
@@ -1733,6 +1819,81 @@
           }
         },
         "required" : [ "password" ]
+      },
+      "ReviewDecisionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "decision" : {
+            "type" : "string",
+            "enum" : [ "ALLOW", "BLOCK" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "securityVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "decision", "reason", "securityVersion" ]
+      },
+      "ReviewItem" : {
+        "type" : "object",
+        "properties" : {
+          "lastCheckedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "longUrl" : {
+            "type" : "string"
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "PHISHING", "MALWARE", "SCAM", "SPAM", "OTHER" ]
+            }
+          },
+          "reports" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "securityVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "shortId" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "LEGACY", "PENDING", "ALLOWED", "REVIEW", "BLOCKED", "UNKNOWN" ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReviewOutcome" : {
+        "type" : "object",
+        "properties" : {
+          "securityVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "LEGACY", "PENDING", "ALLOWED", "REVIEW", "BLOCKED", "UNKNOWN" ]
+          }
+        }
       },
       "ShortenRequest" : {
         "type" : "object",
