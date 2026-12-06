@@ -51,8 +51,14 @@ public class ProfileService {
     public String updateProfilePicture(Long userId, MultipartFile file) throws IOException {
         String secureUrl = cloudinary.uploadProfilePicture(file);
         UserEntity user = users.findById(userId).orElseThrow(() -> new NotFoundException("User not found"));
+        String previous = user.getProfilePictureUrl();
         user.setProfilePictureUrl(secureUrl);
         users.save(user);
+        // Only once nothing points at it: a replaced picture would otherwise stay in Cloudinary for good, and deleting an
+        // account (docs/operations/delete-account.md) could only remove the latest one.
+        if (previous != null && !previous.equals(secureUrl)) {
+            cloudinary.deleteProfilePicture(previous);
+        }
         return secureUrl;
     }
 }
