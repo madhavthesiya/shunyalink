@@ -35,8 +35,9 @@ SELECT id, email, created_at FROM users WHERE email ILIKE '%part-of-their-addres
 If the last column has an address, open Cloudinary's **Media Library**, folder `shunyalink/profile_pictures`, find the file
 named in that address, and delete it.
 
-Known gap: each upload gets a new file name, and a picture they replaced earlier isn't recorded anywhere. Until that is
-fixed, those older files stay in Cloudinary.
+That is their only picture: when someone changes their picture, the old one is deleted from Cloudinary as soon as the new
+one is saved. If that delete fails, the server logs "Could not delete a replaced profile picture" and the old file stays.
+Pictures replaced before 6 December 2026 were never deleted, and nothing records whose they were.
 
 ## 4. Reply
 

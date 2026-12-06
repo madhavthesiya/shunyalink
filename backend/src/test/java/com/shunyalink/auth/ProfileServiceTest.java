@@ -56,5 +56,23 @@ class ProfileServiceTest {
         assertThat(profiles.updateProfilePicture(7L, file)).isEqualTo("https://img.example/new.png");
         assertThat(me.getProfilePictureUrl()).isEqualTo("https://img.example/new.png");
         verify(users).save(me);
+        verify(cloudinary, never()).deleteProfilePicture(org.mockito.ArgumentMatchers.any()); // there was none before
+    }
+
+    @Test
+    void replacingAPicture_deletesTheOldOne_onlyAfterTheNewOneIsSaved() throws Exception {
+        var file = new MockMultipartFile("file", "me.png", "image/png", new byte[] {1, 2, 3});
+        UserEntity me = user(7L);
+        me.setProfilePictureUrl("https://img.example/old.png");
+        when(cloudinary.uploadProfilePicture(file)).thenReturn("https://img.example/new.png");
+        when(users.findById(7L)).thenReturn(Optional.of(me));
+
+        profiles.updateProfilePicture(7L, file);
+
+        // If saving failed, the user would still point at the old picture: it must not be gone by then.
+        var order = org.mockito.Mockito.inOrder(users, cloudinary);
+        order.verify(users).save(me);
+        order.verify(cloudinary).deleteProfilePicture("https://img.example/old.png");
+        verify(cloudinary, org.mockito.Mockito.times(1)).deleteProfilePicture(org.mockito.ArgumentMatchers.any()); // and not before too
     }
 }
