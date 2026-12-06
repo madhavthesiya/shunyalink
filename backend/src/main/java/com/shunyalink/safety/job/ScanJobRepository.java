@@ -163,8 +163,13 @@ public class ScanJobRepository {
                     verdict.decision().name(), verdict.riskBand(), reasonCodes, evidence, verdict.aiUsed(),
                     verdict.provider(), OffsetDateTime.ofInstant(verdict.observedAt(), ZoneOffset.UTC));
 
-            SecurityState applied = link.state() == SecurityState.BLOCKED ? SecurityState.BLOCKED : verdict.decision();
+            // A person's allow covers the doubts they looked at (ADR 0050): for the destination they allowed, a check's REVIEW
+            // doesn't hold the link again. The result above still records REVIEW, and hard evidence (BLOCKED) still applies.
+            boolean personAllowed = verdict.decision() == SecurityState.REVIEW && operatorAllowed(job);
+            SecurityState applied = link.state() == SecurityState.BLOCKED ? SecurityState.BLOCKED
+                    : personAllowed ? SecurityState.ALLOWED : verdict.decision();
             boolean allowed = applied == SecurityState.ALLOWED;
+            java.time.Duration allowedFor = personAllowed ? com.shunyalink.safety.scan.PolicyV1.ALLOWED_FOR : verdict.allowedFor();
             compareAndSet(link, job, """
                     UPDATE urls SET security_state = ?, security_version = security_version + 1,
                            status = CASE WHEN ?::boolean THEN 'FLAGGED' ELSE status END,
@@ -175,7 +180,7 @@ public class ScanJobRepository {
                                                       THEN now() + make_interval(secs => ?::double precision) END
                      WHERE id = ? AND security_version = ?
                     """, applied.name(), applied == SecurityState.BLOCKED, applied == SecurityState.BLOCKED, allowed,
-                    allowed ? seconds(verdict.allowedFor()) : 0.0, job.urlId(), link.securityVersion());
+                    allowed ? seconds(allowedFor) : 0.0, job.urlId(), link.securityVersion());
             finish(job, "SUCCEEDED", null);
             return JobOutcome.PUBLISHED;
         });
@@ -270,6 +275,14 @@ public class ScanJobRepository {
             return new Fence(JobOutcome.LINK_EXPIRED, null);
         }
         return new Fence(null, link);
+    }
+
+    /** True if the latest operator decision on this destination of the link was ALLOW. */
+    private boolean operatorAllowed(ClaimedJob job) {
+        return jdbc.query("""
+                SELECT decision = 'ALLOW' FROM link_review_decision WHERE url_id = ? AND destination_version = ?
+                 ORDER BY created_at DESC, id DESC LIMIT 1
+                """, rs -> rs.next() && rs.getBoolean(1), job.urlId(), job.destinationVersion());
     }
 
     private void finish(ClaimedJob job, String state, String failureCode) {
