@@ -22,6 +22,8 @@ const pages = [
   { name: "check delayed page", path: "/delayed/Zr5Bn1c", shows: "We couldn't check this link" },
   { name: "not found", path: "/nobody-here", shows: "Nothing at this address", status: 404 },
   { name: "report page", path: "/report", shows: "What's wrong with it?" },
+  { name: "privacy page", path: "/privacy", shows: "We never store a visitor's IP address." },
+  { name: "terms page", path: "/terms", shows: "What you may not link to" },
 ];
 
 async function open(page: Page, path: string, { theme = "light", loggedIn = false } = {}) {

@@ -1,5 +1,7 @@
 const LINKS = [
   { label: "Report a link", href: "/report" },
+  { label: "Privacy", href: "/privacy" },
+  { label: "Terms", href: "/terms" },
   { label: "Source code", href: "https://github.com/madhavthesiya/shunyalink" },
   { label: "LinkedIn", href: "https://www.linkedin.com/in/madhavthesiya/" },
   { label: "Email", href: "mailto:madhavthesiya07@gmail.com" },
