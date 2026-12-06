@@ -81,7 +81,31 @@ public class SafeUrlFetcher {
         return port == -1 || port == 80 || port == 443;
     }
 
+    /**
+     * The page at this URL, after its redirects. {@code timeoutMs} limits the whole fetch, not just each wait: socket timeouts
+     * restart with every byte, so a server that drips its page would otherwise hold the caller for hours.
+     */
     public Document fetch(String url, int timeoutMs) throws IOException {
+        FutureTask<Document> task = new FutureTask<>(() -> fetchHops(url, timeoutMs));
+        Thread.ofVirtual().start(task);
+        try {
+            return task.get(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new java.io.InterruptedIOException("Interrupted while fetching a page");
+        } catch (TimeoutException e) {
+            throw new IOException("No complete page within " + timeoutMs + " ms");
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof IOException io) {
+                throw io; // BlockedUrlException included, so callers still tell "refused" from "failed"
+            }
+            throw new IOException(e.getCause());
+        } finally {
+            task.cancel(true); // interrupting a virtual thread closes the socket it's waiting on
+        }
+    }
+
+    private Document fetchHops(String url, int timeoutMs) throws IOException {
         URI current = validate(url);
         try (CloseableHttpClient client = newClient(timeoutMs)) {
             for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
