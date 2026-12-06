@@ -65,6 +65,14 @@ const CHECKS = { ALLOWED: [fine], BLOCKED: [{ result: "BLOCKED", reasons: ["SAFE
 
 const received = [];
 const reported = new Set(); // like the server's one-a-day limit: a second report of the same link is refused
+let reviewQueue = [
+  { shortId: "Hd7Rv2p", title: "Paypal login", longUrl: "https://paypa1-secure.com/login", state: "REVIEW", securityVersion: 3,
+    lastCheckedAt: "2026-12-06T01:00:00Z", reports: 0, reasons: [], notes: [] },
+  { shortId: "Rc4Fq8w", title: "Free recharge", longUrl: "https://free-recharge.example/offer", state: "ALLOWED", securityVersion: 5,
+    lastCheckedAt: "2026-12-06T02:00:00Z", reports: 3, reasons: ["PHISHING", "SCAM"], notes: ["Asked for my UPI PIN", "Fake Jio offer"] },
+  { shortId: "Stale77", title: "Changed meanwhile", longUrl: "https://changed.example/", state: "UNKNOWN", securityVersion: 1,
+    reports: 0, reasons: [], notes: [] },
+];
 const port = Number(process.env.MOCK_API_PORT ?? 18081);
 http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "http://127.0.0.1:3101");
@@ -84,6 +92,25 @@ http.createServer((req, res) => {
     reported.add(report[1]);
     req.on("data", (body) => received.push(body.toString()));
     return req.on("end", () => res.writeHead(202).end());
+  }
+  if (pathname.startsWith("/api/v1/admin/review")) {
+    // Like the server: to anyone but an operator, the review queue doesn't exist
+    if (req.headers.authorization !== "Bearer operator-token") {
+      return res.writeHead(404, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 404, detail: "Not found" }));
+    }
+    if (req.method === "GET") return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(reviewQueue));
+    const shortId = pathname.slice("/api/v1/admin/review/".length);
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    return req.on("end", () => {
+      received.push(body);
+      if (shortId === "Stale77") {
+        return res.writeHead(409, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 409, detail: "This link changed while you were looking. Reload the queue and decide again." }));
+      }
+      const decision = JSON.parse(body).decision;
+      reviewQueue = reviewQueue.filter((item) => item.shortId !== shortId);
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ state: decision === "BLOCK" ? "BLOCKED" : "ALLOWED", securityVersion: 9 }));
+    });
   }
   if (pathname === "/api/v1/url/resolve/Pd3Lw8t") {
     return res.writeHead(401, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 401, detail: "Incorrect password" }));
