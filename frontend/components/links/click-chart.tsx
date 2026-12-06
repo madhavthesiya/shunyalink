@@ -38,16 +38,18 @@ export function ClickChart({ series, tall }: { series: Record<string, number>; t
   );
 }
 
-/** The biggest few of something, such as countries. One measure, so one colour. */
+/** The biggest few of something, such as countries. One measure, so one colour. The name never gets cut: the bar goes under it. */
 export function TopList({ counts, limit = 3 }: { counts: Record<string, number>; limit?: number }) {
   const top = Object.entries(counts).sort(([, a], [, b]) => b - a).slice(0, limit);
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col gap-3">
       {top.map(([name, n]) => (
-        <li key={name} className="grid grid-cols-[minmax(5.5rem,34%)_1fr_auto] items-center gap-3">
-          <span className="truncate">{name}</span>
-          <span className="h-3 rounded-r-xs bg-safe" style={{ width: `${Math.max((n / top[0][1]) * 100, 1)}%` }} />
-          <span className="min-w-9 text-right tabular-nums">{n.toLocaleString("en-IN")}</span>
+        <li key={name}>
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 wrap-anywhere">{name}</span>
+            <span className="tabular-nums">{n.toLocaleString("en-IN")}</span>
+          </span>
+          <span aria-hidden className="mt-1 block h-2 rounded-r-xs bg-safe" style={{ width: `${Math.max((n / top[0][1]) * 100, 1)}%` }} />
         </li>
       ))}
     </ul>

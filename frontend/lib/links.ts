@@ -151,3 +151,45 @@ export function summaryInWords(summary: LinkSummary, now = Date.now()) {
   }
   return { headline, checked };
 }
+
+export type Breakdown = "countries" | "devices" | "referrers";
+
+/** How the server stores a click's details, in words people read. Stored labels stay as they are, so old data still reads. */
+function readable(kind: Breakdown, label: string) {
+  if (kind === "countries") return label === "Local/Dev" ? "A private network" : label;
+  if (kind === "referrers") return label === "Direct" ? "Opened directly" : label;
+  const [browser, system] = label.split(" / ");
+  const known = (name?: string) => (name && name !== "Other" && name !== "Unknown" ? name : undefined);
+  const [b, s] = [known(browser), known(system)];
+  return b && s ? `${b} on ${s}` : b ?? s ?? "Unknown device";
+}
+
+/** A breakdown with readable labels. Labels that read the same are added together ("Unknown" and "Other / Other"). */
+export function readableCounts(kind: Breakdown, counts: Record<string, number> = {}) {
+  const merged: Record<string, number> = {};
+  for (const [label, n] of Object.entries(counts)) {
+    const name = readable(kind, label);
+    merged[name] = (merged[name] ?? 0) + n;
+  }
+  return merged;
+}
+
+const LEADS: Record<Breakdown, (name: string) => string> = {
+  countries: (name) => `from ${name}`,
+  devices: (name) => `on ${name}`,
+  referrers: (name) => (name === "Opened directly" ? "opened directly" : `through ${name}`),
+};
+
+/**
+ * "Mostly from India (75%), on Chrome on Android (67%) and through instagram.com (58%)." Each part only if it is
+ * more than half of that breakdown's clicks: "mostly" must be true. Undefined when nothing is.
+ */
+export function mostlyInWords(link: Pick<LinkData, Breakdown>) {
+  const parts = (["countries", "devices", "referrers"] as const).flatMap((kind) => {
+    const counts = Object.entries(readableCounts(kind, link[kind]));
+    const total = counts.reduce((sum, [, n]) => sum + n, 0);
+    const [name, n] = counts.sort(([, a], [, b]) => b - a)[0] ?? [];
+    return name && n / total > 0.5 ? [`${LEADS[kind](name)} (${Math.round((n / total) * 100)}%)`] : [];
+  });
+  return parts.length ? `Mostly ${new Intl.ListFormat("en-IN").format(parts)}.` : undefined;
+}

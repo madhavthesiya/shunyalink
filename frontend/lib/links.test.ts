@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asPublic, checkedAgo, everyDay, lastDays, linkState, shortDay, siteOf, summarize, summaryInWords, withCampaign, worstState } from "./links";
+import { asPublic, checkedAgo, everyDay, lastDays, linkState, mostlyInWords, readableCounts, shortDay, siteOf, summarize, summaryInWords, withCampaign, worstState } from "./links";
 
 describe("linkState", () => {
   it("claims nothing about a link that was never assessed", () => {
@@ -125,5 +125,29 @@ describe("summarize and worstState", () => {
     expect(worstState({ ...summary, blocked: 0 })).toBe("checking");
     expect(worstState({ ...summary, blocked: 0, review: 1 })).toBe("review"); // unusual outranks a check in progress
     expect(worstState({ fine: 2, checking: 0, review: 0, delayed: 0, blocked: 0, unchecked: 0 })).toBe("safe");
+  });
+});
+
+describe("readableCounts", () => {
+  it("turns stored labels into words, and adds up the ones that read the same", () => {
+    expect(readableCounts("devices", { "Chrome / Android": 6, "Edge / Other": 1, "Other / iOS": 2, "Other / Other": 3, Unknown: 1 }))
+      .toEqual({ "Chrome on Android": 6, Edge: 1, iOS: 2, "Unknown device": 4 });
+    expect(readableCounts("countries", { India: 9, "Local/Dev": 2 })).toEqual({ India: 9, "A private network": 2 });
+    expect(readableCounts("referrers", { Direct: 5, "instagram.com": 7 })).toEqual({ "Opened directly": 5, "instagram.com": 7 });
+    expect(readableCounts("referrers")).toEqual({});
+  });
+});
+
+describe("mostlyInWords", () => {
+  it("names the top of each breakdown only when it is more than half", () => {
+    expect(mostlyInWords({ countries: { India: 9, USA: 3 }, devices: { "Chrome / Android": 4, "Edge / Windows": 4 }, referrers: { Direct: 7, "x.com": 5 } }))
+      .toBe("Mostly from India (75%) and opened directly (58%).");
+    expect(mostlyInWords({ devices: { "Chrome / Android": 2, "Other / Other": 1 }, referrers: { "instagram.com": 3 } }))
+      .toBe("Mostly on Chrome on Android (67%) and through instagram.com (100%).");
+  });
+
+  it("says nothing when no breakdown has a majority, or there are no clicks", () => {
+    expect(mostlyInWords({ countries: { India: 1, USA: 1 } })).toBeUndefined();
+    expect(mostlyInWords({})).toBeUndefined();
   });
 });
