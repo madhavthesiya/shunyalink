@@ -60,16 +60,17 @@ export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onS
               return (
                 <li key={link.shortId} className={cn("flex items-center border-b hover:bg-muted", (picked ? isPicked : link.shortId === openId) && (narrow && !picked ? "@3xl:bg-muted" : "bg-muted"))}>
                   <button type="button" {...(picked ? { role: "checkbox", "aria-checked": isPicked } : { "aria-pressed": link.shortId === openId })} onClick={() => onOpen(link)}
-                    className={cn("grid min-w-0 flex-1 items-center gap-x-4 py-3 pr-1 pl-4 text-left -outline-offset-3", ROW)}>
+                    className={cn("grid min-w-0 flex-1 items-center gap-x-4 gap-y-1 py-3 pr-1 pl-4 text-left -outline-offset-3 @lg:gap-y-0", ROW)}>
                     {picked ? (
-                      <span aria-hidden className="grid size-10 place-items-center">
+                      <span aria-hidden className="row-span-2 grid size-10 place-items-center @lg:row-span-1">
                         <span className={cn("grid size-5 place-items-center rounded-xs border-[1.5px] border-foreground text-sm leading-none", isPicked && "bg-foreground text-background")}>{isPicked && "✓"}</span>
                       </span>
                     ) : (
-                      <span aria-hidden className="grid size-10 place-items-center rounded-md border bg-background text-[1.0625rem] font-extrabold uppercase">{[...name][0]}</span>
+                      <span aria-hidden className="row-span-2 grid size-10 place-items-center rounded-md border bg-background text-[1.0625rem] font-extrabold uppercase @lg:row-span-1">{[...name][0]}</span>
                     )}
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold">{name}</span>
+                    {/* On a phone the title gets the whole width; the safety label moves down beside the site */}
+                    <span className="contents @lg:block @lg:min-w-0">
+                      <span className="col-span-2 block truncate font-semibold">{name}</span>
                       <span className="block truncate text-[0.95rem] text-muted-foreground">{siteOf(link.longUrl) ?? `/${link.shortId}`}</span>
                     </span>
                     <span className="hidden text-right tabular-nums @lg:block">

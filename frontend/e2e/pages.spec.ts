@@ -95,6 +95,17 @@ test("the home page's dashboard works: search, open a link, see its state in wor
   await expect(panel.getByText("Needed to open it")).toBeVisible();
 });
 
+test("on a phone, a link's whole title fits; its safety goes on the line below", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "/");
+  const row = page.getByRole("button", { name: /^Robotics club group/ });
+  const title = row.getByText("Robotics club group", { exact: true });
+  expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const titleBox = (await title.boundingBox())!;
+  const chipBox = (await row.getByText("Being checked").boundingBox())!;
+  expect(chipBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 1);
+});
+
 test("the timeline can be moved with the keyboard, to the day before the link turned bad", async ({ page }) => {
   await open(page, "/");
   const day = page.getByRole("slider", { name: "Day in the example link's life" });
