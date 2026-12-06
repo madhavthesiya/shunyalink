@@ -8,7 +8,7 @@ import { StateBanner } from "@/components/links/link-state";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { Schema } from "@/lib/api";
-import { linkState, type LinkData } from "@/lib/links";
+import { linkState, readableCounts, type LinkData } from "@/lib/links";
 import { inWords } from "@/lib/reasons";
 import { API_URL } from "@/lib/site";
 
@@ -82,7 +82,7 @@ export function LinkPanel({ link, security, loading, onCopy, onAction }: {
       ) : (
         <>
           <ClickChart key={link.shortId} series={link.timeSeries ?? {}} />
-          <TopList counts={link.countries ?? {}} />
+          <TopList counts={readableCounts("countries", link.countries)} />
         </>
       )}
       {tab === "Clicks" && <button type="button" className="self-start underline underline-offset-4" onClick={() => onAction("stats")}>See devices and sources too</button>}

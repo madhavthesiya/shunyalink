@@ -86,7 +86,9 @@ http.createServer((req, res) => {
   const checked = links.find((link) => pathname === `/api/v1/url/${link.shortId}/security`);
   if (checked) routes[`GET ${pathname}`] = { state: checked.securityState, checking: false, lastCheckedAt: "2026-12-04T06:40:00Z", checks: CHECKS[checked.securityState] };
   const stats = links.find((link) => pathname === `/api/v1/url/stats/${link.shortId}`);
-  if (stats) routes[`GET ${pathname}`] = { ...stats, timeSeries: { "2026-11-30": 5, "2026-12-01": 7 }, countries: { India: 9, USA: 3 }, devices: { Android: 8, Windows: 4 }, referrers: { "instagram.com": 7, "Opened directly": 5 } };
+  if (stats) routes[`GET ${pathname}`] = { ...stats, timeSeries: { "2026-11-30": 5, "2026-12-01": 7 }, // Labels as the server stores them; the page must put them in words
+    countries: { India: 9, USA: 2, "Local/Dev": 1 }, devices: { "Chrome / Android": 7, "Edge / Windows": 3, "Other / Other": 1, Unknown: 1 },
+    referrers: { "instagram.com": 7, Direct: 5 } };
   const body = routes[`${req.method} ${pathname}`];
   res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body ?? { title: "Not Found", status: 404, message: "Not found" }));

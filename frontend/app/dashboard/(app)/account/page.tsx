@@ -1,33 +1,72 @@
 "use client";
 
 import Link from "next/link";
+import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useLogOut } from "@/hooks/use-log-out";
 import { useProfile, useSecurityEmails } from "@/hooks/use-links";
 
-const row = "flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t py-5";
+const THEMES = [["light", "Light"], ["dark", "Dark"], ["system", "Same as this device"]] as const;
+
+/** One group of settings: what it is on the left, the controls on the right; stacked on a phone. */
+function Section({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={`${title}-title`} className="grid gap-x-10 gap-y-4 border-t py-7 @2xl:grid-cols-[14rem_minmax(0,1fr)]">
+      <div>
+        <h2 id={`${title}-title`} className="text-xl font-semibold">{title}</h2>
+        <p className="mt-1 text-[0.95rem] text-muted-foreground">{note}</p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-5">{children}</div>
+    </section>
+  );
+}
 
 export default function AccountPage() {
   const { data: profile, error, refetch } = useProfile();
   const emails = useSecurityEmails();
   const logOut = useLogOut();
+  const { theme = "system", setTheme } = useTheme();
+
   return (
-    <div className="w-full max-w-2xl px-4 py-8 sm:px-8">
+    <div className="w-full max-w-4xl px-4 py-8 sm:px-8">
       <h1 className="display mb-8 text-4xl">Account</h1>
       {profile ? (
         <>
-          <div className={row}><span>Email</span><span className="font-semibold wrap-anywhere">{profile.email}</span></div>
-          <label className={row}>
-            <span className="min-w-0 flex-1">Email me when a link is blocked</span>
-            <Switch checked={profile.securityEmails ?? true} onCheckedChange={(on) => emails.mutate(on)} />
-          </label>
+          <Section title="You" note="The address you sign in with, and where we write to you.">
+            <div>
+              <p className="text-lg font-semibold wrap-anywhere">{profile.email}</p>
+              <p className={profile.emailVerified ? "text-safe-ink" : "text-checking-ink"}>{profile.emailVerified ? "Confirmed" : "Not confirmed yet. Look for our email."}</p>
+            </div>
+          </Section>
+          <Section title="Emails" note="Only about your links. Nothing else, ever.">
+            <div className="flex items-center justify-between gap-6">
+              <div className="min-w-0">
+                <p id="blocked-emails" className="font-semibold">Email me when a link is blocked</p>
+                <p id="blocked-emails-note" className="text-[0.95rem] text-muted-foreground">Which link, and why. Visitors see a warning instead of the page.</p>
+              </div>
+              <Switch aria-labelledby="blocked-emails" aria-describedby="blocked-emails-note" checked={profile.securityEmails ?? true} onCheckedChange={(on) => emails.mutate(on)} />
+            </div>
+          </Section>
         </>
       ) : error ? (
-        <div role="alert" className="flex flex-col items-start gap-4 pb-8"><p>{error.message}</p><Button variant="outline" onClick={() => refetch()}>Load it again</Button></div>
-      ) : <div role="status" aria-label="Loading your account" className="mb-8 h-32 animate-pulse rounded-md bg-muted" />}
-      <div className={row}><span>Password</span><Link href="/forgot-password" className="py-1 font-semibold underline underline-offset-4">Change it</Link></div>
-      <div className={`${row} border-b`}><span>This device</span><Button variant="outline" onClick={logOut}>Log out</Button></div>
+        <div role="alert" className="flex flex-col items-start gap-4 border-t py-7"><p>{error.message}</p><Button variant="outline" onClick={() => refetch()}>Load it again</Button></div>
+      ) : <div role="status" aria-label="Loading your account" className="mb-8 h-48 animate-pulse rounded-md bg-muted" />}
+      <Section title="Password" note="We email you a link to set a new one.">
+        <Link href="/forgot-password" className="self-start py-1 font-semibold underline underline-offset-4">Change your password</Link>
+      </Section>
+      <Section title="This device" note="Only here: your other devices keep their own.">
+        <fieldset>
+          <legend className="mb-2 font-semibold">Colours</legend>
+          <div className="flex flex-wrap rounded-md bg-muted p-1">
+            {THEMES.map(([value, name]) => (
+              <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}
+                className="h-10 flex-1 rounded-sm px-3.5 whitespace-nowrap aria-pressed:bg-foreground aria-pressed:font-semibold aria-pressed:text-background">{name}</button>
+            ))}
+          </div>
+        </fieldset>
+        <Button variant="outline" className="self-start" onClick={logOut}>Log out</Button>
+      </Section>
     </div>
   );
 }

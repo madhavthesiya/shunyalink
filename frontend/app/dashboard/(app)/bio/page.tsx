@@ -62,7 +62,7 @@ function Editor({ saved }: { saved: Profile }) {
   const colour = profile.themeColor || BIO_COLOUR;
 
   return (
-    <div className="grid w-full max-w-6xl gap-x-14 px-4 py-8 sm:px-8 @5xl:grid-cols-[minmax(0,1fr)_23rem]">
+    <div className="grid w-full max-w-6xl gap-x-14 px-4 py-8 sm:px-8 @5xl:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="min-w-0">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <h1 className="display text-4xl">Bio page</h1>
@@ -110,24 +110,30 @@ function Editor({ saved }: { saved: Profile }) {
               <label className="ml-2 flex items-center gap-2">Other <input type="color" value={colour} onChange={set("themeColor")} className="h-11 w-14 cursor-pointer rounded-md border border-input bg-card p-1" /></label>
             </div>
           </fieldset>
-          <details>
-            <summary className="cursor-pointer py-1 underline underline-offset-4">Your coding accounts</summary>
-            <div className="mt-4 grid gap-5 sm:grid-cols-2">
+          <fieldset className="mt-7">
+            <legend className="text-xl font-semibold">Coding accounts</legend>
+            <p className="mt-1 mb-4 text-muted-foreground">Your names there. They make your coding profile{saved.username ? `, at /cp/@${saved.username}` : ""}, and a card on this page.</p>
+            <div className="grid gap-5 sm:grid-cols-2">
               {HANDLES.map(([key, label]) => <Field key={key} label={label} value={profile[key] ?? ""} onChange={set(key)} autoComplete="off" spellCheck={false} placeholder="Your name there" />)}
             </div>
-          </details>
+          </fieldset>
           <FormError>{form.error}</FormError>
-          <div className={cn("flex items-center gap-4 bg-card py-3", hasChanges && "sticky bottom-0 border-t")}>
-            <Button type="submit" variant="signal" size="lg" disabled={form.busy || !hasChanges}>{form.busy ? "Saving…" : "Save"}</Button>
-            <span role="status" className="text-muted-foreground">{hasChanges ? "You have changes that aren't saved." : "Everything is saved."}</span>
+          {/* Nothing to save: no button to press, just the fact. Changes: the bar stays in view until they're saved or undone */}
+          <div className={cn("flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 bg-card py-3", hasChanges && "sticky bottom-0 border-t")}>
+            {hasChanges && <Button type="submit" variant="signal" size="lg" disabled={form.busy}>{form.busy ? "Saving…" : "Save"}</Button>}
+            {hasChanges && !form.busy && <Button type="button" variant="outline" size="lg" onClick={() => setChanges({})}>Undo the changes</Button>}
+            <span role="status" className={hasChanges ? "text-muted-foreground" : "font-semibold text-safe-ink"}>{hasChanges ? "You have changes that aren't saved." : "Everything is saved."}</span>
           </div>
         </form>
       </div>
 
       <div className="mt-12 @5xl:sticky @5xl:top-8 @5xl:mt-0 @5xl:self-start">
-        <p className="mb-2 text-muted-foreground">What visitors see</p>
-        <div inert className="h-[40rem] overflow-hidden rounded-xl border *:min-h-[40rem]">
-          <BioPage profile={{ ...profile, links: visible.map(asPublic) }} />
+        <p className="mb-3 text-muted-foreground">What visitors see on a phone</p>
+        {/* A phone's outline, 360 px inside like the narrowest phones we test */}
+        <div className="mx-auto w-fit rounded-[2.5rem] bg-foreground p-2.5">
+          <div inert className="h-[40rem] w-[min(22.5rem,calc(100vw-4.25rem))] overflow-hidden rounded-[2rem] bg-background *:min-h-[40rem]">
+            <BioPage profile={{ ...profile, links: visible.map(asPublic) }} />
+          </div>
         </div>
       </div>
     </div>

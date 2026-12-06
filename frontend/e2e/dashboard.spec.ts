@@ -162,6 +162,12 @@ test("the bio page is built in one place, next to what visitors will see", async
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Everything is saved.")).toBeVisible();
   expect(saved.map((body) => JSON.parse(body))).toEqual([{ bioText: "Hello there", themeColor: "#f2c230" }]); // only what changed
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0); // nothing to save, so nothing to press
+
+  await page.getByLabel("Codeforces").fill("tourist"); // the coding accounts are in view, not folded away
+  await page.getByRole("button", { name: "Undo the changes" }).click();
+  await expect(page.getByLabel("Codeforces")).toHaveValue("");
+  await expect(page.getByText("Everything is saved.")).toBeVisible();
 });
 
 test("the summary says how every link stands, and leads to the blocked one", async ({ page }) => {
@@ -207,7 +213,7 @@ test("a new check is followed until it's done, and its result appears everywhere
 test("emails about blocked links can be switched off, and the switch goes back if that fails", async ({ page }) => {
   await open(page, "/dashboard/account");
   const sent = calls(page, "/profile/settings");
-  const emails = page.getByRole("switch", { name: "Email me when a link is blocked" });
+  const emails = page.getByRole("switch", { name: "Email me when a link is blocked", exact: true }); // a short name; the details are its description
   await expect(emails).toBeChecked();
   await emails.click();
   await expect(emails).not.toBeChecked();
@@ -216,4 +222,21 @@ test("emails about blocked links can be switched off, and the switch goes back i
   await emails.click();
   await expect(page.getByText("Not now.")).toBeVisible();
   await expect(emails).not.toBeChecked();
+});
+
+test("a link's numbers are in words, never the codes they are stored as", async ({ page }) => {
+  await open(page, "/dashboard/insights/Kx9Qa2m");
+  await expect(page.getByText("Mostly from India (75%), on Chrome on Android (58%) and through instagram.com (58%).")).toBeVisible();
+  for (const words of ["A private network", "Unknown device", "Opened directly", "Edge on Windows"]) await expect(page.getByText(words, { exact: true })).toBeVisible();
+  for (const code of ["Local/Dev", "Other / Other", "Direct", "Chrome / Android"]) await expect(page.getByText(code, { exact: true })).toHaveCount(0);
+});
+
+test("this device's colours can be chosen on the account page, and stay chosen", async ({ page }) => {
+  await open(page, "/dashboard/account");
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
