@@ -62,6 +62,24 @@ After a few days on Render with green deploys:
 - remove the GitHub secrets `AZURE_CREDENTIALS`, `ACR_LOGIN_SERVER`, `ACR_USERNAME` and `ACR_PASSWORD`, which nothing uses
   any more.
 
+## Moving to another domain
+
+No address is written in the code. A move only changes settings:
+
+| Where | Setting | Holds |
+|---|---|---|
+| Render → the service → Environment | `APP_BASE_URL` | where short links live (short links, QR codes, emails, link previews) |
+| Render | `FRONTEND_URL` | the website (warning and password pages, the preview image) |
+| Render | `ALLOWED_ORIGIN` | the website, for browser requests to the API |
+| Vercel → Settings → Environment Variables | `NEXT_PUBLIC_SITE_URL` | the website's own address (page links, share cards) |
+| Vercel | `NEXT_PUBLIC_API_URL` | where the website calls the API |
+| GitHub → Actions variables | `BACKEND_URL` | the address the deploy's smoke test checks |
+
+Then redeploy both: Render picks up its settings on restart, and Vercel builds its variables into the pages.
+
+**Links already shared keep the old domain.** They work only while the old domain does, so move before it expires, not after:
+an expired domain can be bought by anyone, who then receives every old link and QR code.
+
 ## Rolling back by hand
 
 - **The last two deploys:** Render's dashboard → the service → Events → Rollback.

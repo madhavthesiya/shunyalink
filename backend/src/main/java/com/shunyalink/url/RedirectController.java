@@ -59,6 +59,10 @@ public class RedirectController {
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
 
+    /** Where short links live. Previews name it instead of the request's host, so a new domain is only a settings change. */
+    @Value("${app.base-url}")
+    private String baseUrl;
+
     public RedirectController(UrlService urlService, UrlRepository urlRepository,
                               AnalyticsClickRecorder analyticsService,
                               RedirectCache redirectCache,
@@ -93,7 +97,7 @@ public class RedirectController {
         if (stop != null) {
             String page = frontendUrl + stop.page() + shortId;
             if (socialBot) {
-                return socialPreview(stop.title(), stop.description(), page, shortId, request);
+                return socialPreview(stop.title(), stop.description(), page, shortId);
             }
             return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(page)).build();
         }
@@ -103,7 +107,7 @@ public class RedirectController {
         if (link.hasPassword()) {
             String challengeUrl = frontendUrl + "/p/" + shortId;
             if (socialBot) {
-                return socialPreview(PROTECTED_TITLE, PROTECTED_DESCRIPTION, challengeUrl, shortId, request);
+                return socialPreview(PROTECTED_TITLE, PROTECTED_DESCRIPTION, challengeUrl, shortId);
             }
             // Redirect to the frontend password challenge page
             return ResponseEntity.status(HttpStatus.FOUND)
@@ -115,7 +119,7 @@ public class RedirectController {
             analyticsService.recordPreview(link.id(), shortId, clientIpResolver.resolve(request),
                     request.getHeader("User-Agent"), request.getHeader("Referer"));
             String displayTitle = (link.title() != null && !link.title().isBlank()) ? link.title() : DEFAULT_TITLE;
-            return socialPreview(displayTitle, DEFAULT_DESCRIPTION, link.longUrl(), shortId, request);
+            return socialPreview(displayTitle, DEFAULT_DESCRIPTION, link.longUrl(), shortId);
         }
 
         // Record Analytics with IP (Only for non-password links here)
@@ -194,30 +198,24 @@ public class RedirectController {
                lowerUa.contains("telegrambot");
     }
 
-    private ResponseEntity<String> socialPreview(String title, String description, String targetUrl,
-                                                 String shortId, HttpServletRequest request) {
+    private ResponseEntity<String> socialPreview(String title, String description, String targetUrl, String shortId) {
         return ResponseEntity.ok()
                 .header("Content-Type", "text/html; charset=UTF-8")
-                .body(generateSocialHtml(title, description, targetUrl, shortId, request));
+                .body(generateSocialHtml(title, description, targetUrl, shortId));
     }
 
     /**
      * Every interpolated value is HTML-escaped: titles come from users or scraped pages,
-     * the target URL from users, and the host from the request's Host header.
+     * the target URL from users, and the short id from the path.
      */
-    private String generateSocialHtml(String rawTitle, String rawDescription, String rawTargetUrl,
-                                      String shortId, HttpServletRequest request) {
+    private String generateSocialHtml(String rawTitle, String rawDescription, String rawTargetUrl, String shortId) {
         String displayTitle = HtmlUtils.htmlEscape(rawTitle);
         String description = HtmlUtils.htmlEscape(rawDescription);
         String targetUrl = HtmlUtils.htmlEscape(rawTargetUrl);
 
-        // Dynamically detect the host (sl.madhavv.me vs shunyalink.madhavv.me)
-        String scheme = request.getScheme();
-        String serverName = request.getServerName();
-        String url = HtmlUtils.htmlEscape(scheme + "://" + serverName + "/" + shortId);
-
-        // Branded social image remains on the main frontend domain
-        String imageUrl = "https://shunyalink.madhavv.me/logo-social.png";
+        // Both from settings: behind a proxy the request says plain http, and its Host header is the visitor's to choose
+        String url = HtmlUtils.htmlEscape(baseUrl + "/" + shortId);
+        String imageUrl = HtmlUtils.htmlEscape(frontendUrl + "/logo-social.png");
 
         return "<!DOCTYPE html>\n" +
                 "<html>\n" +
