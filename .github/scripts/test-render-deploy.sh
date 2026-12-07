@@ -87,7 +87,7 @@ done
 
 port=$(cat "$stub/port")
 export RENDER_API="http://127.0.0.1:$port" RENDER_API_KEY=test-key RENDER_SERVICE_ID=srv-test
-export RENDER_POLL_SECONDS=0 RENDER_WAIT_SECONDS=5
+export RENDER_POLL_SECONDS=0 RENDER_WAIT_SECONDS=5 RENDER_FIND_SECONDS=2
 image=ghcr.io/example/shunyalink-backend:c0ffee
 failures=0
 
