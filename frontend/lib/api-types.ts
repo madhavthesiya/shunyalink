@@ -455,6 +455,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/url/qr/page/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * QR code for a bio page
+         * @description Opens the page on the website, for a visitor on a computer to scan with their phone.
+         */
+        get: operations["generatePageQr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/url/qr/{shortId}": {
         parameters: {
             query?: never;
@@ -1578,6 +1598,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LinkSummary"];
+                };
+            };
+        };
+    };
+    generatePageQr: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG image of the branded QR code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
                 };
             };
         };

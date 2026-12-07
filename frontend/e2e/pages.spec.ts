@@ -79,6 +79,17 @@ test("a bio page says where each link goes and when it was checked, never the pa
   await expect(page.getByRole("link", { name: /Coding profile/ })).toHaveCount(0); // no coding accounts
 });
 
+test("a bio page can be shared, and a computer shows a code to open it on a phone", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page, "/@coder");
+  await expect(page.getByText("Open on your phone")).toBeVisible();
+  await expect(page.locator('img[src$="/api/v1/url/qr/page/coder?size=240"]')).toBeVisible();
+  // A desktop browser has no share sheet, so the address is copied
+  await page.getByRole("button", { name: "Share this page" }).click();
+  await expect(page.getByRole("button", { name: "Address copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/@coder$/);
+});
+
 test("a bio page leads to the coding profile, named by its platforms", async ({ page }) => {
   await open(page, "/@coder");
   const card = page.getByRole("link", { name: /Coding profile/ });
