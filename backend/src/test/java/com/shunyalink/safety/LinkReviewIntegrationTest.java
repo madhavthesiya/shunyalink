@@ -78,16 +78,22 @@ class LinkReviewIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void theQueue_hasHeldBlockedAndReportedLinks_withWhatTheOperatorNeeds_butNotFineOnes() throws Exception {
-        as(operator, get(QUEUE)).andExpect(status().isOk())
+        String body = as(operator, get(QUEUE)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].shortId", hasItem("it-rev-held")))
                 .andExpect(jsonPath("$[*].shortId", hasItem("it-rev-blocked")))
                 .andExpect(jsonPath("$[*].shortId", hasItem("it-rev-reported")))
                 .andExpect(jsonPath("$[*].shortId", not(hasItem("it-rev-fine"))))
-                .andExpect(jsonPath("$[0].shortId").value("it-rev-held")) // held links come first: their owners are waiting
                 .andExpect(jsonPath("$[?(@.shortId == 'it-rev-reported')].reports").value(1))
                 .andExpect(jsonPath("$[?(@.shortId == 'it-rev-reported')].reasons[0]").value("SCAM"))
                 .andExpect(jsonPath("$[?(@.shortId == 'it-rev-reported')].notes[0]").value("Promises free recharge"))
-                .andExpect(jsonPath("$[?(@.shortId == 'it-rev-held')].longUrl").value(LOOKALIKE));
+                .andExpect(jsonPath("$[?(@.shortId == 'it-rev-held')].longUrl").value(LOOKALIKE))
+                .andReturn().getResponse().getContentAsString();
+
+        // Held links come first: their owners are waiting. Compared among this test's own links, because held links other
+        // tests leave in the shared database may rank ahead of ours (first on main after #102: an it-look-… link).
+        java.util.List<String> order = com.jayway.jsonpath.JsonPath.<java.util.List<String>>read(body, "$[*].shortId").stream()
+                .filter(id -> id.startsWith("it-rev-")).toList();
+        assertThat(order.getFirst()).isEqualTo("it-rev-held");
     }
 
     @Test
