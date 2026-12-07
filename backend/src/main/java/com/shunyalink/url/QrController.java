@@ -35,6 +35,12 @@ public class QrController {
     @Value("${app.base-url}")
     private String baseUrl;
 
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
+
+    /** The names an account can have (AuthService): nothing else gets a code that opens a ShunyaLink page. */
+    private static final java.util.regex.Pattern USERNAME = java.util.regex.Pattern.compile("^[a-z0-9_]{3,30}$");
+
     private final ResourceLoader resourceLoader;
 
     public QrController(ResourceLoader resourceLoader) {
@@ -47,12 +53,25 @@ public class QrController {
     public ResponseEntity<byte[]> generateQr(
             @PathVariable String shortId,
             @RequestParam(defaultValue = "300") int size) {
+        return draw(baseUrl + "/" + shortId, "qr-" + shortId, size);
+    }
 
+    @Operation(summary = "QR code for a bio page", description = "Opens the page on the website, for a visitor on a computer to scan with their phone.")
+    @ApiResponse(responseCode = "200", description = "PNG image of the branded QR code")
+    @GetMapping(value = "/qr/page/{username}", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> generatePageQr(
+            @PathVariable String username,
+            @RequestParam(defaultValue = "300") int size) {
+        if (!USERNAME.matcher(username).matches()) {
+            throw new BadRequestException("Not a name an account can have");
+        }
+        return draw(frontendUrl + "/@" + username, "qr-" + username, size);
+    }
+
+    private ResponseEntity<byte[]> draw(String shortUrl, String fileName, int size) {
         if (size < 100 || size > 1000) {
             throw new BadRequestException("Size must be between 100 and 1000");
         }
-
-        String shortUrl = baseUrl + "/" + shortId;
 
         try {
             QRCodeWriter writer = new QRCodeWriter();
@@ -106,7 +125,7 @@ public class QrController {
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION,
-                            "inline; filename=\"qr-" + shortId + ".png\"")
+                            "inline; filename=\"" + fileName + ".png\"")
                     .header(HttpHeaders.CACHE_CONTROL, "public, max-age=3600")
                     .body(out.toByteArray());
 

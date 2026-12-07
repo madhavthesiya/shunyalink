@@ -818,6 +818,44 @@
         "tags" : [ "URL Management" ]
       }
     },
+    "/api/v1/url/qr/page/{username}" : {
+      "get" : {
+        "description" : "Opens the page on the website, for a visitor on a computer to scan with their phone.",
+        "operationId" : "generatePageQr",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "username",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 300
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "PNG image of the branded QR code"
+          }
+        },
+        "summary" : "QR code for a bio page",
+        "tags" : [ "qr-controller" ]
+      }
+    },
     "/api/v1/url/qr/{shortId}" : {
       "get" : {
         "description" : "Generates a high-quality QR code with a center-logo overlay. Uses Error Correction Level H to ensure scannability even with branding.",
