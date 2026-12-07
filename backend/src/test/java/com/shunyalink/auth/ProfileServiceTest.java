@@ -60,6 +60,17 @@ class ProfileServiceTest {
     }
 
     @Test
+    void aPictureForAnAccountThatsGone_isNeverUploaded() throws Exception {
+        var file = new MockMultipartFile("file", "me.png", "image/png", new byte[] {1, 2, 3});
+        when(users.findById(7L)).thenReturn(Optional.empty()); // deleted between sign-in and upload
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> profiles.updateProfilePicture(7L, file))
+                .isInstanceOf(com.shunyalink.exception.NotFoundException.class);
+        // Otherwise the file would sit in Cloudinary with no account pointing at it, and nothing could find it to delete it.
+        verify(cloudinary, never()).uploadProfilePicture(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void replacingAPicture_deletesTheOldOne_onlyAfterTheNewOneIsSaved() throws Exception {
         var file = new MockMultipartFile("file", "me.png", "image/png", new byte[] {1, 2, 3});
         UserEntity me = user(7L);

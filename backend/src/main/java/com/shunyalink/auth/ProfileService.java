@@ -49,8 +49,9 @@ public class ProfileService {
      * upload rejects (type, size) and {@link IOException} if the upload itself fails; the controller maps both.
      */
     public String updateProfilePicture(Long userId, MultipartFile file) throws IOException {
-        String secureUrl = cloudinary.uploadProfilePicture(file);
+        // The account first: a file uploaded for an account that's gone would have nothing pointing at it.
         UserEntity user = users.findById(userId).orElseThrow(() -> new NotFoundException("User not found"));
+        String secureUrl = cloudinary.uploadProfilePicture(file);
         String previous = user.getProfilePictureUrl();
         user.setProfilePictureUrl(secureUrl);
         users.save(user);
