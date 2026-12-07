@@ -10,15 +10,26 @@ Check that **Actions → CI → Deploy backend** shows an image `ghcr.io/madhavt
 The package appears at github.com/madhavthesiya?tab=packages and is **public** (ADR 0045, amendment): it holds no secrets, so
 Render pulls it without a token. Leave its visibility as it is.
 
-## 2. Copy the settings from Azure
+## 2. Collect the settings
 
-Azure portal → App Service `shunyalink-backend` → Settings → **Environment variables**. Copy each value into a password manager,
-not a file.
+The Azure app was deleted with its settings (ADR 0051), so each value comes from its own service. Put every value in a password
+manager, not a file: the hosting platform must never be the only copy.
 
-- `ENCRYPTION_SECRET` and `LINK_PASSWORD_KEY` must be copied **exactly**: new ones would make stored data unreadable.
-- `SHORTCODE_SECRET` is new: generate it once with `openssl rand -hex 32`, then never change it.
-- `render.yaml` lists every variable the app needs. **If Azure has one that `render.yaml` doesn't** (for example Redis settings
-  under other names), add it in Render too.
+| Setting | Where |
+|---|---|
+| `SPRING_DATASOURCE_URL`, `DB_USERNAME`, `DB_PASSWORD` | Supabase → Project Settings → Database (reset the password there if it's unknown) |
+| `SPRING_DATA_REDIS_URL` | Upstash console (a new free database is fine: Redis holds only the cache and recent click details) |
+| `CLOUDINARY_URL` | Cloudinary → API Keys |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `SAFE_BROWSING_API_KEY` | Google AI Studio, console.groq.com, Google Cloud → Credentials |
+| `MAIL_PASSWORD` | a new Gmail app password for `MAIL_USERNAME` |
+| `APP_BASE_URL`, `ALLOWED_ORIGIN`, `FRONTEND_URL` | the short-link address, then the website's address twice |
+
+Generate these once, and never change them afterwards, because they protect stored data or signed codes:
+
+- `LINK_PASSWORD_KEY`: `openssl rand -base64 32`. Passwords saved with the lost key stay shut until their owners set new ones.
+- `SHORTCODE_SECRET`: `openssl rand -hex 32`.
+- `JWT_SECRET`: `openssl rand -hex 32`. Changing it only signs everyone out.
+- `ENCRYPTION_SECRET`: any random value (`openssl rand -hex 16`). Only images older than ADR 0051 read it, for a rollback.
 
 ## 3. Create the service from the Blueprint
 

@@ -44,8 +44,10 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
-      # Keys. ENCRYPTION_SECRET and LINK_PASSWORD_KEY protect data already stored: copy them from Azure exactly, never
-      # generate new ones. SHORTCODE_SECRET is new (PR 2b): generate it once (openssl rand -hex 32), then never change it.
+      # Keys. The Azure ones were lost (ADR 0051): generate LINK_PASSWORD_KEY (openssl rand -base64 32) and SHORTCODE_SECRET
+      # (openssl rand -hex 32) once, keep them in a password manager, and never change them: they protect stored data.
+      # ENCRYPTION_SECRET is read only by images built before ADR 0051 (a rollback target): any random value
+      # (openssl rand -hex 16). Remove it once no older image can be rolled back to.
       - key: JWT_SECRET
         sync: false
       - key: ENCRYPTION_SECRET

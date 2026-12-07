@@ -48,7 +48,6 @@ public class DbUrlService implements UrlService {
             VisitorGate.Visit.DELAYED, "We couldn't finish checking this link's destination. Try again later.");
     private final com.shunyalink.analytics.GlobalStatsRepository globalStatsRepository;
     private final MetadataService metadataService;
-    private final com.shunyalink.util.EncryptionUtils encryptionUtils;
     private final AnalyticsService analyticsService;
     private final com.shunyalink.safety.LinkSafetyCheck linkSafetyCheck;
     private final PasswordEncoder passwordEncoder;
@@ -64,7 +63,6 @@ public class DbUrlService implements UrlService {
                         RedisTemplate<String, String> redisTemplate,
                         com.shunyalink.analytics.GlobalStatsRepository globalStatsRepository,
                         MetadataService metadataService,
-                        com.shunyalink.util.EncryptionUtils encryptionUtils,
                         AnalyticsService analyticsService,
                         com.shunyalink.safety.LinkSafetyCheck linkSafetyCheck,
                         PasswordEncoder passwordEncoder,
@@ -83,7 +81,6 @@ public class DbUrlService implements UrlService {
         this.redisTemplate = redisTemplate;
         this.globalStatsRepository = globalStatsRepository;
         this.metadataService = metadataService;
-        this.encryptionUtils = encryptionUtils;
         this.analyticsService = analyticsService;
         this.linkSafetyCheck = linkSafetyCheck;
         this.passwordEncoder = passwordEncoder;
@@ -350,33 +347,23 @@ public class DbUrlService implements UrlService {
             return "";
         }
         String plaintext = decryptLinkPassword(entity, stored);
-        if (plaintext != null && !LinkPasswordCipher.isCurrentFormat(stored)) {
-            upgradeLegacyPassword(entity, plaintext);
-        }
         log.info("Link password revealed to owner: shortId={} userId={}", com.shunyalink.logging.LogSafe.value(shortId), userId);
-        return plaintext; // null: stored as a one-way hash by an older version, so not recoverable
+        return plaintext; // null: a one-way hash, or sealed with a key that's gone (ADR 0051): the owner sets a new one
     }
 
-    /**
-     * Comparison is constant-time. A legacy value is upgraded to the current format only after a
-     * correct password, so wrong guesses never cause writes.
-     */
+    /** Comparison is constant-time. A value no key can read matches nothing: the link stays shut, never open. */
     private boolean matchesStoredPassword(UrlEntity entity, String stored, String rawPassword) {
         if (isBcryptHash(stored)) {
             return passwordEncoder.matches(rawPassword, stored);
         }
         String plaintext = decryptLinkPassword(entity, stored);
-        boolean matches = plaintext != null && MessageDigest.isEqual(
+        return plaintext != null && MessageDigest.isEqual(
                 plaintext.getBytes(StandardCharsets.UTF_8), rawPassword.getBytes(StandardCharsets.UTF_8));
-        if (matches && !LinkPasswordCipher.isCurrentFormat(stored)) {
-            upgradeLegacyPassword(entity, plaintext);
-        }
-        return matches;
     }
 
     /**
-     * Current values are decrypted with the link-bound GCM key; legacy AES/ECB values with the old
-     * key. Null when the value can't be read: tampered, bound to another link, or a BCrypt hash.
+     * Decrypted with the link-bound GCM key. Null when the value can't be read: tampered, bound to another link, sealed
+     * with a key that was lost, a BCrypt hash, or the AES/ECB format whose key was lost with the Azure app (ADR 0051).
      */
     private String decryptLinkPassword(UrlEntity entity, String stored) {
         if (LinkPasswordCipher.isCurrentFormat(stored)) {
@@ -387,13 +374,7 @@ public class DbUrlService implements UrlService {
                 return null;
             }
         }
-        return isBcryptHash(stored) ? null : encryptionUtils.decrypt(stored);
-    }
-
-    private void upgradeLegacyPassword(UrlEntity entity, String plaintext) {
-        entity.setPassword(linkPasswordCipher.encrypt(plaintext, entity.getShortId()));
-        urlRepository.save(entity);
-        log.info("Upgraded legacy link password to AES-GCM for shortId={}", entity.getShortId());
+        return null;
     }
 
     @Override

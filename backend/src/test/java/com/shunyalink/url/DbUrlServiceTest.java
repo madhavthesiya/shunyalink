@@ -51,9 +51,6 @@ class DbUrlServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private com.shunyalink.util.EncryptionUtils encryptionUtils;
-
-    @Mock
     private com.shunyalink.analytics.GlobalStatsRepository globalStatsRepository;
 
     @Mock
@@ -352,7 +349,7 @@ class DbUrlServiceTest {
                 dbUrlService.shortenUrl("https://example.com/sale", "promo", 7, 1L, null, null, false, null));
     }
 
-    // ─── Link passwords: AES-256-GCM, owner reveal, legacy upgrade ───
+    // ─── Link passwords: AES-256-GCM, owner reveal, values no key can read (ADR 0051) ───
 
     private static final String LEGACY_ECB = "bGVnYWN5Q2lwaGVydGV4dA==";
 
@@ -377,7 +374,6 @@ class DbUrlServiceTest {
         assertTrue(result.getPassword().startsWith("v1:"));
         assertNotEquals("s3cret", result.getPassword());
         assertEquals("s3cret", linkPasswordCipher.decrypt(result.getPassword(), "f"));
-        verifyNoInteractions(encryptionUtils);
     }
 
     @Test
@@ -414,25 +410,28 @@ class DbUrlServiceTest {
     }
 
     @Test
-    void resolve_correctLegacyEcbPassword_succeedsAndUpgradesToGcm() {
+    void resolve_aLegacyEcbValue_whoseKeyIsGone_opensForNoPassword_andIsLeftAsItIs() {
         UrlEntity entity = protectedLink("legacy", LEGACY_ECB);
-        when(encryptionUtils.decrypt(LEGACY_ECB)).thenReturn("s3cret");
 
-        assertEquals("https://example.com/private", dbUrlService.resolveProtectedLink("legacy", "s3cret"));
-        assertTrue(entity.getPassword().startsWith("v1:"));
-        assertEquals("s3cret", linkPasswordCipher.decrypt(entity.getPassword(), "legacy"));
-        verify(urlRepository).save(entity);
+        assertThrows(com.shunyalink.exception.UnauthorizedException.class,
+                () -> dbUrlService.resolveProtectedLink("legacy", "s3cret"));
+        assertEquals(LEGACY_ECB, entity.getPassword()); // kept: the owner replaces it, nothing guesses at it
+        verify(urlRepository, never()).save(any());
     }
 
     @Test
-    void resolve_wrongLegacyEcbPassword_failsAndKeepsStoredValue() {
-        UrlEntity entity = protectedLink("legacy", LEGACY_ECB);
-        when(encryptionUtils.decrypt(LEGACY_ECB)).thenReturn("s3cret");
+    void aPasswordSealedWithALostKey_staysShut_untilItsOwnerSetsANewOne() {
+        // The Azure app went, and LINK_PASSWORD_KEY with it: production starts with a new key (ADR 0051)
+        var lostKey = new com.shunyalink.security.LinkPasswordCipher(java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        UrlEntity entity = protectedLink("sealed", lostKey.encrypt("s3cret", "sealed"));
 
         assertThrows(com.shunyalink.exception.UnauthorizedException.class,
-                () -> dbUrlService.resolveProtectedLink("legacy", "wrong"));
-        assertEquals(LEGACY_ECB, entity.getPassword());
-        verify(urlRepository, never()).save(any());
+                () -> dbUrlService.resolveProtectedLink("sealed", "s3cret")); // shut, never open, never a 500
+        assertNull(dbUrlService.revealLinkPassword("sealed", 1L)); // the dashboard asks for a new one
+
+        dbUrlService.updateUrlMetadata("sealed", 1L, null, "fresh-code");
+
+        assertEquals("https://example.com/private", dbUrlService.resolveProtectedLink("sealed", "fresh-code"));
     }
 
     @Test
@@ -473,12 +472,11 @@ class DbUrlServiceTest {
     }
 
     @Test
-    void reveal_legacyEcbValue_returnsItAndUpgradesToGcm() {
+    void reveal_aLegacyEcbValue_isNotRecoverable_andIsLeftAsItIs() {
         UrlEntity entity = protectedLink("legacy", LEGACY_ECB);
-        when(encryptionUtils.decrypt(LEGACY_ECB)).thenReturn("old-code");
 
-        assertEquals("old-code", dbUrlService.revealLinkPassword("legacy", 1L));
-        assertTrue(entity.getPassword().startsWith("v1:"));
+        assertNull(dbUrlService.revealLinkPassword("legacy", 1L));
+        assertEquals(LEGACY_ECB, entity.getPassword());
     }
 
     @Test

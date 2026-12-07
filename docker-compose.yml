@@ -61,7 +61,6 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       # Required secrets: compose refuses to start if they are unset or empty
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
-      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET:?ENCRYPTION_SECRET must be set in .env}
       LINK_PASSWORD_KEY: ${LINK_PASSWORD_KEY:?LINK_PASSWORD_KEY must be set in .env}
       SHORTCODE_SECRET: ${SHORTCODE_SECRET:?SHORTCODE_SECRET must be set in .env}
       MAIL_USERNAME: ${MAIL_USERNAME:-noreply.shunyalink@gmail.com}
