@@ -1,6 +1,10 @@
 // A stand-in for the backend: enough of its responses to render every key page, with no database or Docker.
 // The browser and the Next.js server both call it, so server-rendered pages are covered too.
+import { readFileSync } from "node:fs";
 import http from "node:http";
+
+// Every QR code is the same picture here: the real ones are drawn by the backend
+const QR = readFileSync(new URL("../public/art/example-qr.png", import.meta.url));
 
 const hoursAgo = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
 const link = (shortId, title, longUrl, extra = {}) => ({
@@ -81,6 +85,7 @@ http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE");
   if (req.method === "OPTIONS") return res.writeHead(204).end();
   const { pathname, searchParams } = new URL(req.url, "http://mock");
+  if (pathname.startsWith("/api/v1/url/qr/")) return res.writeHead(200, { "Content-Type": "image/png" }).end(QR);
   if (pathname === "/received") return res.end(JSON.stringify(received)); // for tests whose page is gone by then
   if (pathname === "/api/v1/url/bulk-delete") req.on("data", (body) => received.push(body.toString()));
   if (pathname === "/api/v1/profile/outage") return res.writeHead(503).end();
