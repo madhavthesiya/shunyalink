@@ -71,6 +71,9 @@ public class CodeforcesService {
                 }
             }
             result.put("totalSolved", solvedProblems.size());
+            // For the profile's heatmap and topics: worked out from the same list, so no extra call to Codeforces
+            result.put("activity", Practice.codeforcesActivity(submissions, java.time.LocalDate.now(java.time.ZoneOffset.UTC)));
+            result.put("topics", Practice.codeforcesTopics(submissions));
         }
 
         return result;
