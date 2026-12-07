@@ -27,20 +27,38 @@ test("typing a search asks the server once, after the typing stops", async ({ pa
   expect(sent).toEqual(["?page=0&size=20&search=notes&blocked=false"]);
 });
 
-test("making a link opens it", async ({ page }) => {
+test("making a link opens it; its end date and password are in view, not folded away", async ({ page }) => {
   await open(page);
   const sent = calls(page, "/url/shorten");
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New link" });
   expect((await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
   await dialog.getByLabel("Where it goes").fill("example.com/page?a=1");
-  await dialog.getByText("Tags, end date, password, campaign").click();
+  await dialog.getByLabel("Stops working after").fill("7");
+  await dialog.getByLabel("Password for this link").fill("fest42");
   await dialog.getByLabel("Tags").fill("dev, fest,, dev");
+  await dialog.getByText("Campaign tracking (UTM)").click();
   await dialog.getByLabel("Source").fill("instagram");
   await dialog.getByRole("button", { name: "Make link" }).click();
   await expect(page).toHaveURL("/dashboard?link=Kx9Qa2m");
-  await expect(page.getByRole("dialog", { name: "Your link is ready" }).getByRole("button", { name: "Copy link" })).toBeFocused();
-  expect(JSON.parse(sent[0])).toEqual({ longUrl: "https://example.com/page?a=1&utm_source=instagram", tags: ["dev", "fest"], useAutoTitle: true });
+  const ready = page.getByRole("dialog", { name: "Your link is ready" });
+  await expect(ready.getByRole("button", { name: "Copy link" })).toBeFocused();
+  for (const name of ["Download QR", "Share"]) await expect(ready.getByRole("button", { name })).toBeVisible();
+  await expect(ready.getByRole("link", { name: "Open in a new tab" })).toHaveAttribute("href", /\/Kx9Qa2m$/);
+  expect(JSON.parse(sent[0])).toEqual({
+    longUrl: "https://example.com/page?a=1&utm_source=instagram", tags: ["dev", "fest"], useAutoTitle: true, expiryDays: "7", password: "fest42",
+  });
+});
+
+test("an open link offers its QR code as a file, and share and open beside it", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: /^My GitHub/ }).click();
+  const panel = page.getByRole("region", { name: "My GitHub" });
+  const saving = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Download QR" }).click();
+  expect((await saving).suggestedFilename()).toBe("qr-Kx9Qa2m.png");
+  await expect(panel.getByRole("button", { name: "Share" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Open in a new tab" })).toHaveAttribute("target", "_blank");
 });
 
 test("a deleted link comes back with Undo, and the server never hears about it", async ({ page }) => {

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { copy, CopyButton } from "@/components/copy-button";
 import { AccessCodeField } from "@/components/dashboard/access-code-field";
 import { Field, FormError } from "@/components/form";
+import { DownloadQrButton, OpenButton, ShareButton } from "@/components/link-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useSubmit } from "@/hooks/use-submit";
@@ -47,8 +48,11 @@ export function NewLink({ onClose, onMade }: { onClose: () => void; onMade: (sho
             <p className="text-2xl font-semibold wrap-anywhere">{address.replace(/^https?:\/\//, "")}</p>
             <div className="flex flex-wrap gap-2">
               <CopyButton variant="signal" autoFocus onCopy={() => copy(address)}>Copy link</CopyButton>
-              <Button variant="outline" onClick={() => setMade(undefined)}>Make another</Button>
+              <DownloadQrButton shortId={made} />
+              <ShareButton url={address} />
+              <OpenButton url={address} />
             </div>
+            <button type="button" className="py-1 underline underline-offset-4" onClick={() => setMade(undefined)}>Make another</button>
           </div>
         </div>
       </Dialog>
@@ -61,12 +65,15 @@ export function NewLink({ onClose, onMade }: { onClose: () => void; onMade: (sho
         <Field label="Where it goes" name="longUrl" placeholder="example.com/page" inputMode="url" autoComplete="off" required />
         <Field label="Title" name="title" hint="Leave it empty to use the page's own title" maxLength={100} autoComplete="off" />
         <Field label="Short name" name="customAlias" hint="3–20 letters, numbers or hyphens. Leave it empty and we'll pick one" minLength={3} maxLength={20} placeholder="my-link" autoComplete="off" />
+        {/* What people most often set is in view; what fewer people use is one click away (owner, 8 Dec: hidden read as removed) */}
+        <div className="grid gap-x-3 gap-y-5 sm:grid-cols-2">
+          <Field label="Stops working after" name="expiryDays" hint="In days, up to 365. Empty: never" type="number" min={1} max={365} />
+          <AccessCodeField hint="People need it to open the link" />
+        </div>
+        <Field label="Tags" name="tags" hint="Put a comma between them" autoComplete="off" />
         <details>
-          <summary className="cursor-pointer py-1 underline underline-offset-4">Tags, end date, password, campaign</summary>
+          <summary className="cursor-pointer py-1 underline underline-offset-4">Campaign tracking (UTM)</summary>
           <div className="mt-4 flex flex-col gap-5">
-            <Field label="Tags" name="tags" hint="Put a comma between them" autoComplete="off" />
-            <Field label="Stops working after" name="expiryDays" hint="In days, up to 365" type="number" min={1} max={365} />
-            <AccessCodeField hint="People need it to open the link" />
             <fieldset className="grid gap-x-3 gap-y-5 sm:grid-cols-3">
               <legend className="mb-2 text-muted-foreground">For Google Analytics and similar tools (UTM)</legend>
               <Field label="Source" name="source" placeholder="instagram" autoComplete="off" />

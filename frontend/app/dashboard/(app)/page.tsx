@@ -8,7 +8,6 @@ import { EditLink } from "@/components/dashboard/edit-link";
 import { FirstSteps } from "@/components/dashboard/first-steps";
 import { ImportLinks } from "@/components/dashboard/import-links";
 import { NewLink } from "@/components/dashboard/new-link";
-import { QrCode } from "@/components/dashboard/qr-code";
 import { LinkPanel, type LinkAction } from "@/components/links/link-panel";
 import { SummaryBar } from "@/components/links/link-summary";
 import { LinksScreen } from "@/components/links/links-screen";
@@ -34,7 +33,7 @@ function Links() {
   const [place, setPlace] = useState({ search: "", page: 0 });
   const page = place.search === settled ? place.page : 0; // a new search starts at its first page
   // A dialog keeps the link it was opened for: the list can change under it
-  const [dialog, setDialog] = useState<{ name: "new" | "edit" | "qr" | "import"; link?: LinkData }>();
+  const [dialog, setDialog] = useState<{ name: "new" | "edit" | "import"; link?: LinkData }>();
   const [picked, setPicked] = useState<string[]>();
   const searchBox = useRef<HTMLInputElement>(null);
 
@@ -136,7 +135,6 @@ function Links() {
       {dialog?.name === "new" && <NewLink onClose={() => setDialog(undefined)} onMade={(shortId) => { setSearch(""); show(shortId); }} />}
       {dialog?.name === "import" && <ImportLinks onClose={() => setDialog(undefined)} />}
       {dialog?.name === "edit" && dialog.link && <EditLink link={dialog.link} onClose={() => setDialog(undefined)} />}
-      {dialog?.name === "qr" && dialog.link?.shortId && <QrCode shortId={dialog.link.shortId} onClose={() => setDialog(undefined)} />}
     </>
   );
 }
