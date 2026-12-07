@@ -977,6 +977,8 @@ export interface components {
             createdAt?: string;
             longUrl?: string;
             passwordProtected?: boolean;
+            /** @enum {string} */
+            securityState?: "LEGACY" | "PENDING" | "ALLOWED" | "REVIEW" | "BLOCKED" | "UNKNOWN";
             shortId?: string;
             shortUrl?: string;
             tags?: string[];

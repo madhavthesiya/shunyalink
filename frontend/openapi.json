@@ -1996,6 +1996,10 @@
           "passwordProtected" : {
             "type" : "boolean"
           },
+          "securityState" : {
+            "type" : "string",
+            "enum" : [ "LEGACY", "PENDING", "ALLOWED", "REVIEW", "BLOCKED", "UNKNOWN" ]
+          },
           "shortId" : {
             "type" : "string"
           },

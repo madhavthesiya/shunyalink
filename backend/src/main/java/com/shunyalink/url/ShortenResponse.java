@@ -14,8 +14,10 @@ public class ShortenResponse {
     // Deliberately no password field: link passwords are never sent back to clients.
     private String category;
     private Set<String> tags;
+    /** How the checks before creation came out: ALLOWED, PENDING, REVIEW or UNKNOWN (a link that would be BLOCKED isn't made). */
+    private com.shunyalink.safety.SecurityState securityState;
 
-    public ShortenResponse(String shortId, String shortUrl, String longUrl, Instant createdAt, String title, boolean passwordProtected, String category, Set<String> tags) {
+    public ShortenResponse(String shortId, String shortUrl, String longUrl, Instant createdAt, String title, boolean passwordProtected, String category, Set<String> tags, com.shunyalink.safety.SecurityState securityState) {
         this.shortId = shortId;
         this.shortUrl = shortUrl;
         this.longUrl = longUrl;
@@ -24,6 +26,7 @@ public class ShortenResponse {
         this.passwordProtected = passwordProtected;
         this.category = category;
         this.tags = tags;
+        this.securityState = securityState;
     }
 
     public String getTitle() {
@@ -45,5 +48,7 @@ public class ShortenResponse {
     public String getCategory() { return category; }
     
     public Set<String> getTags() { return tags; }
+
+    public com.shunyalink.safety.SecurityState getSecurityState() { return securityState; }
 
 }
