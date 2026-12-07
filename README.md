@@ -382,7 +382,6 @@ backend/src/main/java/com/shunyalink/
 │   ├── QrController.java             # QR code generation
 │   └── ReorderRequest.java           # DTO for drag-and-drop ordering
 └── util/
-    ├── EncryptionUtils.java          # Decrypt-only legacy AES/ECB, used by the GCM backfill
     └── InternalAddresses.java        # Shared internal/private IP classification (rate limits + SSRF guard)
 
 frontend/
@@ -456,7 +455,6 @@ docker-compose up --build
 | `ALLOWED_ORIGIN` | Frontend origin for CORS (`http://localhost:3000` for local) |
 | `FRONTEND_URL` | Frontend URL used in redirects and emails (defaults to `http://localhost:3000`) |
 | `JWT_SECRET` | **Required.** 256-bit secret for JWT signing (`openssl rand -base64 32`) — no default, startup fails without it |
-| `ENCRYPTION_SECRET` | **Required.** 32-char key for link password encryption (`openssl rand -base64 24`) — no default, startup fails without it |
 | `MAIL_USERNAME` | Gmail address for transactional emails |
 | `MAIL_PASSWORD` | Gmail App Password ([generate here](https://myaccount.google.com/apppasswords)) |
 | `GEMINI_API_KEY` | Google Gemini API key (AI categorization + phishing detection) |

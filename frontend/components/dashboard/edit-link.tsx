@@ -25,7 +25,7 @@ export function EditLink({ link, onClose }: { link: LinkData; onClose: () => voi
 
   const showPassword = () => run(async () => {
     const { password } = await api<{ password: string | null }>(`${path}/reveal-password`, { auth: true });
-    if (!password) throw new Error("This password was saved by an older version and can't be shown. Type a new one to replace it.");
+    if (!password) throw new Error("This password can't be shown any more. Type a new one to replace it.");
     setCode(password);
   });
 

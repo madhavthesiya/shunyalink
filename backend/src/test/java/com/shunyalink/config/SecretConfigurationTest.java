@@ -2,7 +2,6 @@ package com.shunyalink.config;
 
 import com.shunyalink.security.JwtService;
 import com.shunyalink.security.LinkPasswordCipher;
-import com.shunyalink.util.EncryptionUtils;
 import io.jsonwebtoken.security.WeakKeyException;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -21,29 +20,6 @@ class SecretConfigurationTest {
     // resolution as the real application (unresolvable -> startup failure).
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(PropertyPlaceholderAutoConfiguration.class));
-
-    @Test
-    void encryption_missingSecret_failsStartup() {
-        runner.withUserConfiguration(EncryptionUtils.class)
-                .run(context -> assertThat(context).getFailure().rootCause()
-                        .hasMessageContaining("app.encryption.secret"));
-    }
-
-    @Test
-    void encryption_blankSecret_failsStartup() {
-        runner.withUserConfiguration(EncryptionUtils.class)
-                .withPropertyValues("app.encryption.secret=   ")
-                .run(context -> assertThat(context).getFailure().rootCause()
-                        .isInstanceOf(IllegalStateException.class)
-                        .hasMessageContaining("ENCRYPTION_SECRET"));
-    }
-
-    @Test
-    void encryption_validSecret_starts() {
-        runner.withUserConfiguration(EncryptionUtils.class)
-                .withPropertyValues("app.encryption.secret=test-only-encryption-key-32chars")
-                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(EncryptionUtils.class));
-    }
 
     @Test
     void linkPasswordKey_missing_failsStartup() {
