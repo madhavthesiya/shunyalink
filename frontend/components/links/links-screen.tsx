@@ -6,8 +6,7 @@ import { cn } from "@/lib/utils";
 const ROW = "grid-cols-[2.5rem_minmax(0,1fr)_auto] @lg:grid-cols-[2.5rem_minmax(0,1fr)_4rem_9rem]";
 
 /**
- * The dashboard's main screen: the list, and beside it the open link. It holds no data of its own. The home page gives it example
- * links, so what visitors see there is the product itself.
+ * The dashboard's main screen: the list, and beside it the open link. It holds no data of its own.
  */
 export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onSearch, searchRef, action, summary, tools, footer, panel, narrow, children }: {
   links: LinkData[];

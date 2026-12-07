@@ -19,7 +19,7 @@ const action = "h-10 px-3.5";
 export type LinkAction = "edit" | "bio" | "delete" | "stats" | "check";
 const TABS = ["Clicks", "Checks", "Details"] as const;
 
-/** One link, opened: its safety, its clicks, its details. The dashboard and the home page both use it. */
+/** One link, opened: its safety, its clicks, its details. */
 export function LinkPanel({ link, security, loading, onCopy, onAction }: {
   link: LinkData;
   /** Undefined while it loads, null if it can't be had. */

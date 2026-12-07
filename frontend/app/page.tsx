@@ -1,12 +1,11 @@
 import localFont from "next/font/local";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
-import { DashboardDemo, PanelDemo } from "@/components/home/dashboard-demo";
+import { ExampleClicks } from "@/components/home/example-clicks";
+import { HeroShortener } from "@/components/home/hero-shortener";
 import { LifeChain } from "@/components/home/life-chain";
 import { LinkTimeline } from "@/components/home/link-timeline";
-import { QuickShorten } from "@/components/home/quick-shorten";
 import { StartButton } from "@/components/start-button";
-import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 
 // Anek Devanagari Bold (OFL), cut down to the letters of one word: 3 KB
@@ -29,7 +28,7 @@ const TOOLS = [
   ["QR codes", "For posters, slides and cards."],
   ["Bio page", "One address for all your links."],
   ["Coding profile", "Your LeetCode, Codeforces and GitHub work on one page."],
-  ["Short links", "Make one right here. You don't need an account."],
+  ["Short links", "Make one at the top of this page. You don't need an account."],
 ];
 const RULES = [
   ["Blocked means blocked everywhere", "The link, its QR code, its preview and your bio page all stop together."],
@@ -48,24 +47,17 @@ export default function Home() {
       <Header className="z-10 border-0 bg-transparent text-deep-ink [--focus:#fff] [--primary-foreground:var(--deep)] [--primary:#fff]" sections={[["Manage", "#manage"], ["LinkGuard", "#linkguard"], ["Analytics", "#analytics"], ["Tools", "#tools"]]} />
       <main>
         <div className="relative">
-          <div className="deep absolute inset-x-0 -top-18 bottom-48 overflow-hidden">
+          <div className="deep absolute inset-x-0 -top-18 bottom-24 overflow-hidden sm:bottom-20">
             {/* eslint-disable-next-line @next/next/no-img-element -- needs srcSet, and next/image is unoptimized here */}
             <img src="/art/chain-1300.webp" srcSet="/art/chain-700.webp 700w, /art/chain-1300.webp 1300w" sizes="(max-width: 640px) 350px, 960px" width={1300} height={1560}
               alt="" fetchPriority="high" className="absolute -top-19 -right-2.5 w-[350px] max-w-none mask-[linear-gradient(transparent_30%,#000_42%,#000_70%,transparent_88%)] sm:-top-58 sm:right-[-26rem] sm:w-[960px] sm:mask-[linear-gradient(transparent_24%,#000_34%)] xl:mask-none lg:right-[max(-11rem,calc(50vw-830px))]" />
           </div>
           <div className="relative text-deep-ink [--focus:#fff]">
-            <div className={`${wide} pt-56 pb-10 sm:pt-16 sm:pb-16`}>
+            <div className={`${wide} pt-56 sm:pt-16`}>
               <h1 className="display max-w-[8.6em] text-[clamp(2.75rem,5.8vw,4.9rem)]">Every link you share, under control</h1>
               <p className="mt-5 mb-7 max-w-[29em] text-xl text-deep-soft sm:max-w-[22em] xl:max-w-[29em]">Keep your links in one place, see how they&apos;re used, and stop the ones that turn dangerous.</p>
-              <div className="flex flex-wrap gap-3">
-                <StartButton />
-                <Button asChild variant="outline" size="lg"><a href="#tools">Make a quick link</a></Button>
-              </div>
+              <HeroShortener />
             </div>
-          </div>
-          <div className={`${wide} relative`}>
-            <DashboardDemo />
-            <p className="pt-3 text-base text-muted-foreground">The ShunyaLink dashboard, with example links. Try it.</p>
           </div>
         </div>
 
@@ -91,7 +83,7 @@ export default function Home() {
         </section>
 
         <section id="analytics" className={`${wide} grid items-center gap-x-20 gap-y-10 py-20 lg:grid-cols-2 lg:py-28`}>
-          <PanelDemo />
+          <ExampleClicks />
           <div>
             <h2 className={title}>Know which links people use</h2>
             <p className="mt-5 max-w-prose text-xl text-muted-foreground">See clicks by day, country and device, and the sites people came from.</p>
@@ -105,7 +97,7 @@ export default function Home() {
               <dl className="mt-8 mb-10 grid gap-x-6 sm:grid-cols-[10rem_1fr] sm:gap-y-3">
                 {TOOLS.map(([name, text]) => <div key={name} className="contents"><dt className="text-xl font-semibold">{name}</dt><dd className="mb-3 sm:mb-0">{text}</dd></div>)}
               </dl>
-              <QuickShorten />
+              <StartButton />
             </div>
             <div aria-hidden className="deep -mb-12 hidden w-full -rotate-4 self-end px-6 pt-7 pb-16 lg:block">
               <p className="display text-6xl">College fest</p>

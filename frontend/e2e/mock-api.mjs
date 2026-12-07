@@ -60,7 +60,7 @@ const routes = {
   "GET /api/v1/portfolio/coder/roast": { roast: "612 problems solved and still scared of Div. 1." },
   "GET /api/v1/portfolio/demo": { totalGloballySolved: 0, unavailablePlatforms: [] },
   "GET /api/v1/profile/username-check": { available: true },
-  "POST /api/v1/url/shorten": { shortId: "Kx9Qa2m", shortUrl: "https://sl.example/Kx9Qa2m", longUrl: "https://example.com" },
+  "POST /api/v1/url/shorten": { shortId: "Kx9Qa2m", shortUrl: "https://sl.example/Kx9Qa2m", longUrl: "https://example.com", securityState: "ALLOWED", createdAt: hoursAgo(0) },
   "POST /api/v1/auth/login": { token: "test-token", email: "demo@example.com", name: "Demo User" },
 };
 
