@@ -143,3 +143,7 @@ The truthful-claims fix (#57) was deployed first, so the frozen public site no l
   API), so the setting applies from the very commit that adds it.
 - Production stayed on `21cc680`.
 - #58's own pull request still got its preview deploy.
+
+**Resumed (7 Dec 2026):** the backend went live on Render the same day (`PRODUCTION_PAUSED=false`, first automatic
+deploy `962262a`), so `frontend/vercel.json` was deleted and merges to `main` deploy the site again. Production had stayed
+on `21cc680` (1 Dec) the whole time, before the U2–U10 redesign.

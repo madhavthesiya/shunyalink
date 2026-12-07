@@ -254,7 +254,7 @@ Branch protection requires these checks before merging a pull request into `main
 | **Backend · image scan** | For PRs that change what the backend image is built from: the image is built and scanned with the deploy's Trivy gate, after a positive control proves the gate rejects a known-vulnerable image |
 | **CodeQL** | Static security analysis of the Java, TypeScript and workflow code |
 
-Changes to the backend or its pipeline on `main` trigger a backend deploy (Vercel deploys the frontend). While the repository variable `PRODUCTION_PAUSED` is `true`, that deploy is skipped and the run says so. The frontend's production deploys are paused the same way by `git.deploymentEnabled` in `frontend/vercel.json`; pull requests still get preview deploys. The deploy checks the new build and, when a previous commit-tagged image is available, attempts to restore it on failure:
+Changes to the backend or its pipeline on `main` trigger a backend deploy (Vercel deploys the frontend). While the repository variable `PRODUCTION_PAUSED` is `true`, that deploy is skipped and the run says so. Vercel deploys the frontend to production on every merge to `main` (paused from 2 to 7 Dec 2026 while the backend was off; ADR 0006), and every pull request gets a preview deploy. The deploy checks the new build and, when a previous commit-tagged image is available, attempts to restore it on failure:
 
 ```mermaid
 flowchart LR
