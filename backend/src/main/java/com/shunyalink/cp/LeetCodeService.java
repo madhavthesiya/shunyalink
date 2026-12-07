@@ -31,14 +31,24 @@ public class LeetCodeService {
                 "        count " +
                 "      } " +
                 "    } " +
+                "    submissionCalendar " +
+                "    tagProblemCounts { " +
+                "      advanced { tagName problemsSolved } " +
+                "      intermediate { tagName problemsSolved } " +
+                "      fundamental { tagName problemsSolved } " +
+                "    } " +
                 "  } " +
                 "  userContestRanking(username: $username) { " +
                 "    rating " +
                 "    globalRanking " +
+                "    attendedContestsCount " +
+                "    topPercentage " +
                 "    badge { name } " +
                 "  } " +
                 "  userContestRankingHistory(username: $username) { " +
+                "    attended " +
                 "    rating " +
+                "    contest { title startTime } " +
                 "  } " +
                 "}";
 
@@ -83,11 +93,15 @@ public class LeetCodeService {
                 }
             }
             result.put("totalSolved", totalSolved);
+            result.put("activity", Practice.leetcodeActivity((String) matchedUser.get("submissionCalendar"), java.time.LocalDate.now(java.time.ZoneOffset.UTC)));
+            result.put("topics", Practice.leetcodeTopics((Map<String, Object>) matchedUser.get("tagProblemCounts")));
         }
 
         Map<String, Object> ranking = (Map<String, Object>) data.get("userContestRanking");
         if (ranking != null) {
             result.put("globalRanking", ranking.get("globalRanking"));
+            result.put("contests", ranking.get("attendedContestsCount"));
+            result.put("topPercentage", ranking.get("topPercentage"));
             if (ranking.get("rating") != null) {
                 result.put("rating", Math.round(((Number) ranking.get("rating")).doubleValue()));
             }
@@ -103,6 +117,7 @@ public class LeetCodeService {
 
         List<Map<String, Object>> history = (List<Map<String, Object>>) data.get("userContestRankingHistory");
         if (history != null && !history.isEmpty()) {
+            result.put("ratingHistory", contestsAttended(history));
             double maxRating = 0;
             for (Map<String, Object> h : history) {
                 if (h != null && h.get("rating") != null) {
@@ -116,5 +131,26 @@ public class LeetCodeService {
         }
 
         return result;
+    }
+
+    /**
+     * LeetCode's history lists every contest, attended or not; a chart wants only the attended ones, as Codeforces sends
+     * them: the contest's name, when it was, and the rating after it.
+     */
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> contestsAttended(List<Map<String, Object>> history) {
+        List<Map<String, Object>> attended = new java.util.ArrayList<>();
+        for (Map<String, Object> entry : history) {
+            if (entry == null || !Boolean.TRUE.equals(entry.get("attended")) || !(entry.get("rating") instanceof Number rating)
+                    || !(entry.get("contest") instanceof Map<?, ?> contest)) {
+                continue;
+            }
+            Map<String, Object> point = new HashMap<>();
+            point.put("contestName", contest.get("title"));
+            point.put("time", contest.get("startTime"));
+            point.put("rating", Math.round(rating.doubleValue()));
+            attended.add(point);
+        }
+        return attended;
     }
 }
