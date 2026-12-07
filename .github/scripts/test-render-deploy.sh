@@ -7,7 +7,7 @@ script="$(cd "$(dirname "$0")" && pwd)/render-deploy.sh"
 stub=$(mktemp -d)
 
 python3 - "$stub" <<'PY' &
-import http.server, json, pathlib, sys, urllib.parse
+import http.server, json, pathlib, sys, time, urllib.parse
 
 root = pathlib.Path(sys.argv[1])
 SERVICE = "/services/srv-test"
@@ -47,7 +47,12 @@ class Render(http.server.BaseHTTPRequestHandler):
         (root / "last-body").write_bytes(body)
         (root / "last-type").write_text(self.headers.get("Content-Type", ""))
         if self.path == SERVICE + "/deploys":
-            if (root / "create.code").read_text() == "202":
+            if (root / "create.code").read_text() == "slow":  # Render takes longer to answer than the client waits
+                time.sleep(3)
+                self.reply(201, {"id": "dep-late", "status": "created"})
+            elif (root / "create.code").read_text() == "403":
+                self.reply(403, {"message": "forbidden"})
+            elif (root / "create.code").read_text() == "202":
                 self.reply(202, None)
             else:
                 self.reply(201, {"id": "dep-new", "status": "created"})
@@ -67,7 +72,7 @@ class Render(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-server = http.server.HTTPServer(("127.0.0.1", 0), Render)
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Render)  # a slow answer mustn't hold up the next request
 (root / "port").write_text(str(server.server_port))
 server.serve_forever()
 PY
@@ -82,7 +87,7 @@ done
 
 port=$(cat "$stub/port")
 export RENDER_API="http://127.0.0.1:$port" RENDER_API_KEY=test-key RENDER_SERVICE_ID=srv-test
-export RENDER_POLL_SECONDS=0 RENDER_WAIT_SECONDS=5
+export RENDER_POLL_SECONDS=0 RENDER_WAIT_SECONDS=5 RENDER_FIND_SECONDS=2
 image=ghcr.io/example/shunyalink-backend:c0ffee
 failures=0
 
@@ -158,14 +163,46 @@ reset
 printf 202 > "$stub/create.code"
 expect 1 - "a queued deploy that can't be found fails" -- bash "$script" deploy "$image"
 
+# The first run on Render (7 Dec): no answer to the deploy request within 30 s. It may have been created anyway, so it's
+# looked for by its image, only among deploys created since the request, before the run gives up.
 reset
+printf slow > "$stub/create.code"
+echo "[{\"deploy\": {\"id\": \"dep-late\", \"createdAt\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\", \"image\": {\"ref\": \"$image\"}}}]" > "$stub/recent.json"
+printf 'update_in_progress\nlive' > "$stub/status-dep-late"
+RENDER_CREATE_TIMEOUT=1 expect 0 dep-late "a deploy Render created but answered too late for is found by its image" -- bash "$script" deploy "$image"
+
+reset
+printf slow > "$stub/create.code"
+echo "[{\"deploy\": {\"id\": \"dep-yesterday\", \"createdAt\": \"2026-01-01T00:00:00Z\", \"image\": {\"ref\": \"$image\"}}}]" > "$stub/recent.json"
+printf 'live' > "$stub/status-dep-yesterday"
+RENDER_CREATE_TIMEOUT=1 RENDER_FIND_SECONDS=1 expect 1 - "... but an older deploy of the same image is not mistaken for it" -- bash "$script" deploy "$image"
+
+reset
+printf 403 > "$stub/create.code"
+echo "[{\"deploy\": {\"id\": \"dep-x\", \"image\": {\"ref\": \"$image\"}}}]" > "$stub/recent.json"
+expect 1 - "a refused deploy request fails at once, without looking for it" -- bash "$script" deploy "$image"
+
+# A rollback undoes a deploy that went live and then failed the smoke test
+bad_is_live() {
+  echo '[{"deploy": {"id": "dep-bad", "status": "live", "image": {"ref": "ghcr.io/example/shunyalink-backend:bad"}}}]' > "$stub/live.json"
+}
+
+reset
+bad_is_live
 printf 'update_in_progress\nlive' > "$stub/status-dep-rb"
 expect 0 dep-rb "a rollback that goes live succeeds" -- bash "$script" rollback dep-old
 same "$(jq -r .deployId "$stub/last-body")" dep-old "rolls back to exactly that deploy"
 
 reset
+bad_is_live
 printf 'update_failed' > "$stub/status-dep-rb"
 expect 1 - "a rollback that fails fails" -- bash "$script" rollback dep-old
+
+# When the new deploy never went live, the old one still is: there's nothing to undo. (On 7 Dec Render refused a rollback
+# to the Blueprint's first deploy, and a run whose site had never changed ended as a failed rollback.)
+reset
+expect 0 dep-old "a rollback to the deploy that's still live does nothing and succeeds" -- bash "$script" rollback dep-old
+same "$(test -e "$stub/last-body" && echo asked || echo "not asked")" "not asked" "... and doesn't ask Render to roll back"
 
 reset
 RENDER_API_KEY=wrong-key expect 1 - "a wrong API key fails" -- bash "$script" live
