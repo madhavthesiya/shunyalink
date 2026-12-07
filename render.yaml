@@ -16,8 +16,8 @@ services:
     # Nearest to the users in India. It can't be changed after the service is created.
     region: singapore
     healthCheckPath: /actuator/health
-    # SIGTERM, then a kill after 30 s. Spring finishes within 20 s (spring.lifecycle.timeout-per-shutdown-phase).
-    maxShutdownDelaySeconds: 30
+    # A stop sends SIGTERM, then a kill 30 s later: Render's default, and the free plan doesn't accept
+    # maxShutdownDelaySeconds at all. Spring finishes within 20 s (spring.lifecycle.timeout-per-shutdown-phase).
     envVars:
       # Spring listens on 8080; this tells Render where to send traffic
       - key: PORT
