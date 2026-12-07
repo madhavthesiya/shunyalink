@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { DownloadQrButton, OpenButton, ShareButton } from "@/components/link-actions";
 import { CheckList } from "@/components/links/check-list";
 import { ClickChart, TopList } from "@/components/links/click-chart";
 import { StateBanner } from "@/components/links/link-state";
@@ -13,8 +14,9 @@ import { inWords } from "@/lib/reasons";
 import { API_URL } from "@/lib/site";
 
 const withoutScheme = (url = "") => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+const action = "h-10 px-3.5";
 
-export type LinkAction = "qr" | "edit" | "bio" | "delete" | "stats" | "check";
+export type LinkAction = "edit" | "bio" | "delete" | "stats" | "check";
 const TABS = ["Clicks", "Checks", "Details"] as const;
 
 /** One link, opened: its safety, its clicks, its details. The dashboard and the home page both use it. */
@@ -30,6 +32,7 @@ export function LinkPanel({ link, security, loading, onCopy, onAction }: {
   const state = linkState(link);
   const why = state === "blocked" || state === "review" ? security?.checks?.find(({ result }) => linkState({ securityState: result }) === state) : undefined;
   const name = link.title || link.shortId;
+  const address = `${API_URL}/${link.shortId}`;
   const details = [
     ["Goes to", withoutScheme(link.longUrl)],
     ["Tags", link.tags?.join(", ") || "None"],
@@ -47,10 +50,15 @@ export function LinkPanel({ link, security, loading, onCopy, onAction }: {
         <CopyButton key={link.shortId} className="h-10 px-4" onCopy={() => onCopy(link)} />
       </div>
       {state && <StateBanner state={state} reason={inWords(why?.reasons)[0]} checkedAt={link.lastCheckedAt} />}
+      {/* Sharing first, then changing it: two rows, so the one that deletes is never next to the ones that share */}
+      <div className="flex flex-wrap gap-2">
+        <DownloadQrButton shortId={link.shortId ?? ""} className={action} />
+        <ShareButton url={address} title={name} className={action} />
+        <OpenButton url={address} className={action} />
+      </div>
       <div className="flex gap-2">
-        <Button variant="outline" className="h-10 px-3.5" onClick={() => onAction("qr")}>QR code</Button>
-        <Button variant="outline" className="h-10 px-3.5" onClick={() => onAction("edit")}>Edit</Button>
-        <Button variant="outline" className="h-10 px-3.5 text-blocked-ink" onClick={() => onAction("delete")}>Delete</Button>
+        <Button variant="outline" className={action} onClick={() => onAction("edit")}>Edit</Button>
+        <Button variant="outline" className={`${action} text-blocked-ink`} onClick={() => onAction("delete")}>Delete</Button>
       </div>
       <div className="-mx-1 flex border-b">
         {TABS.map((name) => (
