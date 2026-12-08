@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the usage numbers
+         * @description Totals and the last 7 days. Operators' own accounts and links are left out.
+         */
+        get: operations["usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/forgot-password": {
         parameters: {
             query?: never;
@@ -1061,6 +1081,51 @@ export interface components {
             };
             title?: string;
         };
+        Usage: {
+            linkGuard?: components["schemas"]["UsageChecks"];
+            links?: components["schemas"]["UsageLinks"];
+            people?: components["schemas"]["UsagePeople"];
+            /** Format: date-time */
+            readAt?: string;
+            reports?: components["schemas"]["UsageReports"];
+        };
+        UsageChecks: {
+            /** Format: int64 */
+            checksLast7Days?: number;
+            /** Format: int64 */
+            checksThatAskedAiLast7Days?: number;
+            linksByState?: {
+                [key: string]: number;
+            };
+        };
+        UsageLinks: {
+            /** Format: int64 */
+            creatorsLast7Days?: number;
+            /** Format: int64 */
+            links?: number;
+            /** Format: int64 */
+            madeLast7Days?: number;
+            /** Format: int64 */
+            madeWithoutAccount?: number;
+            /** Format: int64 */
+            visitedLast7Days?: number;
+            /** Format: int64 */
+            visits?: number;
+        };
+        UsagePeople: {
+            /** Format: int64 */
+            signUps?: number;
+            /** Format: int64 */
+            signUpsLast7Days?: number;
+            /** Format: int64 */
+            verified?: number;
+        };
+        UsageReports: {
+            /** Format: int64 */
+            reports?: number;
+            /** Format: int64 */
+            reportsLast7Days?: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -1116,6 +1181,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReviewOutcome"];
+                };
+            };
+        };
+    };
+    usage: {
+        parameters: {
+            query: {
+                userId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Usage"];
                 };
             };
         };

@@ -41,6 +41,9 @@
   }, {
     "description" : "What the safety checks found",
     "name" : "LinkGuard"
+  }, {
+    "description" : "For operators: how much the site is used, in totals only",
+    "name" : "Usage"
   } ],
   "paths" : {
     "/api/v1/admin/review" : {
@@ -124,6 +127,38 @@
         } ],
         "summary" : "Allow or block a link",
         "tags" : [ "LinkGuard review" ]
+      }
+    },
+    "/api/v1/admin/usage" : {
+      "get" : {
+        "description" : "Totals and the last 7 days. Operators' own accounts and links are left out.",
+        "operationId" : "usage",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "Bearer Authentication" : [ ]
+        } ],
+        "summary" : "Read the usage numbers",
+        "tags" : [ "Usage" ]
       }
     },
     "/api/v1/auth/forgot-password" : {
@@ -2193,6 +2228,106 @@
           },
           "title" : {
             "type" : "string"
+          }
+        }
+      },
+      "Usage" : {
+        "type" : "object",
+        "properties" : {
+          "linkGuard" : {
+            "$ref" : "#/components/schemas/UsageChecks"
+          },
+          "links" : {
+            "$ref" : "#/components/schemas/UsageLinks"
+          },
+          "people" : {
+            "$ref" : "#/components/schemas/UsagePeople"
+          },
+          "readAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reports" : {
+            "$ref" : "#/components/schemas/UsageReports"
+          }
+        }
+      },
+      "UsageChecks" : {
+        "type" : "object",
+        "properties" : {
+          "checksLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "checksThatAskedAiLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "linksByState" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }
+      },
+      "UsageLinks" : {
+        "type" : "object",
+        "properties" : {
+          "creatorsLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "links" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "madeLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "madeWithoutAccount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "visitedLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "visits" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "UsagePeople" : {
+        "type" : "object",
+        "properties" : {
+          "signUps" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "signUpsLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "verified" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "UsageReports" : {
+        "type" : "object",
+        "properties" : {
+          "reports" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reportsLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       }

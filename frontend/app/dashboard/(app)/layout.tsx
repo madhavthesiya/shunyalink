@@ -49,6 +49,11 @@ function Frame({ children }: { children: React.ReactNode }) {
     document.title = tabTitle(path);
   }, [path]);
 
+  // An operator's phone bar scrolls sideways; keep the page you're on in sight
+  useEffect(() => {
+    document.querySelector("nav[aria-label=Dashboard] [aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [path, menu.length]);
+
   return (
     <AppFrame className="min-h-dvh"
       menu={menu.map(({ name, href }) => <Link key={name} href={href} aria-current={path === href || (name === "Links" && path.startsWith("/dashboard/insights")) ? "page" : undefined} className={menuItem}>{name}</Link>)}

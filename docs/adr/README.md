@@ -63,6 +63,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0056](0056-email-through-an-http-api.md) | Email can go out through Resend's HTTP API, because Render's free plan says it blocks SMTP | Accepted |
 | [0057](0057-codechef-without-a-headless-browser.md) | CodeChef stats come from its profile page over plain HTTP, built to survive a block | Accepted |
 | [0058](0058-evaluate-on-uncommitted-feeds-against-a-fixed-gate.md) | LinkGuard is evaluated on feed data that stays out of git, against a decision rule fixed in advance | Accepted |
+| [0059](0059-usage-numbers-are-totals-read-on-demand.md) | Usage numbers are totals read on demand, without the owner, for the operator only | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.
