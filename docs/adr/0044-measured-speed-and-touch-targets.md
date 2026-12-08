@@ -46,4 +46,7 @@ For speed, each idea is measured before it is kept:
 - With a mouse, 31 of 32 screenshots were pixel-identical, and the 32nd was capture noise: the old code captured twice differs from itself.
 - Lighthouse performance stays below 90 locally, and that is reported, not hidden. The next real measurement is on the deployed site
   (PageSpeed Insights) and in PR 12's load tests.
+  - *8 Dec 2026:* PageSpeed Insights on the live home page gave performance 100 on mobile and desktop. Mobile accessibility
+    was 97: the decorative "शून्य" fell below 3:1 contrast. It is decoration, which WCAG exempts, so it is now drawn from CSS
+    (`content: attr(data-word)`) rather than recoloured, and the checkers no longer read it as page text.
 - `/cp/@name` downloads 947 KB of JavaScript, mostly its chart library. It is replaced in the rest of U7.
