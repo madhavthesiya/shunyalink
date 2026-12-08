@@ -1456,11 +1456,6 @@
           },
           "name" : {
             "type" : "string"
-          },
-          "token" : {
-            "type" : "string",
-            "deprecated" : true,
-            "description" : "Bearer token for pages that predate the session cookies. Going away."
           }
         }
       },

@@ -4,7 +4,6 @@ import com.shunyalink.exception.BadRequestException;
 import com.shunyalink.exception.ConflictException;
 import com.shunyalink.exception.NotFoundException;
 import com.shunyalink.exception.ForbiddenException;
-import com.shunyalink.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
@@ -23,7 +22,6 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
     private final GoogleIdTokenVerifier googleIdTokenVerifier;
     private final VerificationTokenRepository verificationTokenRepo;
     private final PasswordResetTokenRepository passwordResetTokenRepo;
@@ -48,7 +46,6 @@ public class AuthService {
 
     public AuthService(UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService,
             GoogleIdTokenVerifier googleIdTokenVerifier,
             VerificationTokenRepository verificationTokenRepo,
             PasswordResetTokenRepository passwordResetTokenRepo,
@@ -57,7 +54,6 @@ public class AuthService {
             SessionService sessions) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
         this.googleIdTokenVerifier = googleIdTokenVerifier;
         this.verificationTokenRepo = verificationTokenRepo;
         this.passwordResetTokenRepo = passwordResetTokenRepo;
@@ -96,8 +92,7 @@ public class AuthService {
         emailService.sendVerificationEmail(user.getEmail(), verificationToken.getToken());
 
         // Generate JWT and return
-        String token = jwtService.generateToken(user.getId(), user.getEmail());
-        return new AuthResponse(user.getId(), token, user.getEmail(), user.getName());
+        return new AuthResponse(user.getId(), user.getEmail(), user.getName());
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -115,8 +110,7 @@ public class AuthService {
         UserEntity user = found.get();
 
         // Generate JWT and return
-        String token = jwtService.generateToken(user.getId(), user.getEmail());
-        return new AuthResponse(user.getId(), token, user.getEmail(), user.getName());
+        return new AuthResponse(user.getId(), user.getEmail(), user.getName());
     }
 
     public AuthResponse googleLogin(String idTokenString) {
@@ -170,8 +164,7 @@ public class AuthService {
             }
 
             // Generate our JWT and return
-            String token = jwtService.generateToken(user.getId(), user.getEmail());
-            return new AuthResponse(user.getId(), token, user.getEmail(), user.getName());
+            return new AuthResponse(user.getId(), user.getEmail(), user.getName());
 
         } catch (BadRequestException e) {
             throw e;
