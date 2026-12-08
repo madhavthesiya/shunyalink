@@ -29,8 +29,8 @@ same statement with `'USER'`.
 ```
 
 - `securityVersion` is the one the queue showed. If the link changed since, the answer is 409: reload and look again.
-- **Allow** makes the link work again, everywhere. Later checks of the same destination won't hold it for the same doubts,
-  but a malware or phishing listing still blocks it.
+- **Allow** makes the link work again, everywhere. Later checks of the same destination won't hold or block it for the
+  same doubts, including the AI flagging it again, but a malware or phishing listing on Google's list still blocks it.
 - **Block** stops the link everywhere and emails its owner.
 - Every decision is kept with your reason. Write the reason for the next person who reads it.
 
