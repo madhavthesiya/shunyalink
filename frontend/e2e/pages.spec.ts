@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 // that is still loading passes everything.
 const pages = [
   { name: "home", path: "/", shows: "Take charge of your links" },
-  { name: "log in", path: "/login", shows: "I forgot my password" },
+  { name: "log in", path: "/login", shows: "Forgot password?" },
   { name: "sign up", path: "/register", shows: "At least 8 characters" },
   { name: "dashboard", path: "/dashboard", shows: "Old campaign", loggedIn: true },
   { name: "dashboard's bio page", path: "/dashboard/bio", shows: "Links on it", loggedIn: true },
@@ -161,6 +161,22 @@ test("logging in opens the dashboard", async ({ page }) => {
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL("/dashboard");
   await expect(page.getByText("Old campaign").filter({ visible: true }).first()).toBeVisible();
+});
+
+test("Google comes first, the forgotten password is beside the password, and the menu says who is logged in", async ({ page }) => {
+  await open(page, "/login");
+  const words = await page.getByRole("main").innerText();
+  expect(words.indexOf("or with your email")).toBeLessThan(words.indexOf("Email"));
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL("/forgot-password");
+
+  await open(page, "/register");
+  await expect(page.getByRole("link", { name: "privacy policy" })).toHaveAttribute("href", "/privacy");
+  await expect(page.getByRole("link", { name: "terms" })).toHaveAttribute("href", "/terms");
+
+  await open(page, "/dashboard", { loggedIn: true });
+  await page.getByRole("navigation", { name: "Dashboard" }).getByRole("link", { name: /Demo User/ }).click();
+  await expect(page).toHaveURL("/dashboard/account");
 });
 
 test("a wrong link password says so, and doesn't log the visitor out", async ({ page }) => {

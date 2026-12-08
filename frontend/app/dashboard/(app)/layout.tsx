@@ -39,7 +39,22 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <AppFrame className="min-h-dvh"
       menu={MENU.map(({ name, href }) => <Link key={name} href={href} aria-current={path === href || (name === "Links" && path.startsWith("/dashboard/insights")) ? "page" : undefined} className={menuItem}>{name}</Link>)}
-      end={<><ThemeToggle />{/* a phone's menu has no room for it; the account page has it too */}<Button variant="ghost" className="hidden px-2 @5xl:inline-flex" onClick={logOut}>Log out</Button></>}>
+      end={
+        <div className="flex items-center @5xl:w-full @5xl:flex-col @5xl:items-stretch @5xl:gap-1">
+          {/* Who is logged in, as every app's menu says; a phone's bar has no room, and the account page says it too */}
+          {profile && (
+            <Link href="/dashboard/account" className="hidden min-w-0 rounded-md px-2.5 py-2 hover:bg-deep-ink/10 @5xl:block">
+              <span className="block truncate font-semibold">{profile.name || profile.username}</span>
+              <span className="block truncate text-sm opacity-80">{profile.email}</span>
+            </Link>
+          )}
+          <div className="flex items-center">
+            <ThemeToggle />
+            {/* a phone's menu has no room for it; the account page has it too */}
+            <Button variant="ghost" className="hidden px-2 @5xl:inline-flex" onClick={logOut}>Log out</Button>
+          </div>
+        </div>
+      }>
       <main className="flex h-full flex-col">
         {profile?.emailVerified === false && <ConfirmEmail email={profile.email} />}
         {children}

@@ -133,6 +133,7 @@ http.createServer((req, res) => {
   if (pathname === "/api/v1/url/my-links") {
     const search = (searchParams.get("search") ?? "").toLowerCase();
     const content = links.filter((link) => link.title.toLowerCase().includes(search) && (searchParams.get("blocked") !== "true" || link.status === "FLAGGED"));
+    if (searchParams.get("order") === "clicks") content.sort((a, b) => b.clickCount - a.clickCount);
     routes["GET /api/v1/url/my-links"] = { content, totalPages: 1, totalElements: content.length, number: 0 };
   }
   const checked = links.find((link) => pathname === `/api/v1/url/${link.shortId}/security`);

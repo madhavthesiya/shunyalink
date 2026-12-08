@@ -9,11 +9,10 @@ import { StateBanner } from "@/components/links/link-state";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { Schema } from "@/lib/api";
-import { linkState, readableCounts, type LinkData } from "@/lib/links";
+import { linkState, readableCounts, withoutScheme, type LinkData } from "@/lib/links";
 import { inWords } from "@/lib/reasons";
 import { API_URL } from "@/lib/site";
 
-const withoutScheme = (url = "") => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 const action = "h-10 px-3.5";
 
 export type LinkAction = "edit" | "bio" | "delete" | "stats" | "check";

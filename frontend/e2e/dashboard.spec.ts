@@ -24,7 +24,17 @@ test("typing a search asks the server once, after the typing stops", async ({ pa
   await page.getByLabel("Search your links").pressSequentially("notes", { delay: 60 });
   await expect(page.getByRole("button", { name: /^My GitHub/ })).toBeHidden();
   await expect(page.getByRole("button", { name: /^Private notes/ })).toBeVisible();
-  expect(sent).toEqual(["?page=0&size=20&search=notes&blocked=false"]);
+  expect(sent).toEqual(["?page=0&size=20&search=notes&blocked=false&order=newest"]);
+});
+
+test("every row shows the short address people share, and the list can put the most clicked first", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("button", { name: /^My GitHub/ })).toContainText("127.0.0.1:18081/Kx9Qa2m");
+  const sent = calls(page, "/my-links?");
+  await page.getByLabel("Order").selectOption("Most clicks");
+  await expect.poll(() => sent).toEqual(["?page=0&size=20&search=&blocked=false&order=clicks"]);
+  const rows = page.getByRole("list").first().getByRole("button", { name: /^(My GitHub|Private notes|Old campaign)/ });
+  await expect(rows).toHaveText([/My GitHub/, /Private notes/, /Old campaign/]);
 });
 
 test("making a link opens it; its end date and password are in view, not folded away", async ({ page }) => {

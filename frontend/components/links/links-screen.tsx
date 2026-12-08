@@ -1,9 +1,12 @@
+import { ArrowRight } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { StateChip } from "@/components/links/link-state";
-import { linkState, siteOf, type LinkData } from "@/lib/links";
+import { linkState, madeOn, siteOf, withoutScheme, type LinkData } from "@/lib/links";
+import { API_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-const ROW = "grid-cols-[2.5rem_minmax(0,1fr)_auto] @lg:grid-cols-[2.5rem_minmax(0,1fr)_4rem_9rem]";
+const ROW = "grid-cols-[2.5rem_minmax(0,1fr)_auto] @lg:grid-cols-[2.5rem_minmax(0,1fr)_4rem_9rem] @7xl:grid-cols-[2.5rem_minmax(0,1fr)_6rem_4rem_9rem]";
+const SHORT = withoutScheme(API_URL);
 
 /**
  * The dashboard's main screen: the list, and beside it the open link. It holds no data of its own.
@@ -45,7 +48,7 @@ export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onS
             {tools}
             {!children && links.length > 0 && (
               <div aria-hidden className={cn("hidden w-full gap-x-4 pt-2 pr-1 text-[0.95rem] text-muted-foreground @lg:grid", ROW, !picked && "pr-[3.25rem]")}>
-                <span className="col-span-2">Link</span><span className="text-right">Clicks</span><span className="justify-self-end">Safety</span>
+                <span className="col-span-2">Link</span><span className="hidden @7xl:block">Made</span><span className="text-right">Clicks</span><span className="justify-self-end">Safety</span>
               </div>
             )}
           </div>
@@ -70,8 +73,18 @@ export function LinksScreen({ links, openId, onOpen, onCopy, picked, search, onS
                     {/* On a phone the title gets the whole width; the safety label moves down beside the site */}
                     <span className="contents @lg:block @lg:min-w-0">
                       <span className="col-span-2 block truncate font-semibold">{name}</span>
-                      <span className="block truncate text-[0.95rem] text-muted-foreground">{siteOf(link.longUrl) ?? `/${link.shortId}`}</span>
+                      {/* The short address is what people copy and share, so every row shows it; where it goes follows when there's room */}
+                      <span className="flex min-w-0 items-center gap-1.5 text-[0.95rem] text-muted-foreground">
+                        <span className="truncate font-medium text-foreground/85">{SHORT}/{link.shortId}</span>
+                        {siteOf(link.longUrl) && (
+                          <span className="hidden min-w-0 items-center gap-1.5 @lg:flex">
+                            <ArrowRight aria-hidden className="size-3.5 shrink-0" /><span className="sr-only">goes to</span>
+                            <span className="truncate">{siteOf(link.longUrl)}</span>
+                          </span>
+                        )}
+                      </span>
                     </span>
+                    <span className="hidden text-[0.95rem] text-muted-foreground @7xl:block">{madeOn(link.createdAt)}</span>
                     <span className="hidden text-right tabular-nums @lg:block">
                       {(link.clickCount ?? 0).toLocaleString("en-IN")}<span className="sr-only"> clicks</span>
                     </span>
