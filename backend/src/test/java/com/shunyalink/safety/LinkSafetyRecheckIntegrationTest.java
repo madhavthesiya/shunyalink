@@ -251,9 +251,11 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void aLinkBlockedByItsFirstCheck_isInTheEmailToo() {
-        when(llmIntegrationService.phishingVerdict(PAGE)).thenReturn(Optional.of(true));
+        String login = "https://was-fine.example.com/login"; // "login" under a real domain ending is a URL-shape signal: the AI is asked only about links with one (ADR 0060)
+        link("rc-login", login);
+        when(llmIntegrationService.phishingVerdict(login)).thenReturn(Optional.of(true));
         runScanJobs();
-        assertThat(state("rc-page")).isEqualTo("BLOCKED");
+        assertThat(state("rc-login")).isEqualTo("BLOCKED");
         notice.tellOwners();
         verify(mail, times(1)).send(any(MimeMessage.class));
     }

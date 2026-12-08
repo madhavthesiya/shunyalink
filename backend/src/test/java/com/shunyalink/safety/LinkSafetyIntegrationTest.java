@@ -147,7 +147,7 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void aLinkTheAiFlags_worksUntilTheVerdict_thenIsBlocked_evenWhereItWasCached() throws Exception {
-        String url = "https://paypa1-login.example/" + suffix;
+        String url = "https://paypa1-login.example.com/login/" + suffix; // "login" under a real domain ending is a URL-shape signal: the AI is asked only about links with one (ADR 0060)
         String alias = "it-ai-" + suffix;
         when(llmIntegrationService.phishingVerdict(url)).thenReturn(java.util.Optional.of(true));
 
@@ -200,7 +200,7 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
      */
     @Test
     void anAiOutage_isRecorded_butTheOtherEvidenceStillDecides() throws Exception {
-        String url = "https://example.com/outage-" + suffix;
+        String url = "https://example.com/login/outage-" + suffix; // "login" under a real domain ending is a URL-shape signal: the AI is asked only about links with one (ADR 0060)
         String alias = "it-outage-" + suffix;
         when(llmIntegrationService.phishingVerdict(url)).thenReturn(java.util.Optional.empty());
         shorten(url, alias, null).andExpect(status().isOk());
@@ -211,6 +211,22 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
         assertThat(securityOf(alias)).containsEntry("security_state", "ALLOWED").containsEntry("security_version", 1L);
         assertThat(jdbc.queryForObject("SELECT reason_codes::text FROM link_scan_result r JOIN urls u ON u.id = r.url_id "
                 + "WHERE u.short_id = ?", String.class, alias)).contains("AI_UNAVAILABLE");
+    }
+
+    /**
+     * As shipped, the AI is asked only about links with a URL-shape signal (ADR 0060): asked about every link, it
+     * flagged 44% of ordinary sites in the evaluation, and while LinkGuard observes, its flag blocks.
+     */
+    @Test
+    void aLinkWithNoShapeSignal_neverReachesTheAi() throws Exception {
+        String url = "https://example.com/recipes-" + suffix;
+        String alias = "it-plain-" + suffix;
+        shorten(url, alias, null).andExpect(status().isOk());
+
+        runScanJobs();
+
+        verify(llmIntegrationService, org.mockito.Mockito.never()).phishingVerdict(url);
+        assertThat(securityOf(alias)).containsEntry("security_state", "ALLOWED");
     }
 
     /**

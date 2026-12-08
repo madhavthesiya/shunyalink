@@ -105,6 +105,37 @@ What this says:
 So the rules are a cheap, precise first filter, not a detector. Recall has to come from Safe Browsing, the AI, or both.
 That is what the keyed run measures.
 
+## Results with Safe Browsing and the AI (8–9 Dec)
+
+All 1,068 links, Safe Browsing and the AI asked once each. Gemini was overloaded that night (HTTP 503 "high demand"), so
+every AI answer is Groq's (`openai/gpt-oss-20b`), the production fallback: 975 answers, none missing. Full numbers:
+[`results/2026-12-08-sb-ai.md`](../../eval/linkguard/results/2026-12-08-sb-ai.md).
+
+Test split, 349 phishing links and 364 ordinary sites:
+
+| Variant | Adverse caught | Recall (95% CI) | False alarms | False-positive rate (95% CI) | AI calls per scan |
+|---|---|---|---|---|---|
+| B: Safe Browsing + URL-shape rules | 83 of 349 | 23.8% (19.6–28.5%) | 1 of 364 | 0.3% (0.0–1.5%) | 0 |
+| A: B + the AI on every link | 320 of 349 | 91.7% (88.3–94.2%) | 160 of 364 | 44.0% (38.9–49.1%) | 0.90 |
+| C: B + the AI on links with a shape signal | 129 of 349 | 37.0% (32.1–42.1%) | 4 of 364 | 1.1% (0.4–2.8%) | 0.09 |
+
+**Decision, by the rule above: `ai.mode=AMBIGUOUS`** ([ADR 0060](../adr/0060-ask-the-ai-only-about-ambiguous-links.md)).
+C against B: 46 extra catches, none lost, McNemar p < 0.001, 3 extra false alarms (+0.8 points). A fails on false
+alarms: +43.7 points.
+
+What this says:
+
+1. **Safe Browsing is most of B.** It matched 93 of the 500 phishing links (test and dev); the rules added 23. Feeds
+   overlap Google's lists (see the biases below), so this flatters it.
+2. **Asked about everything, the model calls almost half of ordinary sites phishing.** 221 of 500 (test and dev), more
+   on the long tail (52%) than the top 10k (36%). The prompt says "when in doubt, answer true", and with no other
+   evidence, a bare unknown domain is doubt. In observe mode each of those would be a blocked link.
+3. **Asked only when a rule saw something, it is useful and rarely wrong.** It raised recall from 24% to 37% on test.
+4. **The misses have nothing to go on.** 316 of the 318 phishing links C misses (test and dev) have no shape signal:
+   ordinary-looking domains (291 of the 500 are on their own domain) and hosting platforms (205). Whatever catches
+   them, re-checks or an agent (PR 8), has to look beyond the URL string.
+5. **Our own cases overstate again, less this time:** C catches 76% of them against 37% of real phishing.
+
 ## Known biases
 
 - **Feeds overlap Google's lists.** Phishing feeds are often built from the same reports that feed Safe Browsing, so B
@@ -117,9 +148,13 @@ That is what the keyed run measures.
 - **Labels are imperfect.** A feed listing is a suspicion. Tranco's long tail contains some bad domains.
 - **One AI answer per link.** Models aren't deterministic; a rerun would change a few answers. Which provider answered
   each one (Gemini first, then Groq) is recorded and reported.
+- **One model.** The keyed run's answers are all Groq's. Gemini, asked first in production, may be more or less
+  cautious. A Gemini run is reported beside this one, not instead of it.
 
 ## Next
 
-1. The owner runs `collect` with the keys ([eval README](../../eval/linkguard/README.md)), then `score`.
-2. This page gets the A/B/C tables and the decision. The rule above sets `ai.mode`, which ships in its own PR.
-3. Release checks 5 and 10 are updated with the result.
+1. ~~The owner runs `collect` with the keys, then `score`.~~ Done 8–9 Dec (Groq answers).
+2. ~~The A/B/C tables and the decision.~~ Above; `ai.mode=AMBIGUOUS` shipped with them (ADR 0060).
+3. A Gemini run, when Gemini answers, reported beside the Groq one. Needs the collect step to keep a second set of
+   answers.
+4. `MIXED_SCRIPT_HOST` on Japanese domains (finding 3 of the rules-only run), developed on the dev split.
