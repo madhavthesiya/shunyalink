@@ -142,7 +142,7 @@ In `.env`, set four values and leave the API keys empty:
 | `SHORTCODE_SECRET` | `openssl rand -hex 32` |
 
 ```bash
-docker compose up --build        # PostgreSQL, Redis, 3 API replicas behind nginx, the scraper, the site
+docker compose up --build        # PostgreSQL, Redis, 3 API replicas behind nginx, the site
 ```
 
 The site is on http://localhost:3000, the API on http://localhost and its docs at http://localhost/swagger-ui/index.html.

@@ -35,7 +35,7 @@ Generate these once, and never change them afterwards, because they protect stor
 
 ## 3. Create the service from the Blueprint
 
-Use the Render account meant for the backend (the scraper later gets a separate one, so its hours can't use up the backend's).
+Use the Render account meant for the backend.
 Render → New → **Blueprint** → connect the GitHub repository → it reads `render.yaml`.
 
 - Enter each value it asks for (the `sync: false` ones) from step 2.

@@ -48,8 +48,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      scraper:
-        condition: service_healthy
     environment:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -73,30 +71,12 @@ services:
       SAFE_BROWSING_API_KEY: ${SAFE_BROWSING_API_KEY:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       CLOUDINARY_URL: ${CLOUDINARY_URL}
-      SCRAPER_URL: http://scraper:3001
-      SCRAPER_API_KEY: ${SCRAPER_API_KEY:-}
     # No direct port exposure — only Nginx can talk to backend
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
       interval: 10s
       timeout: 5s
       retries: 5
-
-  # ── Puppeteer Scraper (Headless Chrome 🔍) ──────────────────────────────────
-  scraper:
-    build:
-      context: ./scraper
-      dockerfile: Dockerfile
-    container_name: urlshortener-scraper
-    restart: unless-stopped
-    environment:
-      SCRAPER_API_KEY: ${SCRAPER_API_KEY:-}
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
-      interval: 15s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
 
   # ── Nginx Load Balancer (Entry Point ⚖️) ──────────────────────────────────
   nginx:

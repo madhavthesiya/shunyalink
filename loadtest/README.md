@@ -24,7 +24,7 @@ generates throwaway secrets for each run. It then:
 - warm: 3 runs over 20 cached links; cold: 3 runs over 2,000 links after a Redis flush;
 - writes the k6 summaries, an environment manifest and `results.md` to `loadtest/results/baseline-<label>/`.
 
-No third-party API is called: the AI, Safe Browsing and scraper settings are empty.
+No third-party API is called: the AI and Safe Browsing settings are empty, and no coding profile is opened.
 
 Results so far: [the baseline at `576cfcc`](results/baseline-576cfcc/README.md) (2 Dec) and
 [before and after LinkGuard](results/matched-2026-12-08/README.md) (8 Dec), which also shows why only builds run back to
