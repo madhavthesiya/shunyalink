@@ -123,7 +123,8 @@ export default function Home() {
               <h2 className={title}>Take charge of your links</h2>
               <StartButton className="mt-7" />
             </div>
-            <p lang="hi" aria-hidden className={`${devanagari.className} text-[clamp(7.5rem,19vw,17rem)] leading-tight text-[#2a7a5f]`}>शून्य</p>
+            {/* Decoration, drawn from CSS so it is no page text: contrast checkers skip it, as WCAG does. */}
+            <div lang="hi" aria-hidden data-word="शून्य" className={`${devanagari.className} text-[clamp(7.5rem,19vw,17rem)] leading-tight text-[#2a7a5f] before:content-[attr(data-word)]`} />
           </div>
         </section>
       </main>

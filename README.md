@@ -192,8 +192,10 @@ the servers, so these numbers compare builds, not capacity: production is one sm
 | Pages that scroll sideways on a phone | 2 | **0** |
 | The coding-profile page's own JavaScript | 495 KB | **55 KB** |
 
-Every pull request now runs axe on 20 pages in both themes. **Where it doesn't win:** Lighthouse mobile performance is 58
-and 60 against a target of 90, and an almost empty page scores the same here.
+Every pull request now runs axe on 20 pages in both themes. PageSpeed Insights on the live home page (8 Dec 2026) scores
+**100** for performance on both mobile and desktop. **Where it doesn't win:** Lighthouse on this laptop gives 58 and 60 on
+mobile, and an almost empty page scores the same there, so local runs can't show speed. Only the home page has been
+measured live.
 [Full report](docs/ui/report.md)
 
 ## How it works
