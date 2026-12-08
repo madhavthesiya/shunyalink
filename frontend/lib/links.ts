@@ -69,6 +69,17 @@ export function siteOf(address = "") {
 
 const UNITS = [["day", 86_400], ["hour", 3_600], ["minute", 60]] as const;
 
+/** An address as people write it: no "https://", no slash at the end. */
+export const withoutScheme = (url = "") => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+/** The day a link was made, in the reader's own time zone: "3 Dec", with the year only when it isn't this year. */
+export function madeOn(iso: string | undefined, now = new Date()) {
+  if (!iso) return null;
+  const made = new Date(iso);
+  const sameYear = made.getFullYear() === now.getFullYear();
+  return made.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+}
+
 /** "Checked 2 hours ago": when ShunyaLink last checked a link, in words. */
 export function checkedAgo(iso: string, now = Date.now()) {
   const seconds = Math.max(0, (now - Date.parse(iso)) / 1000);

@@ -13,7 +13,7 @@ import { SummaryBar } from "@/components/links/link-summary";
 import { LinksScreen } from "@/components/links/links-screen";
 import { Button } from "@/components/ui/button";
 import { useDebounced } from "@/hooks/use-debounced";
-import { useCheckNow, useDeleteLinks, useLeaving, useLink, useLinkSummary, useLinks, useProfile, useSecurity, useShowOnBio } from "@/hooks/use-links";
+import { useCheckNow, useDeleteLinks, useLeaving, useLink, useLinkSummary, useLinks, useProfile, useSecurity, useShowOnBio, type LinkOrder } from "@/hooks/use-links";
 import { download } from "@/lib/download";
 import { lastDays, type LinkData } from "@/lib/links";
 import { API_URL } from "@/lib/site";
@@ -30,6 +30,7 @@ function Links() {
   const [search, setSearch] = useState("");
   const settled = useDebounced(search.trim());
   const [onlyBlocked, setOnlyBlocked] = useState(false);
+  const [order, setOrder] = useState<LinkOrder>("newest");
   const [place, setPlace] = useState({ search: "", page: 0 });
   const page = place.search === settled ? place.page : 0; // a new search starts at its first page
   // A dialog keeps the link it was opened for: the list can change under it
@@ -37,7 +38,7 @@ function Links() {
   const [picked, setPicked] = useState<string[]>();
   const searchBox = useRef<HTMLInputElement>(null);
 
-  const list = useLinks(settled, page, onlyBlocked);
+  const list = useLinks(settled, page, onlyBlocked, order);
   const summary = useLinkSummary().data;
   const leaving = useLeaving();
   const links = (list.data?.content ?? []).filter((link) => !leaving.includes(link.shortId ?? ""));
@@ -114,13 +115,23 @@ function Links() {
               {links.length > 0 && <Button variant="outline" className={tool} onClick={() => setPicked([])}>Select</Button>}
               <Button variant="outline" className={tool} onClick={() => setDialog({ name: "import" })}>Import</Button>
               {links.length > 0 && <Button variant="outline" className={tool} onClick={() => download("/api/v1/url/export/csv", "shunyalink-links.csv").catch((error) => toast.error(error.message))}>Export</Button>}
+              {(links.length > 1 || order !== "newest") && (
+                <label className="ml-auto flex items-center gap-2 text-muted-foreground">
+                  <span className="sr-only @lg:not-sr-only">Order</span>
+                  <select value={order} onChange={(e) => { setOrder(e.target.value as LinkOrder); setPlace({ search: settled, page: 0 }); }}
+                    className="h-9 rounded-md border border-input bg-background px-2 font-semibold text-foreground">
+                    <option value="newest">Newest first</option>
+                    <option value="clicks">Most clicks</option>
+                  </select>
+                </label>
+              )}
             </>
           )}
           footer={totalPages > 1 && (
             <nav aria-label="Pages" className="flex items-center justify-end gap-4 px-4 py-4">
-              <button type="button" className={quiet} disabled={page === 0} onClick={() => setPlace({ search: settled, page: page - 1 })}>Newer</button>
+              <button type="button" className={quiet} disabled={page === 0} onClick={() => setPlace({ search: settled, page: page - 1 })}>{order === "newest" ? "Newer" : "Previous"}</button>
               <span className="text-muted-foreground">{page * 20 + 1}–{Math.min((page + 1) * 20, totalElements)} of {totalElements}</span>
-              <button type="button" className={quiet} disabled={page >= totalPages - 1} onClick={() => setPlace({ search: settled, page: page + 1 })}>Older</button>
+              <button type="button" className={quiet} disabled={page >= totalPages - 1} onClick={() => setPlace({ search: settled, page: page + 1 })}>{order === "newest" ? "Older" : "Next"}</button>
             </nav>
           )}
           panel={link && (

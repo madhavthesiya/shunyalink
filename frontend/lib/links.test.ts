@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asPublic, checkedAgo, everyDay, lastDays, linkState, mostlyInWords, readableCounts, shortDay, siteOf, summarize, summaryInWords, withCampaign, worstState } from "./links";
+import { asPublic, checkedAgo, everyDay, lastDays, linkState, mostlyInWords, readableCounts, shortDay, siteOf, summarize, summaryInWords, withCampaign, worstState, madeOn, withoutScheme } from "./links";
 
 describe("linkState", () => {
   it("claims nothing about a link that was never assessed", () => {
@@ -149,5 +149,19 @@ describe("mostlyInWords", () => {
   it("says nothing when no breakdown has a majority, or there are no clicks", () => {
     expect(mostlyInWords({ countries: { India: 1, USA: 1 } })).toBeUndefined();
     expect(mostlyInWords({})).toBeUndefined();
+  });
+});
+
+describe("a link's address and age, as the list shows them", () => {
+  it("leaves out the scheme and a trailing slash", () => {
+    expect(withoutScheme("https://sl.madhavv.me/")).toBe("sl.madhavv.me");
+    expect(withoutScheme("http://127.0.0.1:18081/Kx9Qa2m")).toBe("127.0.0.1:18081/Kx9Qa2m");
+  });
+
+  it("gives the day it was made, with the year only when it isn't this year", () => {
+    const now = new Date("2026-12-08T10:00:00Z");
+    expect(madeOn("2026-12-03T12:00:00Z", now)).toBe("3 Dec");
+    expect(madeOn("2025-12-03T12:00:00Z", now)).toBe("3 Dec 2025");
+    expect(madeOn(undefined, now)).toBeNull();
   });
 });

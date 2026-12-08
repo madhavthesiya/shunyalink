@@ -28,16 +28,18 @@ export function GoogleSignIn({ text, onToken, onError }: {
   }, []);
 
   return (
-    <div className="flex flex-col gap-5">
-      <p className="flex items-center gap-4 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or</p>
-      <div ref={box} className="min-h-10 w-full">
-        {width && (
-          <GoogleOAuthProvider clientId={CLIENT_ID}>
-            <GoogleLogin key={`${width}-${resolvedTheme}`} text={text} size="large" width={String(width)} theme={resolvedTheme === "dark" ? "filled_black" : "outline"}
-              onError={onError} onSuccess={({ credential }) => (credential ? onToken(credential) : onError())} />
-          </GoogleOAuthProvider>
-        )}
-      </div>
+    <div ref={box} className="min-h-10 w-full">
+      {width && (
+        <GoogleOAuthProvider clientId={CLIENT_ID}>
+          <GoogleLogin key={`${width}-${resolvedTheme}`} text={text} size="large" width={String(width)} theme={resolvedTheme === "dark" ? "filled_black" : "outline"}
+            onError={onError} onSuccess={({ credential }) => (credential ? onToken(credential) : onError())} />
+        </GoogleOAuthProvider>
+      )}
     </div>
   );
+}
+
+/** Between the one-click way in and the form: most people who have Google pick it, so it comes first. */
+export function OrWithEmail() {
+  return <p className="flex items-center gap-4 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or with your email</p>;
 }

@@ -12,10 +12,12 @@ const bioKey = ["bio-links"];
 const isChecking = (links: LinkData[] = []) => links.some((link) => linkState(link) === "checking");
 
 /** One page of the owner's links. It refreshes by itself, sooner while a check is running, and not while the tab is hidden. */
-export function useLinks(search: string, page: number, blocked = false) {
+export type LinkOrder = "newest" | "clicks";
+
+export function useLinks(search: string, page: number, blocked = false, order: LinkOrder = "newest") {
   return useQuery({
-    queryKey: ["links", search, page, blocked],
-    queryFn: ({ signal }) => api<Page>(`/api/v1/url/my-links?${new URLSearchParams({ page: `${page}`, size: "20", search, blocked: `${blocked}` })}`, { auth: true, signal }),
+    queryKey: ["links", search, page, blocked, order],
+    queryFn: ({ signal }) => api<Page>(`/api/v1/url/my-links?${new URLSearchParams({ page: `${page}`, size: "20", search, blocked: `${blocked}`, order })}`, { auth: true, signal }),
     placeholderData: keepPreviousData, // the old list stays while the new one loads, instead of flashing
     refetchInterval: ({ state }) => (isChecking(state.data?.content) ? 5_000 : 30_000),
   });

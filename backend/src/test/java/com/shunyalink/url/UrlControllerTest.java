@@ -476,6 +476,46 @@ class UrlControllerTest {
                 argThat((org.springframework.data.domain.Pageable page) -> page.getPageSize() == 200));
     }
 
+    private static final org.springframework.data.domain.Sort NEWEST =
+            org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt");
+
+    @Test
+    void myLinks_byDefault_newestFirst() throws Exception {
+        mockMvc.perform(get("/api/v1/url/my-links").param("page", "2").with(asUser(OWNER_ID)))
+                .andExpect(status().isOk());
+
+        verify(urlService).getMyLinks(eq(OWNER_ID), any(), eq(false),
+                argThat((org.springframework.data.domain.Pageable page) -> page.getSort().equals(NEWEST) && page.getPageNumber() == 2));
+    }
+
+    @Test
+    void myLinks_orderedByClicks_mostClickedFirst_thenNewest() throws Exception {
+        mockMvc.perform(get("/api/v1/url/my-links").param("order", "clicks").with(asUser(OWNER_ID)))
+                .andExpect(status().isOk());
+
+        var clicks = org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "clickCount").and(NEWEST);
+        verify(urlService).getMyLinks(eq(OWNER_ID), any(), eq(false),
+                argThat((org.springframework.data.domain.Pageable page) -> page.getSort().equals(clicks)));
+    }
+
+    @Test
+    void myLinks_aRawSortOnAnyColumn_isIgnored() throws Exception {
+        // Spring would pass ?sort= straight into the query: any column, and a 500 for one that doesn't exist
+        mockMvc.perform(get("/api/v1/url/my-links").param("sort", "user.password,asc").with(asUser(OWNER_ID)))
+                .andExpect(status().isOk());
+
+        verify(urlService).getMyLinks(eq(OWNER_ID), any(), eq(false),
+                argThat((org.springframework.data.domain.Pageable page) -> page.getSort().equals(NEWEST)));
+    }
+
+    @Test
+    void myLinks_anOrderItDoesNotKnow_isABadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/url/my-links").param("order", "password").with(asUser(OWNER_ID)))
+                .andExpect(status().isBadRequest());
+
+        verify(urlService, never()).getMyLinks(any(), any(), anyBoolean(), any());
+    }
+
     // ─── Typed, validated request bodies (3.8a) ─────────────────────
 
     private org.springframework.test.web.servlet.ResultActions send(
