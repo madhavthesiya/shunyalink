@@ -146,7 +146,9 @@ docker compose up --build        # PostgreSQL, Redis, 3 API replicas behind ngin
 ```
 
 The site is on http://localhost:3000, the API on http://localhost and its docs at http://localhost/swagger-ui/index.html.
-Without keys nothing calls an outside service, and each check says so: `SAFE_BROWSING_DISABLED`, `AI_UNAVAILABLE`.
+Without keys nothing calls an outside service, and each check says so: `SAFE_BROWSING_DISABLED`. The AI check is off
+unless `APP_LINKGUARD_AI_MODE` is `AMBIGUOUS` or `ALL` ([ADR 0061](docs/adr/0061-ai-off-and-a-flag-only-holds-for-review.md));
+then, without an AI key, checks say `AI_UNAVAILABLE`.
 Emails go out through Resend with `RESEND_API_KEY`, or over Gmail SMTP with an app password in `MAIL_PASSWORD`
 ([ADR 0056](docs/adr/0056-email-through-an-http-api.md)); with neither, signing up works but no email arrives.
 
@@ -161,8 +163,9 @@ npm run typecheck && npm run lint && npm test       # 78 unit tests
 npx playwright install chromium && npm run test:e2e # 126 browser tests, against a mock API
 ```
 
-CI runs all of these on every pull request, plus `actionlint`, a dependency review, CodeQL, the deploy scripts' own tests,
-and an image scan that first proves it rejects a known-vulnerable image.
+CI runs these on every pull request that changes their part (backend or frontend), plus `actionlint`, a dependency
+review, CodeQL, the deploy scripts' own tests, and an image scan that first proves it rejects a known-vulnerable image.
+A docs-only change skips the backend and frontend tests.
 
 </details>
 
@@ -205,13 +208,14 @@ measured live.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-dark.svg">
-  <img alt="Three columns. When a link is made: Safe Browsing and URL-shape checks; a URL on Google's list is never created; otherwise the link and its first check are saved in one transaction. In the background: a scan queue in PostgreSQL (claim, work, publish, fenced by a lease token and the destination version) gathers evidence (Safe Browsing on the address and the page it lands on, shape signals, the AI's opinion), and policy v1 decides; every 6 hours the link is checked again, and a block emails its owner. When someone opens it: a Redis entry or PostgreSQL, then VisitorGate, then either a 302 to the destination or a page that says why not." src="docs/assets/flow-light.svg" width="100%">
+  <img alt="Three columns. When a link is made: Safe Browsing and URL-shape checks; a URL on Google's list is never created; otherwise the link and its first check are saved in one transaction. In the background: a scan queue in PostgreSQL (claim, work, publish, fenced by a lease token and the destination version) gathers evidence (Safe Browsing on the address and the page it lands on, shape signals; the AI is off), and policy v1 decides; every 6 hours the link is checked again, and a block emails its owner. When someone opens it: a Redis entry or PostgreSQL, then VisitorGate, then either a 302 to the destination or a page that says why not." src="docs/assets/flow-light.svg" width="100%">
 </picture>
 
 A link carries two things: whether it is live, and one of six [security states](docs/adr/0033-security-state-separate-from-lifecycle-status.md).
 It starts with what can be known in under a second (Safe Browsing, and signals in the address such as `paypa1.com`), and
-a queued check adds the landing page and the AI's opinion, which is advisory. Redirects never wait for any of this: they
-read the state the last check wrote, from a Redis hash or, on a miss, from PostgreSQL.
+a queued check adds the page it lands on. An AI opinion can be switched on too, but it is off: it cost more false
+alarms than it was worth, and even switched on, its flag only holds a link for review. Redirects never wait for any of
+this: they read the state the last check wrote, from a Redis hash or, on a miss, from PostgreSQL.
 
 **Stack:** Spring Boot 4.1 on Java 21 with virtual threads, Next.js 16 and React 19, PostgreSQL 16 with 26 Flyway
 migrations, Redis 7. Production: the API on Render's free plan from a GHCR image, the site on Vercel, the database on
@@ -252,7 +256,7 @@ but switched off. No custom domains or teams.
 
 | Page | Read it for |
 |---|---|
-| [Decisions](docs/adr/README.md) | 58 records: what was chosen, what else was considered, and why |
+| [Decisions](docs/adr/README.md) | 61 records: what was chosen, what else was considered, and why |
 | [Threat model](docs/linkguard/threat-model.md) | What LinkGuard defends against, and what it doesn't |
 | [Evaluation](docs/linkguard/evaluation.md) | How well the checks catch real phishing, measured on labelled links |
 | [Release checks](docs/linkguard/release-checks.md) | Each release gate with the test that proves it, or the gap |

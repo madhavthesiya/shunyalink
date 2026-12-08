@@ -6,6 +6,10 @@
 #   tests have passed and only if something the backend is built from changed (a deploy restarts the single
 #   backend instance). The repository variable PRODUCTION_PAUSED=true stops the deploy while production is
 #   deliberately off; the image is still published (ADR 0006, ADR 0045).
+# - A part that didn't change isn't tested again: the backend tests run when something the backend is built from or
+#   checked against changed (frontend/openapi.json), the frontend checks when frontend/ changed. A skipped job counts
+#   as passed for branch protection, so a docs-only pull request needs only the cheap checks. This workflow file and
+#   an unknown previous commit run everything.
 #
 # Third-party actions are pinned to full commit SHAs (tags can be moved; see docs/adr/0007).
 name: CI
@@ -26,6 +30,8 @@ concurrency:
 jobs:
   backend:
     name: Backend · tests & coverage
+    needs: changes
+    if: needs.changes.outputs.backend-tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -79,6 +85,8 @@ jobs:
 
   frontend:
     name: Frontend · types, lint & build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -146,11 +154,13 @@ jobs:
           fail-on-severity: high
 
   changes:
-    name: Detect backend changes
+    name: Detect changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      backend: ${{ steps.diff.outputs.backend }}
+      backend: ${{ steps.diff.outputs.backend }} # build, scan and deploy the image
+      backend-tests: ${{ steps.diff.outputs.backend-tests }}
+      frontend: ${{ steps.diff.outputs.frontend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -161,18 +171,22 @@ jobs:
           # A push compares with the previous tip of main; a pull request with its base
           BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          # Unknown previous commit (first push, force push): build, scan and deploy to be safe
+          # Unknown previous commit (first push, force push): test, build, scan and deploy everything to be safe
           if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            echo "backend=true" >> "$GITHUB_OUTPUT"
+            printf 'backend=true\nbackend-tests=true\nfrontend=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Captured first: piping git into `grep -q` can end in SIGPIPE, which pipefail turns into "no match"
           changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-          if grep -qE '^(backend/|\.github/workflows/(ci|deploy-backend-render)\.yml$|\.github/scripts/|\.github/trivy-exceptions\.yaml$)' <<< "$changed"; then
-            echo "backend=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "backend=false" >> "$GITHUB_OUTPUT"
-          fi
+          # "true" if any changed path matches the pattern
+          touched() { if grep -qE "$1" <<< "$changed"; then echo true; else echo false; fi; }
+          backend='^(backend/|\.github/workflows/(ci|deploy-backend-render)\.yml$|\.github/scripts/|\.github/trivy-exceptions\.yaml$)'
+          {
+            echo "backend=$(touched "$backend")"
+            # The backend tests also check the API against the committed frontend/openapi.json
+            echo "backend-tests=$(touched "$backend|^frontend/openapi\.json$")"
+            echo "frontend=$(touched '^(frontend/|\.github/workflows/ci\.yml$)')"
+          } >> "$GITHUB_OUTPUT"
 
   image-scan:
     name: Backend · image scan

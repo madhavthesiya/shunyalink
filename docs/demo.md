@@ -27,7 +27,7 @@ Everything here happens on the live site, with real checks. Nothing is staged.
 | 0:50 | **Review** in the sidebar. Find the link, write "Pretends to be PayPal" under **Why**, press **Block**. | "As the operator, I can see why it was held. I block it, and its owner gets an email." |
 | 1:05 | In the private window, open the short link. The orange **This link is blocked** page appears. | "Anyone who opens it now sees this, not the page. The address is never shown, so nobody opens it by accident." |
 | 1:15 | Back to the dashboard: the link shows **Blocked**. | "Every link is checked again every six hours, including where it ends up after redirects. A page that was fine when you shared it is still watched." |
-| 1:25 | The GitHub repository's README. | "The code, the measurements and 52 written decisions are on GitHub." |
+| 1:25 | The GitHub repository's README. | "The code, the measurements and 61 written decisions are on GitHub." |
 
 ## What to know while recording
 
