@@ -96,12 +96,26 @@ public abstract class BaseIntegrationTest {
                 .thenReturn(com.shunyalink.safety.SafeBrowsingClient.Verdict.CLEAR);
     }
 
-    /** Rate-limit buckets, caches and breaker state must not leak between tests, or results depend on order. */
+    /**
+     * Rate-limit buckets, caches and breaker state must not leak between tests, or results depend on order.
+     *
+     * <p>ASYNC: the keys are gone at once and Redis frees the memory in the background, so the command returns quickly.
+     * A plain FLUSHALL once took 1.02 s on a CI runner, past the 1 s command timeout, and failed an unrelated test. A
+     * timeout still gets one more try.
+     */
     @BeforeEach
     void flushRedis() {
         redisGuard.reset();
+        try {
+            flushAll();
+        } catch (org.springframework.dao.QueryTimeoutException slowRunner) {
+            flushAll();
+        }
+    }
+
+    private void flushAll() {
         stringRedisTemplate.execute((RedisCallback<Void>) connection -> {
-            connection.serverCommands().flushAll();
+            connection.serverCommands().flushAll(org.springframework.data.redis.connection.RedisServerCommands.FlushOption.ASYNC);
             return null;
         });
     }
