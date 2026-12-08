@@ -1,0 +1,7 @@
+commit: 576cfccb2f8832f468b259590580402982812259
+backend tree differs from 576cfcc: no
+date (UTC): 2026-12-08T06:22:37Z
+docker server: 29.2.1 (linux/amd64)
+docker VM: 18 CPUs, 8023367680 bytes memory
+k6: grafana/k6:1.0.0; postgres:16-alpine; redis:7-alpine; 3 backend replicas; no CPU or memory limits
+load: constant 50 VUs, no think time, 60 s per run, redirects not followed
