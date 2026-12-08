@@ -15,6 +15,7 @@
   <a href="https://github.com/madhavthesiya/shunyalink/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/madhavthesiya/shunyalink/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/madhavthesiya/shunyalink/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/madhavthesiya/shunyalink/actions/workflows/codeql.yml/badge.svg"></a>
   <a href="https://shunyalink.madhavv.me"><img alt="Live: shunyalink.madhavv.me" src="https://img.shields.io/badge/live-shunyalink.madhavv.me-0d3b2e"></a>
+  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-0d3b2e"></a>
 </p>
 
 <p align="center">
@@ -253,6 +254,10 @@ but switched off. No custom domains or teams.
 | [UI report](docs/ui/report.md) | Accessibility and page weight, before and after the redesign |
 | [Running on Render](docs/operations/render.md) | Deploying, settings, rolling back |
 | [Demo](docs/demo.md) | A 90-second walk through LinkGuard |
+
+## Licence
+
+[MIT](LICENSE): use, change and share the code, keeping the copyright notice.
 
 <br>
 

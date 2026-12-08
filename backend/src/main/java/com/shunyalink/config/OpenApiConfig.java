@@ -4,14 +4,14 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The title page of the OpenAPI docs. No licence is named: the repository has none yet, so naming one here would be a claim
- * the code doesn't make.
+ * The title page of the OpenAPI docs. The licence named here is the repository's LICENSE file; change both together.
  */
 @Configuration
 public class OpenApiConfig {
@@ -26,7 +26,10 @@ public class OpenApiConfig {
                         .version("v1")
                         .contact(new Contact()
                                 .name("ShunyaLink")
-                                .url("https://github.com/madhavthesiya/shunyalink")))
+                                .url("https://github.com/madhavthesiya/shunyalink"))
+                        .license(new License()
+                                .name("MIT")
+                                .url("https://github.com/madhavthesiya/shunyalink/blob/main/LICENSE")))
                 .addSecurityItem(new SecurityRequirement().addList("Bearer Authentication"))
                 .components(new Components()
                         .addSecuritySchemes("Bearer Authentication", createAPIKeyScheme()));
