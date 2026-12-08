@@ -57,8 +57,8 @@ warning. Mail from a Gmail address also says nothing about who sent it, while ma
 - Nothing changes until the owner sets `RESEND_API_KEY`: production keeps sending over Gmail SMTP, which works today.
 - Switching takes three steps, once, outside the code: make a Resend account, verify `madhavv.me` with the DNS
   records Resend gives, and put `RESEND_API_KEY` in Render's settings (steps in
-  [docs/operations/render.md](../operations/render.md)). Do it before relying on email for real users, or at once if
-  the log shows SMTP connection timeouts.
+  [docs/operations/render.md](../operations/render.md)). **Owner decision, 8 Dec 2026: stay on Gmail**, and switch
+  only when it stops working. The runbook says how to tell, and switching back is deleting the key.
 - Once switched, mail is signed (DKIM) for `madhavv.me`, so it is less likely to land in spam than Gmail mail claiming
   to be from a project.
 - A second outside service holds a secret. A leaked key can send email as `madhavv.me`: give it "Sending access"
