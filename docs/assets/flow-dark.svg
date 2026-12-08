@@ -33,7 +33,7 @@
 <text x="354" y="222" font-size="13" font-weight="650" fill="#eef4f0" text-anchor="start">Evidence</text>
 <text x="354" y="240" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">Safe Browsing on the address and the</text>
 <text x="354" y="258" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">page it lands on (HEAD, ≤ 6 hops, 10 s),</text>
-<text x="354" y="276" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">shape signals, the AI's opinion</text>
+<text x="354" y="276" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">shape signals; the AI is off</text>
 <line x1="480" y1="282" x2="480" y2="306" stroke="#a3b5ac" stroke-width="1.5" marker-end="url(#a-a3b5ac)"/>
 <rect x="340" y="308" width="280" height="66" rx="10" fill="#14201b" stroke="#33473e" stroke-width="1.25"/>
 <text x="354" y="332" font-size="13" font-weight="650" fill="#eef4f0" text-anchor="start">Policy v1: first rule that matches</text>

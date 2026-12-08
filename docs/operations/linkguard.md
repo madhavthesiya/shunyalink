@@ -11,8 +11,9 @@ page". Steps and the API are in [review.md](review.md).
 
 - An **allow** is remembered for that destination: a later check that only has doubts (it would hold the link for
   review) leaves it allowed. A Safe Browsing listing still blocks it, and a new destination is judged afresh.
-- If the AI alone flagged it, the verdict says `AI_FLAGGED`. While LinkGuard only observes, that flag blocks (ADR 0035,
-  rule 5). Several of these in a week point at the AI, not at the links: note them for the enforcement decision.
+- If the AI alone flagged it, the verdict says `AI_FLAGGED` and the link is held for review, never blocked (ADR 0061).
+  The AI check is off in production, so new verdicts won't say this unless it is switched back on. A link blocked
+  with `AI_FLAGGED` before 9 Dec 2026 was blocked under the old rule: decide it in Review.
 
 ## Checks stop finishing
 
@@ -48,7 +49,7 @@ SELECT count(*) FROM urls WHERE next_scan_at < now() - interval '1 hour';
 |---|---|---|
 | `LinkGuard: claiming scan jobs failed` | the worker can't reach the database | check Supabase is up and not paused; the worker retries on its own |
 | `Safe Browsing unavailable` or `Re-check stopped: Safe Browsing couldn't be asked` | Google didn't answer; jobs retry, and re-checks come back in 15 minutes | wait; if it lasts hours, check `SAFE_BROWSING_API_KEY` and its quota in Google Cloud |
-| `Phishing check unavailable` | neither AI answered | nothing: the AI is advisory, and the other evidence decides |
+| `Phishing check unavailable` | neither AI answered (only while the AI check is switched on) | nothing: the AI is advisory, and the other evidence decides |
 | `scan job … could not be completed` | one job failed; it is retried | look at `failure_code` above if it repeats |
 | nothing from LinkGuard at all, and jobs are due | the instance is asleep or stuck | check `/actuator/health`; restart the service in Render if it doesn't answer |
 
