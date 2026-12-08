@@ -1,6 +1,6 @@
 # ADR 0056: Email can go out through Resend's HTTP API, because Render's free plan says it blocks SMTP
 
-- **Status:** Accepted (8 Dec 2026); context corrected the same day (see "What we measured")
+- **Status:** Accepted (8 Dec 2026); context corrected twice the same day (see "What we measured")
 - **Code:** `MailTransport`, `ResendMail`, `SmtpMail`, `MailConfig`, `EmailService`, `Upstreams` (`resend`),
   `application.properties` (`app.mail.*`); tests `ResendMailTest`, `EmailServiceTest`
 - **Plan:** PR 13
@@ -21,10 +21,12 @@ told late or never.
 I first wrote this ADR assuming the block applied, and that email had most likely been failing since the move. That was
 an inference from the docs, not a measurement. The same day, the owner signed up on the live site, and the verification
 email arrived within seconds, sent over Gmail SMTP from the Render service (`sl.madhavv.me` → `shunyalink-backend.onrender.com`).
-So on 8 Dec 2026 SMTP works from our service, even though the docs say it shouldn't.
+I then wrote that SMTP works from our service. An hour later, after a redeploy, a welcome email failed at 14:17 UTC:
+`Couldn't connect to host, port: smtp.gmail.com, 587; timeout 10000 ... Connect timed out`. That is the block. So the
+block isn't applied the same way to every machine Render runs us on (a redeploy can land on another), and SMTP can't
+be relied on. Both measurements were real; the second one is the one that decides.
 
-That changes how urgent this is, not the decision. A documented block that isn't enforced can be enforced without
-warning. Mail from a Gmail address also says nothing about who sent it, while mail signed for `madhavv.me` does.
+The lesson I took twice in one day: one observation is a sample, not a property of the system.
 
 ## Options
 
@@ -54,11 +56,11 @@ warning. Mail from a Gmail address also says nothing about who sent it, while ma
 
 ## Consequences
 
-- Nothing changes until the owner sets `RESEND_API_KEY`: production keeps sending over Gmail SMTP, which works today.
+- Until the owner sets `RESEND_API_KEY`, production sends over Gmail SMTP, which fails on at least some Render machines.
 - Switching takes three steps, once, outside the code: make a Resend account, verify `madhavv.me` with the DNS
   records Resend gives, and put `RESEND_API_KEY` in Render's settings (steps in
-  [docs/operations/render.md](../operations/render.md)). **Owner decision, 8 Dec 2026: stay on Gmail**, and switch
-  only when it stops working. The runbook says how to tell, and switching back is deleting the key.
+  [docs/operations/render.md](../operations/render.md)). The owner first decided to stay on Gmail, and
+  changed that the same day once the timeout above showed up: switch to Resend. Switching back is deleting the key.
 - Once switched, mail is signed (DKIM) for `madhavv.me`, so it is less likely to land in spam than Gmail mail claiming
   to be from a project.
 - A second outside service holds a secret. A leaked key can send email as `madhavv.me`: give it "Sending access"

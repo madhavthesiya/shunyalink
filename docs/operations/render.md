@@ -21,7 +21,7 @@ manager, not a file: the hosting platform must never be the only copy.
 | `SPRING_DATA_REDIS_URL` | Upstash console (a new free database is fine: Redis holds only the cache and recent click details) |
 | `CLOUDINARY_URL` | Cloudinary → API Keys |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `SAFE_BROWSING_API_KEY` | Google AI Studio, console.groq.com, Google Cloud → Credentials |
-| `RESEND_API_KEY` | Resend → API Keys, after the domain is verified (see [Email](#email-resend) below). Optional today: without it, email goes over Gmail SMTP with `MAIL_USERNAME` and `MAIL_PASSWORD`, which Render's free plan says it blocks but which worked on 8 Dec 2026 |
+| `RESEND_API_KEY` | Resend → API Keys, after the domain is verified (see [Email](#email-resend) below). Needed: without it, email goes over Gmail SMTP with `MAIL_USERNAME` and `MAIL_PASSWORD`, which Render's free plan blocks (it timed out on 8 Dec 2026) |
 | `MAIL_PASSWORD` | a Gmail app password for `MAIL_USERNAME`, while email goes over SMTP |
 | `GITHUB_TOKEN` | optional: GitHub → Settings → Developer settings → Fine-grained tokens, "Public repositories (read-only)", no other permissions. Without it, the coding profile's GitHub card often says GitHub didn't answer: anonymous calls get 60 an hour per IP address, shared with other Render tenants |
 | `APP_BASE_URL`, `ALLOWED_ORIGIN`, `FRONTEND_URL` | the short-link address, then the website's address twice |
@@ -77,11 +77,11 @@ After a few days on Render with green deploys:
 
 ## Email (Resend)
 
-Email goes out over Gmail SMTP (`MAIL_USERNAME`, `MAIL_PASSWORD`). Render's free plan says it blocks outgoing SMTP
-(ports 25, 465 and 587), but on 8 Dec 2026 it still worked from our service. **Owner decision, 8 Dec 2026: stay on Gmail.**
-Resend's HTTP API is built and switched off (ADR 0056); switch it on only when Gmail stops working.
+Without `RESEND_API_KEY`, email goes out over Gmail SMTP (`MAIL_USERNAME`, `MAIL_PASSWORD`). Render's free plan blocks
+outgoing SMTP (ports 25, 465 and 587). On 8 Dec 2026 one email still got through, and an hour later, after a redeploy,
+the next one timed out, so the block depends on the machine. **Owner decision, 8 Dec 2026: switch to Resend** (ADR 0056).
 
-**How to tell Gmail stopped working.** People say the verification or password-reset email never came, or a blocked
+**How to tell Gmail isn't getting through** (while the key isn't set). People say the verification or password-reset email never came, or a blocked
 link's owner wasn't told. Check it yourself with **Forgot password** on the website, using your own account. About 10 s
 later, Render → Logs shows `Couldn't connect to host, port: smtp.gmail.com, 587` (or `MailConnectException`). If the email
 arrives, the problem is elsewhere: a wrong `MAIL_PASSWORD` shows as `AuthenticationFailedException` instead.
