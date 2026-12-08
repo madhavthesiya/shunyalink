@@ -1,42 +1,51 @@
-# ADR 0056: Email goes out through Resend's HTTP API, because Render's free plan blocks SMTP
+# ADR 0056: Email can go out through Resend's HTTP API, because Render's free plan says it blocks SMTP
 
-- **Status:** Accepted (8 Dec 2026)
+- **Status:** Accepted (8 Dec 2026); context corrected the same day (see "What we measured")
 - **Code:** `MailTransport`, `ResendMail`, `SmtpMail`, `MailConfig`, `EmailService`, `Upstreams` (`resend`),
   `application.properties` (`app.mail.*`); tests `ResendMailTest`, `EmailServiceTest`
 - **Plan:** PR 13
 
 ## Context
 
-Every email ShunyaLink sends (verify your address, reset your password, welcome, a link was blocked) went over Gmail
-SMTP on port 587. That worked on Azure. Since September 2025, Render's free plan blocks outgoing traffic on the SMTP
-ports 25, 465 and 587, and suggests an email provider's HTTP API instead. The backend moved to Render in December
-(ADR 0045), so from then on every email most likely failed:
+Every email ShunyaLink sends (verify your address, reset your password, welcome, a link was blocked) goes over Gmail
+SMTP on port 587, from `noreply.shunyalink@gmail.com`. Render's documentation says free web services can't send on
+ports 25, 465 or 587 (changelog of 16 Sept 2025, live in every region by 26 Sept), and suggests an email provider's
+HTTP API instead. The backend moved to Render's free plan in December (ADR 0045).
 
-- a person who signs up with a password can't verify their address, so they can't make links (`requireVerifiedEmail`);
-- nobody can reset a forgotten password;
-- an owner whose link was blocked isn't told. The notice is tried again every 15 minutes, so it isn't lost, only late.
+If that block applied to us, a person who signed up with a password couldn't verify their address, and so couldn't make
+links (`requireVerifiedEmail`). Nobody could reset a forgotten password, and an owner whose link was blocked would be
+told late or never.
 
-Google sign-ups were not affected: Google has already checked their address.
+### What we measured
+
+I first wrote this ADR assuming the block applied, and that email had most likely been failing since the move. That was
+an inference from the docs, not a measurement. The same day, the owner signed up on the live site, and the verification
+email arrived within seconds, sent over Gmail SMTP from the Render service (`sl.madhavv.me` → `shunyalink-backend.onrender.com`).
+So on 8 Dec 2026 SMTP works from our service, even though the docs say it shouldn't.
+
+That changes how urgent this is, not the decision. A documented block that isn't enforced can be enforced without
+warning. Mail from a Gmail address also says nothing about who sent it, while mail signed for `madhavv.me` does.
 
 ## Options
 
 | Question | Options | Chosen |
 |---|---|---|
-| How to get mail out | a paid Render plan (SMTP open); an SMTP relay on another port (2525); an email provider's HTTP API | **an HTTP API**: port 443, free, and a provider can sign mail for our own domain |
+| What to do about the documented block | nothing until it bites; a paid Render plan (SMTP open); an SMTP relay on another port (2525); an email provider's HTTP API, ready to switch on | **an HTTP API, ready to switch on**: port 443, free, and a provider can sign mail for our own domain |
 | Which provider | Resend; Brevo; Mailgun; SendGrid | **Resend**: a free tier that covers us (3,000 a month, 100 a day, at the time of writing), one JSON request per email, DKIM for `madhavv.me` |
 | Through what client | Resend's Java SDK; our own `RestClient` | **our `Upstream`**: the same timeouts, circuit breaker and metrics as every other outside service, and one dependency fewer |
-| What happens to SMTP | delete it; keep it for local runs | **keep it**: without `RESEND_API_KEY`, mail goes over SMTP, which works from a laptop with a Gmail app password |
+| What happens to SMTP | delete it; keep it | **keep it**: it is what production uses until the key is set, and it works from a laptop with a Gmail app password |
 
 ## Decision
 
 1. `EmailService` builds the email (ADR 0053) and hands it to a `MailTransport`. `MailConfig` picks the transport at
-   startup: `ResendMail` when `RESEND_API_KEY` is set, `SmtpMail` otherwise, with a warning in the log saying SMTP is
-   blocked on Render.
+   startup: `ResendMail` when `RESEND_API_KEY` is set, `SmtpMail` otherwise. With SMTP it logs a warning that
+   Render's free plan says it blocks SMTP, so a sudden email failure points straight here.
 2. `ResendMail` sends `POST https://api.resend.com/emails` with the key as a bearer token and
    `{from, to, subject, html, text}`. It is an `Upstream`: 2 s to connect, 10 s to answer (what SMTP had), and the
    shared breaker rules (only no answer, a 5xx or a 429 count against Resend).
 3. The sender is `app.mail.from` (`MAIL_FROM`, default `no-reply@madhavv.me`), shown as "ShunyaLink". Resend sends
-   only from a domain verified with DNS records, so `madhavv.me` must be verified in Resend's dashboard first.
+   only from a domain verified with DNS records, so `madhavv.me` must be verified in Resend's dashboard first. Gmail
+   SMTP sends from `MAIL_USERNAME` whatever this says.
 4. Any failure is a `MailSendException`, so the blocked-link notice still sees a failure and tries again later. Its
    message keeps Resend's reason ("The madhavv.me domain is not verified") with every email address blanked out,
    because the exception is logged.
@@ -45,15 +54,16 @@ Google sign-ups were not affected: Google has already checked their address.
 
 ## Consequences
 
-- Email works on Render's free plan, and it is signed (DKIM) for `madhavv.me`, so it is less likely to land in spam
-  than Gmail mail claiming to be from a project.
-- The owner has to do three things once, outside the code: make a Resend account, verify `madhavv.me` with the DNS
+- Nothing changes until the owner sets `RESEND_API_KEY`: production keeps sending over Gmail SMTP, which works today.
+- Switching takes three steps, once, outside the code: make a Resend account, verify `madhavv.me` with the DNS
   records Resend gives, and put `RESEND_API_KEY` in Render's settings (steps in
-  [docs/operations/render.md](../operations/render.md)). Until then the server starts and logs the SMTP warning.
+  [docs/operations/render.md](../operations/render.md)). Do it before relying on email for real users, or at once if
+  the log shows SMTP connection timeouts.
+- Once switched, mail is signed (DKIM) for `madhavv.me`, so it is less likely to land in spam than Gmail mail claiming
+  to be from a project.
 - A second outside service holds a secret. A leaked key can send email as `madhavv.me`: give it "Sending access"
   only, for that one domain.
-- The domain now matters for email too. If `madhavv.me` lapsed, verification and password-reset emails would stop.
+- With Resend, the domain matters for email too. If `madhavv.me` lapsed, verification and password-reset emails would
+  stop.
 - A reply lost on the way back (Resend sent it, but we timed out) means the blocked-link notice goes out twice, 15
   minutes apart. Resend's `Idempotency-Key` header would prevent that; it isn't worth the plumbing at this volume.
-- People who signed up with a password while email was down are still unverified. Once Resend works, the dashboard
-  banner's "Send it again" button reaches them.

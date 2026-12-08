@@ -27,7 +27,7 @@ class MailConfig {
             log.info("Email goes out through Resend's HTTP API");
             return new ResendMail(upstreams.resend(), resendKey.strip());
         }
-        log.warn("RESEND_API_KEY isn't set, so email goes out over SMTP. Render's free plan blocks SMTP (ADR 0056).");
+        log.warn("RESEND_API_KEY isn't set, so email goes out over SMTP, which Render's free plan says it blocks (ADR 0056)");
         return new SmtpMail(smtp.get());
     }
 }
