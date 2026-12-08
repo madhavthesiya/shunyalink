@@ -1,8 +1,9 @@
 # ADR 0054: The session lives in HttpOnly cookies, with a rotating refresh token and a CSRF header
 
-- **Status:** Accepted (8 Dec 2026). Step 1 of 3 shipped: the backend sets the cookies and still accepts bearer tokens.
+- **Status:** Accepted (8 Dec 2026). Steps 1 and 2 of 3 shipped: the backend sets the cookies, and the site uses only them.
 - **Code:** `backend/.../auth/SessionService.java`, `RefreshTokens.java`, `security/SessionCookies.java`,
-  `JwtAuthenticationFilter.java`, `V26__auth_refresh_token.sql`; tests `SessionCookiesIntegrationTest`, `SessionCookiesTest`
+  `JwtAuthenticationFilter.java`, `V26__auth_refresh_token.sql`; `frontend/lib/session.ts`, `lib/api.ts`, `proxy.ts`;
+  tests `SessionCookiesIntegrationTest`, `SessionCookiesTest`, `frontend/lib/api.test.ts`, `e2e/session.spec.ts`
 - **Plan:** PR 7b (old roadmap 6.4), owner-approved 2 Dec. The owner kept `madhavv.me` on 8 Dec, which this depends on.
 
 ## Context
@@ -46,14 +47,23 @@ browser they are the **same site**, so a cookie on `madhavv.me` with `SameSite=L
    preflight, and CORS only allows the site. `SameSite=Lax` already keeps the cookies off cross-site POSTs; the header
    also covers the other `*.madhavv.me` hosts, which count as the same site. A bearer header needs no such check: a
    browser never sends one by itself.
-4. **Revoking.** Sign-out blacklists the access token (header or cookie), revokes the refresh family and clears the three
+4. **An access that has run out is said so, even where strangers are welcome.** After 15 minutes the browser stops
+   sending `sl_access`. Shortening is open to anyone, so the server would quietly take a logged-in person for a stranger,
+   and the link they shortened on the home page would never reach their dashboard. So a request under `/api` (except
+   `/api/v1/auth`) that carries `sl_signed_in` but no valid access token gets 401 with
+   `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750; CORS exposes the header). The site renews and asks again.
+   It renews on that header only: a wrong link password is a 401 too, and must never sign anyone out. When the session
+   can't be renewed, a call anyone may make goes on as a stranger's, and a dashboard call sends the person to log in.
+   Calls that find the access expired at the same moment share one renewal, since each refresh token works once.
+5. **Revoking.** Sign-out blacklists the access token (header or cookie), revokes the refresh family and clears the three
    cookies. A password reset, or an unverified account taken back through Google, revokes every refresh token of the
    user as well as the existing "issued before" cutoff for access tokens.
-5. **Three steps, so each deploy is safe on its own** (the plan's rollback rule, §3.6):
+6. **Three steps, so each deploy is safe on its own** (the plan's rollback rule, §3.6):
    1. *Backend* (this step): sign-in also sets the cookies; the filter reads a bearer header first, then the cookie; the
       JSON still carries a 24-hour `token`, marked deprecated, so pages already open keep working.
-   2. *Site:* calls with `credentials: "include"` and the header, renews on a 401, keeps nothing in `localStorage` and
-      wipes the old token; the site's server sends a visitor without `sl_signed_in` from `/dashboard` to the login page.
+   2. *Site* (shipped with point 4): calls with `credentials: "include"` and the header, renews as point 4 says, keeps
+      nothing in `localStorage` and wipes the old token; the site's server (`proxy.ts`) sends a visitor without
+      `sl_signed_in` from `/dashboard` to the login page before the page is sent.
    3. *Contract:* the `token` leaves the JSON, once step 2 is live.
 
 ## Consequences
@@ -65,5 +75,5 @@ browser they are the **same site**, so a cookie on `madhavv.me` with `SameSite=L
 - (−) **The site and the API must share a registrable domain.** Moving to the free `vercel.app` and `onrender.com`
   addresses would make the cookies third-party, and browsers block those. That move would need the proxy option above.
 - (−) A rollback of the backend past step 1 after step 2 is live signs everyone out until the site is rolled back too.
-- (−) Every 15 minutes a signed-in page makes one extra request to renew. Expired refresh tokens are deleted when the
+- (−) Every 15 minutes a signed-in page makes one extra request to renew, and the call that found out is made twice. Expired refresh tokens are deleted when the
   same user next signs in, not by a sweeper.

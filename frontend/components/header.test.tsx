@@ -6,10 +6,13 @@ import { Header } from "@/components/header";
 const at = vi.hoisted(() => ({ path: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => at.path }));
 
+const signIn = () => (document.cookie = "sl_signed_in=1");
+const signOut = () => (document.cookie = "sl_signed_in=; Max-Age=0");
+
 afterEach(() => {
   at.path = "/";
   cleanup();
-  localStorage.clear();
+  signOut();
 });
 
 describe("Header", () => {
@@ -32,24 +35,24 @@ describe("Header", () => {
   });
 
   it("offers the dashboard to someone logged in", () => {
-    localStorage.setItem("authToken", "token");
+    signIn();
     render(<Header />);
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Log in" })).toBeNull();
   });
 
-  it("follows a log out in another tab", () => {
-    localStorage.setItem("authToken", "token");
+  it("follows a log out in another tab, once the person is back in this one", () => {
+    signIn();
     render(<Header />);
     act(() => {
-      localStorage.clear();
-      window.dispatchEvent(new StorageEvent("storage"));
+      signOut();
+      window.dispatchEvent(new FocusEvent("focus"));
     });
     expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
   });
 
   it("renders the visitor's version on the server, where there is no login to read", () => {
-    localStorage.setItem("authToken", "token");
+    signIn();
     expect(renderToString(<Header />)).toContain("Log in");
   });
 });

@@ -13,7 +13,7 @@ import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import { useProfile } from "@/hooks/use-links";
 import { useLogOut } from "@/hooks/use-log-out";
 import { FEEDBACK_URL } from "@/lib/feedback";
-import { getToken } from "@/lib/session";
+import { isSignedIn } from "@/lib/session";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: 1 } } }));
@@ -21,7 +21,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const loggedIn = useIsLoggedIn();
 
   useEffect(() => {
-    if (getToken() === null) router.replace("/login"); // not `loggedIn`: that is still false while the page wakes up
+    if (!isSignedIn()) router.replace("/login"); // not `loggedIn`: that is still false while the page wakes up
   }, [loggedIn, router]);
 
   return (

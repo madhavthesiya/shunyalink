@@ -1,17 +1,23 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import { getToken } from "@/lib/session";
+import { forgetOldSession, isSignedIn } from "@/lib/session";
 
+// Cookies announce no changes everywhere, so: whenever the person comes back to this tab, maybe from logging out in another
 const subscribe = (onChange: () => void) => {
-  window.addEventListener("storage", onChange); // logging in or out in another tab
-  return () => window.removeEventListener("storage", onChange);
+  forgetOldSession(); // this hook runs on nearly every page: an old token in storage goes on the first visit
+  window.addEventListener("focus", onChange);
+  document.addEventListener("visibilitychange", onChange);
+  return () => {
+    window.removeEventListener("focus", onChange);
+    document.removeEventListener("visibilitychange", onChange);
+  };
 };
 
 /** False while rendering on the server, so the first client render always matches it. */
 export function useIsLoggedIn() {
   return useSyncExternalStore(
     subscribe,
-    () => getToken() !== null,
+    isSignedIn,
     () => false,
   );
 }
@@ -20,6 +26,6 @@ export function useIsLoggedIn() {
 export function useSkipIfLoggedIn() {
   const router = useRouter();
   useEffect(() => {
-    if (getToken() !== null) router.replace("/dashboard");
+    if (isSignedIn()) router.replace("/dashboard");
   }, [router]);
 }

@@ -230,8 +230,7 @@ These hold on a running API; the hosting limits above still apply.
 | PostgreSQL is down | cached links keep redirecting with their last known answer, for up to 24 hours, so a block made just before can wait until it's back |
 | A deploy doesn't serve the new commit, isn't healthy, or can't redirect | the previous image is deployed again and checked, if one exists |
 
-**What it doesn't do yet.** The sign-in token lives in `localStorage` (an httpOnly cookie is planned). The AI check hasn't
-been evaluated on labelled data, so there is no claim that it improves detection. Once enforcement is on, its flag alone
+**What it doesn't do yet.** The AI check hasn't been evaluated on labelled data, so there is no claim that it improves detection. Once enforcement is on, its flag alone
 won't block a link; in observe mode it still does, as the older check did. A durable click pipeline on Redis Streams is built
 but switched off. No custom domains or teams.
 

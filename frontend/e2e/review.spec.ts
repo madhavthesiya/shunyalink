@@ -1,13 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { logIn } from "./login";
 
 // The mock API answers the review queue only to this token, as the server answers it only to an operator.
 async function openAs(page: Page, token: string, { theme = "light", width = 1280 } = {}) {
   await page.setViewportSize({ width, height: 800 });
-  await page.addInitScript(([theme, token]) => {
-    localStorage.setItem("theme", theme);
-    localStorage.setItem("authToken", token);
-  }, [theme, token]);
+  await page.addInitScript((theme) => localStorage.setItem("theme", theme), theme);
+  await logIn(page.context(), token);
   await page.goto("/dashboard/review", { waitUntil: "networkidle" });
 }
 
