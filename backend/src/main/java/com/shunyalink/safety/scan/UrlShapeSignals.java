@@ -50,7 +50,31 @@ public class UrlShapeSignals {
             Map.entry("hdfcbank", Set.of("hdfcbank.com")),
             Map.entry("icicibank", Set.of("icicibank.com")),
             Map.entry("paytm", Set.of("paytm.com")),
-            Map.entry("phonepe", Set.of("phonepe.com")));
+            Map.entry("phonepe", Set.of("phonepe.com")),
+            // Added 9 Dec from the evaluation's dev split (never test): what the phishing feeds imitate beyond India
+            Map.entry("ledger", Set.of("ledger.com")),
+            Map.entry("trezor", Set.of("trezor.io")),
+            Map.entry("metamask", Set.of("metamask.io")),
+            Map.entry("coinbase", Set.of("coinbase.com")),
+            Map.entry("binance", Set.of("binance.com")),
+            Map.entry("kucoin", Set.of("kucoin.com")),
+            Map.entry("opensea", Set.of("opensea.io")),
+            Map.entry("santander", Set.of("santander.com", "santander.co.uk", "santander.com.br", "santander.es")),
+            Map.entry("vodafone", Set.of("vodafone.com", "vodafone.co.uk", "vodafone.de", "vodafone.es")),
+            Map.entry("onedrive", Set.of("onedrive.com", "live.com", "microsoft.com")),
+            Map.entry("dropbox", Set.of("dropbox.com")),
+            Map.entry("docusign", Set.of("docusign.com", "docusign.net")),
+            Map.entry("spotify", Set.of("spotify.com")),
+            Map.entry("roblox", Set.of("roblox.com")),
+            Map.entry("dhl", Set.of("dhl.com", "dhl.de")),
+            Map.entry("flipkart", Set.of("flipkart.com")),
+            Map.entry("airtel", Set.of("airtel.in", "airtel.com")),
+            Map.entry("axisbank", Set.of("axisbank.com")),
+            Map.entry("kotak", Set.of("kotak.com")),
+            Map.entry("irctc", Set.of("irctc.co.in")));
+
+    /** Brands one edit from an ordinary word, matched only exactly or by look-alike characters: binance → finance. */
+    static final Set<String> NO_TYPO_MATCH = Set.of("binance");
 
     /** Typo matching only for names this long: "apple" is one edit from "apply", "paypal" isn't one edit from a word. */
     static final int MIN_LENGTH_FOR_TYPO_MATCH = 6;
@@ -231,7 +255,8 @@ public class UrlShapeSignals {
         if (skeleton.equals(brand)) {
             return true;
         }
-        return brand.length() >= MIN_LENGTH_FOR_TYPO_MATCH && editDistanceAtMostOne(skeleton, brand);
+        return brand.length() >= MIN_LENGTH_FOR_TYPO_MATCH && !NO_TYPO_MATCH.contains(brand)
+                && editDistanceAtMostOne(skeleton, brand);
     }
 
     private static void credentialWords(List<String> subdomains, String nameLabel, String path, List<UrlSignal> signals) {
