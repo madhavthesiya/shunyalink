@@ -7,6 +7,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
 import jakarta.mail.Multipart;
@@ -37,8 +39,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /** Plan PR 9, against real PostgreSQL: links are checked again when they're due, and an owner hears about a block once. */
+@AutoConfigureMockMvc
 class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
 
     private static final String PAGE = "https://was-fine.example/page";
@@ -47,6 +51,7 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
     @Autowired private BlockedLinkNotice notice;
     @Autowired private UrlService urls;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private MockMvc http;
     @MockitoBean private JavaMailSender mail;
 
     private final List<String> asked = new CopyOnWriteArrayList<>();
@@ -90,6 +95,38 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
         verify(mail, times(1)).send(sent.capture());
         assertThat(recipients(sent.getValue())).containsExactly("owner@rc.example");
         assertThat(text(sent.getValue())).contains("/rc-page", "/dashboard").doesNotContain("was-fine.example");
+    }
+
+    /**
+     * Release check 8: the same journey, timed. The waits between the stages are schedules (a link is due every 6 h, the
+     * re-check looks every 5 min, owners' emails go out every minute; docs/linkguard/failures.md adds them up). This
+     * measures the work in each stage, against real PostgreSQL and Redis, from the moment Google lists the page.
+     */
+    @Test
+    void aPageThatTurnsBad_timed_fromGoogleListingIt_toVisitorsStopped_andItsOwnerEmailed() throws Exception {
+        assertThat(http.perform(get("/rc-page")).andReturn().getResponse().getHeader("Location"))
+                .as("in use, so cached").isEqualTo(PAGE);
+        due("rc-page");
+        listed.add(PAGE);
+
+        long start = System.nanoTime();
+        recheck.recheckDueLinks();
+        long blocked = sinceMillis(start);
+        String location = http.perform(get("/rc-page")).andReturn().getResponse().getHeader("Location");
+        long stopped = sinceMillis(start);
+        notice.tellOwners();
+        long emailed = sinceMillis(start);
+
+        assertThat(state("rc-page")).isEqualTo("BLOCKED");
+        assertThat(location).as("the cached redirect went with the block").endsWith("/blocked/rc-page");
+        verify(mail).send(any(MimeMessage.class));
+        System.out.println("LINK-TURNS-BAD (ms after Google lists the page): blocked=" + blocked + " visitorsStopped=" + stopped
+                + " ownerEmailed=" + emailed);
+        assertThat(emailed).as("the work itself; the schedules are what take time").isLessThan(5_000);
+    }
+
+    private static long sinceMillis(long start) {
+        return (System.nanoTime() - start) / 1_000_000;
     }
 
     @Test

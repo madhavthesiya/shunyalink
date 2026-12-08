@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.util.HtmlUtils;
 import java.net.URI;
 import com.shunyalink.util.UtcTimes;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -82,7 +83,7 @@ public class RedirectController {
         // Redis down or tripped breaker = cache miss; PostgreSQL stays authoritative
         Map<Object, Object> cached = redirectCache.entries(shortId);
         Link link = fromCache(cached);
-        if (link == null || (!redirectCache.isFresh(cached) && redirectCache.claimRefresh(shortId))) {
+        if (link == null || (!redirectCache.isFresh(cached) && !databaseRecentlyDown() && redirectCache.claimRefresh(shortId))) {
             link = load(shortId, link);
         }
         if (link.expiry() != null && link.expiry().isBefore(Instant.now())) {
@@ -160,6 +161,18 @@ public class RedirectController {
         }
     }
 
+    /**
+     * After PostgreSQL fails to answer, cached links are served as last known for this long without asking it again.
+     * Otherwise, while it's down, one visitor per link every few seconds would wait out the driver's timeout (up to 5 s)
+     * only to get the same answer (release check 9). A link that isn't cached still asks: it has nothing else.
+     */
+    static final Duration DATABASE_RETRY = Duration.ofSeconds(15);
+    private volatile long askDatabaseAfter;
+
+    private boolean databaseRecentlyDown() {
+        return System.currentTimeMillis() < askDatabaseAfter;
+    }
+
     /** PostgreSQL's answer, cached either way. If it can't be asked, the last known answer keeps the link working. */
     private Link load(String shortId, Link lastKnown) {
         if (lastKnown == null && redirectCache.isKnownMissing(shortId)) {
@@ -170,6 +183,7 @@ public class RedirectController {
         try {
             found = urlRepository.findByShortId(shortId);
         } catch (DataAccessException | TransactionException databaseDown) {
+            askDatabaseAfter = System.currentTimeMillis() + DATABASE_RETRY.toMillis();
             if (lastKnown == null) {
                 throw databaseDown;
             }

@@ -15,7 +15,9 @@ services:
     plan: free
     # Nearest to the users in India. It can't be changed after the service is created.
     region: singapore
-    healthCheckPath: /actuator/health
+    # Liveness only: the full /actuator/health includes the database, and Render stops routing to a server that fails it
+    # for 15 s and restarts it after 60 s. A PostgreSQL outage would then take down the cached redirects too.
+    healthCheckPath: /actuator/health/liveness
     # A stop sends SIGTERM, then a kill 30 s later: Render's default, and the free plan doesn't accept
     # maxShutdownDelaySeconds at all. Spring finishes within 20 s (spring.lifecycle.timeout-per-shutdown-phase).
     envVars:

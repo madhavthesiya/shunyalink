@@ -3,6 +3,8 @@
 **Checked:** 8 Dec 2026, against `3157958` (main). The checks come from the plan's release gates. Each row says what
 proves it, or what is missing. "Superseded" means the check no longer applies, and says why.
 
+**Updated:** 8 Dec 2026, with plan PR 12: checks 8 and 9 are now met.
+
 | # | Check | Status | Evidence |
 |---|---|---|---|
 | 1 | All tests pass; the before and after commits are recorded | **Met** | Before: `1d6dc30`, backend unchanged since `576cfcc` ([baseline.md](baseline.md)). After: `3157958`, CI run 48027539718: 675 backend, 64 unit and 114 browser tests, all passing |
@@ -12,8 +14,8 @@ proves it, or what is missing. "Superseded" means the check no longer applies, a
 | 5 | Deterministic rules own enforcement; the AI is bounded, validated, has a kill switch, and is justified by an evaluation or removed | **Partly met** | Met: ordered rules (`PolicyV1Test`); only an exact `{"phishing": boolean}` reply is used; `app.linkguard.ai.mode=OFF` decides every case without it (`LinkScanPipelineTest`); an AI outage never allows. **Missing:** no evaluation (plan PR 11), and while LinkGuard observes, an AI flag alone blocks ([ADR 0035](../adr/0035-policy-v1-deterministic-rules-ai-advisory.md), rule 5). The README says both |
 | 6 | Every public path honours the security state, and the password, expiry and deletion rules | **Met** | `EnforcementIntegrationTest`: for each of the six states, the redirect (from the database and from the cache), the password page, the unlock call, the link preview and the bio page. Expiry and deletion mid-scan: check 3 |
 | 7 | The cache contract is documented and measured; "instant revocation" is never claimed | **Met** | [ADR 0038](../adr/0038-one-visitor-gate-and-a-cache-that-is-rechecked.md). `RedirectCacheIntegrationTest`: a block whose cache drop was lost still applies within a minute. The README and the demo say "within about a minute, never instantly" |
-| 8 | A destination that turns bad gives detection, restriction and notification, each timed | **Partly met** | `LinkSafetyRecheckIntegrationTest`: a page that turns bad is found on its next check, blocked, and its owner emailed once. **Missing:** the times, measured on a running system (plan PR 12) |
-| 9 | Provider, Redis, database, worker and notification failures are tested and documented | **Partly met** | Safe Browsing down: retried, never allowed. AI down: recorded, the rest decides. Redis hanging: `RedisOutageIntegrationTest`, `RateLimiterOutageIntegrationTest`, `StartupWithoutRedisIntegrationTest`. Worker death: check 3. Email failure: retried. **Missing:** a test with PostgreSQL down (plan PR 12); the README states the expected behaviour |
+| 8 | A destination that turns bad gives detection, restriction and notification, each timed | **Met** | [failures.md](failures.md): the work of each stage measured against real PostgreSQL and Redis, and the schedules added up for the worst case. Found within about 6 h 40 min; visitors stopped in the same run; owner emailed about a minute later. `LinkSafetyRecheckIntegrationTest` |
+| 9 | Provider, Redis, database, worker and notification failures are tested and documented | **Met** | [failures.md](failures.md). PostgreSQL down: `DatabaseOutageIntegrationTest`, which found three gaps, fixed in PR 12 (visitors kept waiting, 500 instead of 503, and Render's health check would have restarted a server still serving cached links). Safe Browsing down: retried, never allowed. AI down: recorded, the rest decides. Redis hanging: `RedisOutageIntegrationTest`, `RateLimiterOutageIntegrationTest`, `StartupWithoutRedisIntegrationTest`. Worker death: check 3. Email failure: retried |
 | 10 | The evaluation compares approaches A–D on held-out cases | **Not done** | Plan PR 11. The README makes no detection claim for the AI |
 | 11 | Matched k6 runs show the performance impact honestly | **Met** | [matched-2026-12-08](../../loadtest/results/matched-2026-12-08/README.md): both builds, both orders, ±1% on warm redirects |
 | 12 | The owner UI is accessible and authorized; the runbook covers false positives, a stuck queue and a stale cache | **Met** | axe on 20 pages in both themes in every PR; the review page is a 404 to anyone but an operator; others' links answer like missing ones (`LinkSecurityIntegrationTest`). Runbooks: [review.md](../operations/review.md), [linkguard.md](../operations/linkguard.md) |
@@ -26,5 +28,4 @@ proves it, or what is missing. "Superseded" means the check no longer applies, a
 
 - **AI justified or removed (5, 10):** plan PR 8 and PR 11, optional. Until then the README claims nothing for the AI.
   Switching enforcement on turns an AI flag into a hold for review instead of a block.
-- **Timings and a database outage (8, 9):** plan PR 12.
 - **Demo video and resume (13):** last, by the owner.
