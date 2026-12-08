@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <strong>Short links that are still checked after you share them.</strong><br>
-  A link shortener with bio pages and coding profiles, built around LinkGuard: every link is checked<br>
-  when it's made and again every 6 hours. Every number below links to how it was measured.
+  <strong>Every link you share, under control.</strong><br>
+  A security-first link management platform. LinkGuard keeps checking where each link leads after it is shared,<br>
+  and rules that show their evidence decide who gets through. Every number below links to how it was measured.
 </p>
 
 <p align="center">
@@ -36,25 +36,40 @@
   </picture>
 </p>
 
-A page that was safe when you shortened it can change hands, be broken into, or start sending visitors somewhere else.
-ShunyaLink keeps asking. It checks every address before a link to it exists, queues a fuller check that survives restarts,
-re-checks every link every 6 hours along with the page it lands on, and makes one decision for every way a visitor can reach
-a destination. Around that: bio pages, a coding-profile page for competitive programmers, click insights, QR codes,
-password-protected and expiring links.
+A link that was safe when it was shared can change hands, be broken into, or start sending visitors somewhere else. Most
+link tools check it once, if at all. ShunyaLink treats a link as something that lives on after it is made: it has an owner,
+a lifecycle and a security state, and LinkGuard keeps that state current.
+
+- **It keeps checking.** A new link is checked against Google Safe Browsing and signals in the address itself, then gets a
+  fuller check from a queue that survives restarts. After that it is due again every 6 hours, together with the page it
+  really lands on.
+- **It manages the whole life of a link.** Edit, tag, search, set an end date or a password, import and export in bulk,
+  delete. Whether a link is live and whether it is safe are tracked separately.
+- **It decides with evidence.** Six ordered rules turn the evidence into one of six security states, and each verdict names
+  its rule and what it rests on. Owners see the latest checks and can ask for another; visitors can report a link, and an
+  operator decides.
+- **It applies one decision at every door.** Redirects, chat-app previews, the password page and bio pages all ask the
+  same gate.
+- **It stays fast.** No check sits in the redirect path: 1,686 redirects/s with a warm cache on 3 local replicas, within
+  1.1% of the release before LinkGuard ([measured](#redirects)).
+- **It shows who clicks.** Clicks over time, countries, devices and sources, visible only to the link's owner.
+
+Built on the same links: short addresses, QR codes, bio pages, and a coding-profile page for competitive programmers.
 
 > [!IMPORTANT]
 > **It runs on free plans, and LinkGuard is in observe mode.** The API sleeps after 15 minutes without traffic and takes
-> about 3.5 minutes to start ([measured](docs/adr/0045-render-free-with-ghcr.md)), so the first click after a quiet spell
-> is slow. Blocked links stop visitors today; links still being checked, or that couldn't be checked, are counted rather than
-> stopped until enforcement is switched on ([ADR 0038](docs/adr/0038-one-visitor-gate-and-a-cache-that-is-rechecked.md)).
+> about 3.5 minutes to start ([measured](docs/adr/0045-render-free-with-ghcr.md)). While it sleeps nothing is checked: a
+> link that falls due is checked after the API wakes, 250 at a time every 5 minutes, so "every 6 hours" is a due time, not a
+> promise. Blocked links stop visitors today; links still being checked, or that couldn't be checked, are counted rather
+> than stopped until enforcement is switched on ([ADR 0038](docs/adr/0038-one-visitor-gate-and-a-cache-that-is-rechecked.md)).
 
 ## Inside
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <b>A job queue in PostgreSQL, not in memory</b><br>
-      Scans are rows, claimed with <code>FOR UPDATE SKIP LOCKED</code> and leased, and no connection is held while one runs. A lease token, the destination's version and a row lock fence every publish: a scan can run twice, but only one result lands. <a href="docs/adr/0031-linkguard-in-the-monolith-with-a-postgres-job-queue.md">ADR 0031</a>
+      <b>Checked again, where it really leads</b><br>
+      Every link has its own due time and is due again every 6 hours, together with the page it really lands on (HEAD requests, up to 6 hops). A server that slept catches up; a new landing site gets a full check. <a href="docs/adr/0042-every-link-has-a-due-time.md">ADR 0042</a>, <a href="docs/adr/0043-follow-where-a-page-sends-visitors.md">0043</a>
     </td>
     <td width="50%" valign="top">
       <b>Rules decide, and say why</b><br>
@@ -63,18 +78,18 @@ password-protected and expiring links.
   </tr>
   <tr>
     <td valign="top">
-      <b>Checked again, where it really leads</b><br>
-      Every link has its own due time and is checked every 6 hours, together with the page it really lands on (HEAD requests, up to 6 hops). A server that slept catches up; a new landing site gets a full check. <a href="docs/adr/0042-every-link-has-a-due-time.md">ADR 0042</a>, <a href="docs/adr/0043-follow-where-a-page-sends-visitors.md">0043</a>
-    </td>
-    <td valign="top">
       <b>One gate for every way in</b><br>
       Redirects, cached or not, chat-app previews, the password page and bio pages all ask one <code>VisitorGate</code>. The right password doesn't open a blocked link. <a href="docs/adr/0038-one-visitor-gate-and-a-cache-that-is-rechecked.md">ADR 0038</a>
+    </td>
+    <td valign="top">
+      <b>A job queue in PostgreSQL, not in memory</b><br>
+      Scans are rows, claimed with <code>FOR UPDATE SKIP LOCKED</code> and leased, and no connection is held while one runs. A lease token, the destination's version and a row lock fence every publish: a scan can run twice, but only one result lands. <a href="docs/adr/0031-linkguard-in-the-monolith-with-a-postgres-job-queue.md">ADR 0031</a>
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <b>A cache that can't hide a block</b><br>
-      A cached redirect is trusted for 60 s, then one request refreshes it while the rest carry on. Redis sits behind a circuit breaker: if it fails, redirects read PostgreSQL. <a href="backend/src/main/java/com/shunyalink/cache/RedirectCache.java">Code</a>
+      <b>A cache with a one-minute trust window</b><br>
+      A cached redirect is trusted for 60 s, then one request refreshes it while the rest carry on. If Redis fails, redirects read PostgreSQL; if PostgreSQL fails, cached links keep their last known answer, so a recent block can wait until it's back. <a href="backend/src/main/java/com/shunyalink/cache/RedirectCache.java">Code</a>
     </td>
     <td valign="top">
       <b>Fetching people's URLs without SSRF</b><br>
@@ -190,8 +205,8 @@ and 60 against a target of 90, and an almost empty page scores the same here.
 
 A link carries two things: whether it is live, and one of six [security states](docs/adr/0033-security-state-separate-from-lifecycle-status.md).
 It starts with what can be known in under a second (Safe Browsing, and signals in the address such as `paypa1.com`), and
-a queued check adds the landing page and the AI's opinion. Redirects never wait for any of this: they read the state from
-a Redis hash that only the check writes.
+a queued check adds the landing page and the AI's opinion, which is advisory. Redirects never wait for any of this: they
+read the state the last check wrote, from a Redis hash or, on a miss, from PostgreSQL.
 
 **Stack:** Spring Boot 4.1 on Java 21 with virtual threads, Next.js 16 and React 19, PostgreSQL 16 with 25 Flyway
 migrations, Redis 7. Production: the API on Render's free plan from a GHCR image, the site on Vercel, the database on
@@ -199,20 +214,23 @@ Supabase.
 
 ## What's guaranteed
 
+These hold on a running API; the hosting limits above still apply.
+
 | When | What happens |
 |---|---|
-| A URL is on Google's lists | it never becomes a link |
+| Safe Browsing lists a URL when it is shortened | it never becomes a link |
 | Safe Browsing can't be asked | the link starts as *couldn't check*, never as allowed, and is retried |
-| A worker dies in the middle of a check | its 2-minute lease runs out, another replica takes the job, and the late result is refused |
+| A worker dies in the middle of a check | its 2-minute lease runs out, another worker takes the job, and the late result is refused |
 | A link's destination changes during a check | that check's result is thrown away |
-| A link is blocked | the block applies within about a minute, never instantly; only an operator can lift it, and the right password doesn't open it |
+| A link is blocked | the block applies within about a minute while PostgreSQL is up, never instantly; only an operator can lift it, and the right password doesn't open it |
 | Redis is down | redirects read PostgreSQL |
-| PostgreSQL is down | cached links keep redirecting with their last known answer, for up to 24 hours |
-| A deploy doesn't serve the new commit, isn't healthy, or can't redirect | the previous deploy is restored |
+| PostgreSQL is down | cached links keep redirecting with their last known answer, for up to 24 hours, so a block made just before can wait until it's back |
+| A deploy doesn't serve the new commit, isn't healthy, or can't redirect | the previous image is deployed again and checked, if one exists |
 
 **What it doesn't do yet.** The sign-in token lives in `localStorage` (an httpOnly cookie is planned). The AI check hasn't
-been evaluated on labelled data, so once enforcement is on, its flag alone won't block a link. A durable click pipeline on
-Redis Streams is built but switched off. No custom domains or teams.
+been evaluated on labelled data, so there is no claim that it improves detection. Once enforcement is on, its flag alone
+won't block a link; in observe mode it still does, as the older check did. A durable click pipeline on Redis Streams is built
+but switched off. No custom domains or teams.
 
 ## How it grew
 
@@ -221,7 +239,7 @@ Redis Streams is built but switched off. No custom domains or teams.
 | Mar 2026 | First version in a month: shortener and accounts on Azure. Caching each redirect as a Redis hash took local p95 from 90 to 35 ms |
 | Apr–Jul | Bio pages, the coding-profile page, AI link titles |
 | Nov 2026 | Hardening: circuit breakers, the SSRF guard, timeouts everywhere, a self-checking deploy. A startup cache warm-up took production down for 22 minutes; it now runs after the app is up |
-| Dec 2026 | LinkGuard; the move from Azure to Render, losing two keys on the way ([what that cost](docs/adr/0051-lost-keys-start-fresh.md)); a new design and an accessibility pass |
+| Dec 2026 | LinkGuard, which turned a shortener into a platform that keeps watching its links; the move from Azure to Render, losing two keys on the way ([what that cost](docs/adr/0051-lost-keys-start-fresh.md)); a new design and an accessibility pass |
 
 ## Documentation
 
