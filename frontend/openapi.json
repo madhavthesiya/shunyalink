@@ -394,7 +394,7 @@
     },
     "/api/v1/profile/me" : {
       "get" : {
-        "description" : "Returns full profile details for the authenticated user.",
+        "description" : "Returns full profile details for the authenticated user, including whether they review links.",
         "operationId" : "getMyProfile",
         "parameters" : [ {
           "in" : "query",
@@ -1707,6 +1707,9 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "operator" : {
+            "type" : "boolean"
           },
           "profilePictureUrl" : {
             "type" : "string"

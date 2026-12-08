@@ -250,7 +250,7 @@ export interface paths {
         };
         /**
          * Get your own profile
-         * @description Returns full profile details for the authenticated user.
+         * @description Returns full profile details for the authenticated user, including whether they review links.
          */
         get: operations["getMyProfile"];
         put?: never;
@@ -882,6 +882,7 @@ export interface components {
             leetcodeUsername?: string;
             links?: components["schemas"]["PublicBioLink"][];
             name?: string;
+            operator?: boolean;
             profilePictureUrl?: string;
             profileType?: string;
             securityEmails?: boolean;

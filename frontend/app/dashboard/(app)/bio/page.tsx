@@ -112,7 +112,11 @@ function Editor({ saved }: { saved: Profile }) {
           </fieldset>
           <fieldset className="mt-7">
             <legend className="text-xl font-semibold">Coding accounts</legend>
-            <p className="mt-1 mb-4 text-muted-foreground">Your names there. They make your coding profile{saved.username ? `, at /cp/@${saved.username}` : ""}, and a card on this page.</p>
+            <p className="mt-1 mb-4 text-muted-foreground">
+              Your names there. They make your coding profile
+              {saved.username && <>, at <a href={`/cp/@${saved.username}`} target="_blank" className="text-foreground underline underline-offset-4">/cp/@{saved.username}</a></>}
+              , and a card on this page.
+            </p>
             <div className="grid gap-5 sm:grid-cols-2">
               {HANDLES.map(([key, label]) => <Field key={key} label={label} value={profile[key] ?? ""} onChange={set(key)} autoComplete="off" spellCheck={false} placeholder="Your name there" />)}
             </div>

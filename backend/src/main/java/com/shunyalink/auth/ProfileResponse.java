@@ -22,6 +22,8 @@ public class ProfileResponse {
     private List<PublicBioLink> links;
     /** Only for the person themselves. */
     private Boolean securityEmails;
+    /** Only for the person themselves: whether they review links (ADR 0050), so their menu can show the queue. */
+    private Boolean operator;
 
     public ProfileResponse(String username, String name, String email, boolean emailVerified,
                           String bioText, String themeColor, String profileType,
@@ -46,6 +48,9 @@ public class ProfileResponse {
 
     public Boolean getSecurityEmails() { return securityEmails; }
     public void setSecurityEmails(Boolean securityEmails) { this.securityEmails = securityEmails; }
+
+    public Boolean getOperator() { return operator; }
+    public void setOperator(Boolean operator) { this.operator = operator; }
 
     public String getUsername() { return username; }
     public String getName() { return name; }

@@ -11,8 +11,8 @@ import { checkedAgo } from "@/lib/links";
 import { reportsInWords, reviewState, type ReviewItem } from "@/lib/review";
 
 /**
- * The operator's queue (ADR 0050). Not in the menu: an operator bookmarks it, and to anyone else it doesn't exist, the same
- * answer the server gives.
+ * The operator's queue (ADR 0050). Only an operator's menu links to it; to anyone else it doesn't exist, the same answer the
+ * server gives.
  */
 export default function ReviewPage() {
   const { data, error, refetch } = useQuery({
