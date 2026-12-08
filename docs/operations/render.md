@@ -22,6 +22,7 @@ manager, not a file: the hosting platform must never be the only copy.
 | `CLOUDINARY_URL` | Cloudinary → API Keys |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `SAFE_BROWSING_API_KEY` | Google AI Studio, console.groq.com, Google Cloud → Credentials |
 | `MAIL_PASSWORD` | a new Gmail app password for `MAIL_USERNAME` |
+| `GITHUB_TOKEN` | optional: GitHub → Settings → Developer settings → Fine-grained tokens, "Public repositories (read-only)", no other permissions. Without it, the coding profile's GitHub card often says GitHub didn't answer: anonymous calls get 60 an hour per IP address, shared with other Render tenants |
 | `APP_BASE_URL`, `ALLOWED_ORIGIN`, `FRONTEND_URL` | the short-link address, then the website's address twice |
 
 Generate these once, and never change them afterwards, because they protect stored data or signed codes:
