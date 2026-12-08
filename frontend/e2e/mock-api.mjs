@@ -36,7 +36,8 @@ const portfolio = {
     contests: 7, topPercentage: 6.12, activity: activity(2), topics: { Array: 150, Math: 38, "Dynamic Programming": 20, "Hash Table": 60 },
     ratingHistory: LC_RATINGS.map((rating, i) => ({ contestName: `Weekly Contest ${395 + i}`, time: 1745000000 + i * 1209600, rating })) },
   codechef: { rating: "N/A", stars: "—", totalSolved: 0 },
-  github: { publicRepos: 38, followers: 112 },
+  github: { publicRepos: 38, followers: 112, contributions: {
+    total: 640, commits: 512, pullRequests: 41, issues: 9, reviews: 18, private: 60, calendar: activity(4) } },
   unavailablePlatforms: ["codechef"],
 };
 

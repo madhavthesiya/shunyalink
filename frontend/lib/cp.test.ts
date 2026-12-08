@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cfRank, contests, level, nextRank, num, practice, ratingSeries, rows, scale, strongestTopics, tiles } from "./cp";
+import { cfRank, contests, contributionParts, contributions, level, nextRank, num, practice, ratingSeries, rows, scale, strongestTopics, tiles } from "./cp";
 
 describe("ranks", () => {
   it("puts a rating in the rank whose lower edge it has reached", () => {
@@ -93,6 +93,31 @@ describe("a year of practice", () => {
 
   it("is nothing when neither platform sent its activity", () => {
     expect(practice({ codeforces: { rating: 1500 }, leetcode: { activity: {} } }, today)).toBeNull();
+  });
+
+  it("draws GitHub's contributions the same way, with GitHub's own total", () => {
+    const github = contributions({
+      github: { contributions: { total: 23, calendar: { "2026-12-08": 4, "2026-12-07": 5, "2026-12-01": 1, "2025-11-01": 9 } } },
+    }, today)!;
+    expect(github.total).toBe(23); // GitHub's number, so it matches the profile page, not the sum of the squares
+    expect(github.activeDays).toBe(3);
+    expect(github.current).toBe(2);
+    expect(github.weeks[52][2]).toEqual({ date: "2026-12-08", count: 4 });
+  });
+
+  it("shows a GitHub year with no contributions, but nothing when GitHub didn't send the year", () => {
+    expect(contributions({ github: { contributions: { total: 0, calendar: {} } } }, today)!.total).toBe(0);
+    expect(contributions({ github: { publicRepos: 3 } }, today)).toBeNull();
+    expect(contributions({ github: { contributionsUnavailable: true } }, today)).toBeNull();
+  });
+
+  it("says what the contributions are made of, leaving out what there was none of", () => {
+    expect(contributionParts({ github: { contributions: { commits: 120, pullRequests: 8, issues: 0, reviews: 2 } } }))
+      .toBe("120 commits, 8 pull requests and 2 reviews");
+    expect(contributionParts({ github: { contributions: { commits: 1, private: 1500 } } }))
+      .toBe("1 commit, and 1,500 in private repositories");
+    expect(contributionParts({ github: { contributions: { commits: 0 } } })).toBeNull();
+    expect(contributionParts({ github: {} })).toBeNull();
   });
 
   it("shades a day in four steps up to the busiest day", () => {

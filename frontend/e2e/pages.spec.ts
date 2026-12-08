@@ -253,6 +253,10 @@ test("the coding profile shows real numbers only, says who didn't answer, and ro
   const github = page.getByRole("region", { name: "GitHub" });
   await expect(github.getByRole("definition").first()).toHaveText("38");
   await expect(github.getByRole("term").first()).toHaveText("public repositories");
+  // With a token, GitHub's year: its own total, what it's made of, and a heatmap of its own inside the card
+  await expect(github.getByRole("heading", { name: "640 contributions in the past year" })).toBeVisible();
+  await expect(github).toContainText("512 commits, 41 pull requests, 9 issues and 18 reviews, and 60 in private repositories");
+  await expect(github.getByRole("img", { name: /contributions on \d+ days/ })).toBeVisible();
 
   await expect(page.getByRole("link", { name: /^Codeforces/ })).toHaveAttribute("href", "https://codeforces.com/profile/aarav");
   await page.getByRole("button", { name: "Roast my profile" }).click();
