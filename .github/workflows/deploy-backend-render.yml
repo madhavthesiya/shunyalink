@@ -44,6 +44,8 @@ env:
   PUBLIC_URL: ${{ vars.BACKEND_URL || 'https://sl.madhavv.me' }}
   # A real short link that must keep redirecting. Override with the repository variable SMOKE_SHORT_ID.
   SMOKE_SHORT_ID: ${{ vars.SMOKE_SHORT_ID || 'ce' }}
+  # A blocked short link that must stay blocked (the smoke test's step 4). Empty: that step is skipped, with a notice.
+  SMOKE_BLOCKED_SHORT_ID: ${{ vars.SMOKE_BLOCKED_SHORT_ID || '' }}
 
 jobs:
   deploy:
@@ -154,7 +156,7 @@ jobs:
         if: steps.target.outputs.deploy == 'true'
         env:
           EXPECTED_COMMIT: ${{ steps.target.outputs.tag }}
-        run: .github/scripts/smoke-test.sh "$PUBLIC_URL" "$EXPECTED_COMMIT" "$SMOKE_SHORT_ID"
+        run: .github/scripts/smoke-test.sh "$PUBLIC_URL" "$EXPECTED_COMMIT" "$SMOKE_SHORT_ID" "$SMOKE_BLOCKED_SHORT_ID"
 
       - name: Roll back to the previous deploy
         id: rollback
@@ -170,7 +172,7 @@ jobs:
         if: failure() && steps.rollback.outcome == 'success' && steps.previous.outputs.tag != ''
         env:
           PREVIOUS_COMMIT: ${{ steps.previous.outputs.tag }}
-        run: .github/scripts/smoke-test.sh "$PUBLIC_URL" "$PREVIOUS_COMMIT" "$SMOKE_SHORT_ID"
+        run: .github/scripts/smoke-test.sh "$PUBLIC_URL" "$PREVIOUS_COMMIT" "$SMOKE_SHORT_ID" "$SMOKE_BLOCKED_SHORT_ID"
 
       - name: Summary
         if: always()

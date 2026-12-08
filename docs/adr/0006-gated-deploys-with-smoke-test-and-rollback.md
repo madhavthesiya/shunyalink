@@ -32,7 +32,9 @@ build is still running.
    pushed, because a moving tag makes "what is running?" and "what do we roll back to?" ambiguous.
 3. **Prove the new build is serving.** The image carries its commit (`APP_COMMIT`), published at
    `/actuator/info`. The smoke test waits until that equals the deployed commit, then requires
-   `/actuator/health` UP and a real short link to answer `302`.
+   `/actuator/health` UP and a real short link to answer `302`. Since Dec 8, 2026 (PR 14) that `302` must lead to the
+   destination, not to a LinkGuard stop page, and a second link, blocked on purpose (`SMOKE_BLOCKED_SHORT_ID`), must
+   still lead to its blocked page.
 4. **Roll back automatically when possible.** Before deploying, the workflow attempts to record
    the commit-tagged image App Service is running. If available, it redeploys that image and
    smoke-tests it after a deploy or smoke-test failure.
