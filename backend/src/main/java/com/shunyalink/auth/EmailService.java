@@ -1,15 +1,21 @@
 package com.shunyalink.auth;
 
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.io.UnsupportedEncodingException;
 import java.util.List;
 
-import static java.util.stream.Collectors.joining;
-
+/**
+ * Every email ShunyaLink sends. Each is HTML in the site's colours with a plain-text copy of the same words
+ * ({@link MailContent}), from "ShunyaLink" rather than a bare address.
+ */
 @Service
 public class EmailService {
 
@@ -30,28 +36,12 @@ public class EmailService {
 
     @Async
     public void sendVerificationEmail(String to, String token) {
-        String link = baseUrl + "/api/v1/auth/verify?token=" + token;
-
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(mailUsername);
-        message.setTo(to);
-        message.setSubject("ShunyaLink - Verify your email");
-        message.setText("Click the link below to verify your email:\n\n" + link
-                + "\n\nThis link expires in 24 hours.");
-        mailSender.send(message);
+        send(to, verification(token));
     }
 
     @Async
     public void sendPasswordResetEmail(String to, String token) {
-        String link = frontendUrl + "/reset-password?token=" + token;
-
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(mailUsername);
-        message.setTo(to);
-        message.setSubject("ShunyaLink - Reset your password");
-        message.setText("Click the link below to reset your password:\n\n" + link
-                + "\n\nThis link expires in 1 hour. If you didn't request this, ignore this email.");
-        mailSender.send(message);
+        send(to, passwordReset(token));
     }
 
     /**
@@ -59,51 +49,85 @@ public class EmailService {
      * have come from that page. Not async: the caller has to know whether it was sent.
      */
     public void sendBlockedLinks(String to, List<String> shortIds) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(mailUsername);
-        message.setTo(to);
-        message.setSubject(shortIds.size() == 1 ? "ShunyaLink blocked one of your links" : "ShunyaLink blocked " + shortIds.size() + " of your links");
-        message.setText("A safety check found a problem with:\n\n"
-                + shortIds.stream().map(id -> "  /" + id + "\n").collect(joining())
-                + "\nAnyone who opens it now sees a warning instead of the page.\n\n"
-                + "See why: " + frontendUrl + "/dashboard?link=" + shortIds.getFirst() + "\n"
-                + "Stop these emails: " + frontendUrl + "/dashboard/account");
-        mailSender.send(message);
+        send(to, blockedLinks(shortIds));
     }
 
     @Async
     public void sendWelcomeEmail(String to, String name) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(mailUsername);
-        message.setTo(to);
-        message.setSubject("Welcome to ShunyaLink! 🎉");
-        message.setText("Hi " + name + ",\n\n"
-                + "Thank you for verifying your email address! Your ShunyaLink account is now fully active.\n\n"
-                + "ShunyaLink is your all-in-one Smart URL Shortener and Digital Identity Platform. Here is what you can do with your new account:\n\n"
-                + "• Shorten & Analyze: Create custom short links with password protection and deep Geo-IP analytics.\n"
-                + "• Link-in-Bio: Build a beautiful, centralized landing page to host your online identity.\n"
-                + "• Developer Portfolio: Showcase your coding skills with a live Competitive Programming dashboard (LeetCode, Codeforces, GitHub).\n"
-                + "• AI Security: Stay safe with our Gemini-powered phishing detection and automatic categorization.\n\n"
-                + "Happy linking!\n"
-                + "The ShunyaLink Team");
-        mailSender.send(message);
+        send(to, welcome(name, false));
     }
 
     @Async
     public void sendGoogleWelcomeEmail(String to, String name) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(mailUsername);
-        message.setTo(to);
-        message.setSubject("Welcome to ShunyaLink! 🎉");
-        message.setText("Hi " + name + ",\n\n"
-                + "Welcome aboard! You have successfully registered for ShunyaLink using your Google account.\n\n"
-                + "ShunyaLink is your all-in-one Smart URL Shortener and Digital Identity Platform. Here is what you can do with your new account:\n\n"
-                + "• Shorten & Analyze: Create custom short links with password protection and deep Geo-IP analytics.\n"
-                + "• Link-in-Bio: Build a beautiful, centralized landing page to host your online identity.\n"
-                + "• Developer Portfolio: Showcase your coding skills with a live Competitive Programming dashboard (LeetCode, Codeforces, GitHub).\n"
-                + "• AI Security: Stay safe with our Gemini-powered phishing detection and automatic categorization.\n\n"
-                + "Happy linking!\n"
-                + "The ShunyaLink Team");
+        send(to, welcome(name, true));
+    }
+
+    // ─── the emails ───
+
+    MailContent verification(String token) {
+        return new MailContent("Verify your email for ShunyaLink", "One click, and you can start making links.",
+                "Verify your email")
+                .paragraph("Confirm that this is your email address, and you can start making short links.")
+                .action("Verify my email", baseUrl + "/api/v1/auth/verify?token=" + token)
+                .note("This link works once, for 24 hours. If you didn't sign up for ShunyaLink, ignore this email: "
+                        + "nothing happens unless the link is opened.")
+                .footer("You're getting this because this address was used to sign up at ShunyaLink.", null, null);
+    }
+
+    MailContent passwordReset(String token) {
+        return new MailContent("Reset your ShunyaLink password", "The link works for one hour.", "Reset your password")
+                .paragraph("Someone, hopefully you, asked to reset the password for your ShunyaLink account.")
+                .action("Choose a new password", frontendUrl + "/reset-password?token=" + token)
+                .note("This link works once, for 1 hour. If you didn't ask for it, ignore this email: your password stays "
+                        + "as it is.")
+                .footer("You're getting this because a password reset was asked for on ShunyaLink.", null, null);
+    }
+
+    MailContent blockedLinks(List<String> shortIds) {
+        boolean one = shortIds.size() == 1;
+        String count = one ? "one of your links" : shortIds.size() + " of your links";
+        return new MailContent("ShunyaLink blocked " + count, "Anyone who opens " + (one ? "it" : "them")
+                + " now sees a warning instead.", "We blocked " + count)
+                .paragraph("A safety check found a problem with where " + (one ? "this link leads:" : "these links lead:"))
+                .alarmItems(shortIds.stream().map(id -> withoutScheme(baseUrl) + "/" + id).toList())
+                .paragraph("Anyone who opens " + (one ? "it" : "them") + " now sees a warning instead of the page. Your dashboard "
+                        + "shows what the check found.")
+                .action("See why", frontendUrl + "/dashboard?link=" + shortIds.getFirst())
+                .footer("You're getting this because you have links on ShunyaLink.", "Stop these emails",
+                        frontendUrl + "/dashboard/account");
+    }
+
+    MailContent welcome(String name, boolean google) {
+        String hello = name == null || name.isBlank() ? "Your account is ready" : "Your account is ready, " + name.strip();
+        return new MailContent("Welcome to ShunyaLink", "Short links, a bio page and a coding profile.", hello)
+                .paragraph(google ? "You signed up with Google, so there's no password to remember."
+                        : "Thanks for verifying your email. Here's what you can do now:")
+                .items(List.of(
+                        "Make short links. Each one is checked for phishing and malware, and checked again every few hours.",
+                        "Build a bio page: one address for all your links.",
+                        "Show your coding profile: Codeforces, LeetCode, AtCoder, CodeChef and GitHub on one page."))
+                .action("Make your first link", frontendUrl + "/dashboard")
+                .footer("You're getting this because you made a ShunyaLink account.", null, null);
+    }
+
+    // ─── sending ───
+
+    private void send(String to, MailContent content) {
+        MimeMessage message = mailSender.createMimeMessage();
+        try {
+            MimeMessageHelper mail = new MimeMessageHelper(message, true, "UTF-8"); // multipart: the text and the HTML
+            mail.setFrom(mailUsername, "ShunyaLink");
+            mail.setTo(to);
+            mail.setSubject(content.subject());
+            mail.setText(content.text(), content.html());
+        } catch (MessagingException | UnsupportedEncodingException e) {
+            throw new MailPreparationException("Couldn't build the email", e);
+        }
         mailSender.send(message);
+    }
+
+    /** "https://sl.madhavv.me" → "sl.madhavv.me": how a short address is written for people. */
+    private static String withoutScheme(String url) {
+        return url.replaceFirst("^https?://", "");
     }
 }
