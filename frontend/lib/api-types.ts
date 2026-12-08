@@ -92,7 +92,7 @@ export interface paths {
         put?: never;
         /**
          * Authenticate user
-         * @description Returns a JWT token if credentials are valid.
+         * @description Starts a session in HttpOnly cookies if the credentials are valid.
          */
         post: operations["login"];
         delete?: never;
@@ -112,9 +112,29 @@ export interface paths {
         put?: never;
         /**
          * Logout user
-         * @description Invalidates the current JWT token by adding it to the Redis blacklist.
+         * @description Ends the session: the access token is refused from now on, its refresh tokens stop working, and the cookies are cleared.
          */
         post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew the session
+         * @description Rotates the refresh cookie and issues a new access cookie.
+         */
+        post: operations["refresh"];
         delete?: never;
         options?: never;
         head?: never;
@@ -782,6 +802,10 @@ export interface components {
         AuthResponse: {
             email?: string;
             name?: string;
+            /**
+             * @deprecated
+             * @description Bearer token for pages that predate the session cookies. Going away.
+             */
             token?: string;
         };
         BioVisibilityRequest: {
@@ -1174,6 +1198,24 @@ export interface operations {
         };
     };
     logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refresh: {
         parameters: {
             query?: never;
             header?: never;

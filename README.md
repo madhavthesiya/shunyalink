@@ -211,7 +211,7 @@ It starts with what can be known in under a second (Safe Browsing, and signals i
 a queued check adds the landing page and the AI's opinion, which is advisory. Redirects never wait for any of this: they
 read the state the last check wrote, from a Redis hash or, on a miss, from PostgreSQL.
 
-**Stack:** Spring Boot 4.1 on Java 21 with virtual threads, Next.js 16 and React 19, PostgreSQL 16 with 25 Flyway
+**Stack:** Spring Boot 4.1 on Java 21 with virtual threads, Next.js 16 and React 19, PostgreSQL 16 with 26 Flyway
 migrations, Redis 7. Production: the API on Render's free plan from a GHCR image, the site on Vercel, the database on
 Supabase.
 
@@ -248,7 +248,7 @@ but switched off. No custom domains or teams.
 
 | Page | Read it for |
 |---|---|
-| [Decisions](docs/adr/README.md) | 53 records: what was chosen, what else was considered, and why |
+| [Decisions](docs/adr/README.md) | 54 records: what was chosen, what else was considered, and why |
 | [Threat model](docs/linkguard/threat-model.md) | What LinkGuard defends against, and what it doesn't |
 | [Release checks](docs/linkguard/release-checks.md) | Each release gate with the test that proves it, or the gap |
 | [Load tests](loadtest/README.md) | The k6 scripts and the reproducible baseline |

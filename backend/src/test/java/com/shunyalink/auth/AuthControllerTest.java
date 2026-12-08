@@ -36,6 +36,8 @@ class AuthControllerTest {
     @MockitoBean
     private JwtBlacklistService jwtBlacklistService;
     @MockitoBean
+    private SessionService sessions;
+    @MockitoBean
     private CustomUserDetailsService customUserDetailsService;
 
     @Test

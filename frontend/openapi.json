@@ -188,7 +188,7 @@
     },
     "/api/v1/auth/login" : {
       "post" : {
-        "description" : "Returns a JWT token if credentials are valid.",
+        "description" : "Starts a session in HttpOnly cookies if the credentials are valid.",
         "operationId" : "login",
         "requestBody" : {
           "content" : {
@@ -218,7 +218,7 @@
     },
     "/api/v1/auth/logout" : {
       "post" : {
-        "description" : "Invalidates the current JWT token by adding it to the Redis blacklist.",
+        "description" : "Ends the session: the access token is refused from now on, its refresh tokens stop working, and the cookies are cleared.",
         "operationId" : "logout",
         "responses" : {
           "200" : {
@@ -229,6 +229,19 @@
           "Bearer Authentication" : [ ]
         } ],
         "summary" : "Logout user",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/refresh" : {
+      "post" : {
+        "description" : "Rotates the refresh cookie and issues a new access cookie.",
+        "operationId" : "refresh",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Renew the session",
         "tags" : [ "Authentication" ]
       }
     },
@@ -1445,7 +1458,9 @@
             "type" : "string"
           },
           "token" : {
-            "type" : "string"
+            "type" : "string",
+            "deprecated" : true,
+            "description" : "Bearer token for pages that predate the session cookies. Going away."
           }
         }
       },
