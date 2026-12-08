@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class LinkSecurityIntegrationTest extends BaseIntegrationTest {
 
-    private static final String URL = "https://destination.example/page";
+    private static final String URL = "https://destination.example.com/login"; // "login" under a real domain ending is a URL-shape signal: the AI is asked only about links with one (ADR 0060)
     private static final String SECURITY = "/api/v1/url/it-sec/security";
 
     @Autowired private MockMvc http;

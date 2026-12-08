@@ -30,9 +30,9 @@ import java.util.stream.Stream;
  *   <li>URL-shape signals ({@link UrlShapeSignals}), from the string alone.</li>
  *   <li>The AI one-shot check, by {@code app.linkguard.ai.mode}:
  *     <ul>
- *       <li>{@code ALL} (default, the transition): every link, as 3.4c did;</li>
- *       <li>{@code AMBIGUOUS}: only links with at least one shape signal, once the evaluation (plan §7) supports
- *           it;</li>
+ *       <li>{@code AMBIGUOUS} (default): only links with at least one shape signal. The evaluation chose it
+ *           (ADR 0060);</li>
+ *       <li>{@code ALL}: every link, as 3.4c did. On real links it flagged 44% of ordinary sites;</li>
  *       <li>{@code OFF}: deterministic only, e.g. without an AI key.</li>
  *     </ul>
  *     It isn't asked when Safe Browsing already matched.</li>
@@ -55,7 +55,7 @@ public class LinkScanPipeline implements ScanStage {
 
     @Autowired
     public LinkScanPipeline(SafeBrowsingClient safeBrowsing, UrlShapeSignals shape, LlmIntegrationService ai,
-                            PolicyV1 policy, SafeUrlFetcher fetcher, @Value("${app.linkguard.ai.mode:ALL}") AiMode aiMode) {
+                            PolicyV1 policy, SafeUrlFetcher fetcher, @Value("${app.linkguard.ai.mode:AMBIGUOUS}") AiMode aiMode) {
         this(safeBrowsing, shape, ai, policy, fetcher, aiMode, Clock.systemUTC());
     }
 

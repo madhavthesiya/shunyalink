@@ -111,7 +111,8 @@ class UrlIntegrationTest extends BaseIntegrationTest {
             return java.util.Optional.of(false);
         });
 
-        shorten("https://example.com/checked-first", "it-checked", null, null).andExpect(status().isOk());
+        // "login" under a real domain ending is a URL-shape signal: the AI is asked only about links with one (ADR 0060)
+        shorten("https://example.com/login/checked-first", "it-checked", null, null).andExpect(status().isOk());
         runScanJobs();
 
         assertThat(states).as("transaction active, and resources bound, during each check")

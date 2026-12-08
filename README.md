@@ -155,7 +155,7 @@ Emails go out through Resend with `RESEND_API_KEY`, or over Gmail SMTP with an a
 <br>
 
 ```bash
-cd backend && ./mvnw verify      # 717 tests; the integration tests start PostgreSQL 16 and Redis in Docker
+cd backend && ./mvnw verify      # 718 tests; the integration tests start PostgreSQL 16 and Redis in Docker
 cd frontend && npm ci
 npm run typecheck && npm run lint && npm test       # 78 unit tests
 npx playwright install chromium && npm run test:e2e # 126 browser tests, against a mock API
@@ -232,10 +232,11 @@ These hold on a running API; the hosting limits above still apply.
 | PostgreSQL is down | cached links keep redirecting with their last known answer, for up to 24 hours, so a block made just before can wait until it's back; anything else answers 503 "try again in a minute"; Render keeps the server running, since it checks liveness, not the database ([measured](docs/linkguard/failures.md)) |
 | A deploy doesn't serve the new commit, isn't healthy, or can't redirect | the previous image is deployed again and checked, if one exists |
 
-**What it doesn't do yet.** The AI check hasn't been measured yet, so there is no claim that it improves detection. The URL-shape rules have been: on
-1,000 labelled links they catch 5% of real phishing with almost no false alarms, a precise first filter, not a detector
-([evaluation](docs/linkguard/evaluation.md)). Once enforcement is on, the AI's flag alone
-won't block a link; in observe mode it still does, as the older check did. A durable click pipeline on Redis Streams is built
+**What it doesn't do yet.** It misses most phishing. On 713 held-out labelled links, Safe Browsing and the URL-shape
+rules catch 24% of real phishing with 0.3% false alarms. Asking the AI about links a rule found odd raises that to 37%
+with 1.1% false alarms; asking it about every link catches 92% but flags 44% of ordinary sites, so it is only asked
+about the odd ones ([evaluation](docs/linkguard/evaluation.md), measured with Groq). Once enforcement is on, the AI's
+flag alone won't block a link; in observe mode it still does, as the older check did. A durable click pipeline on Redis Streams is built
 but switched off. No custom domains or teams.
 
 ## How it grew
