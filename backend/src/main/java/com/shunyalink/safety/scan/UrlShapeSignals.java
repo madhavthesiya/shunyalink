@@ -50,7 +50,31 @@ public class UrlShapeSignals {
             Map.entry("hdfcbank", Set.of("hdfcbank.com")),
             Map.entry("icicibank", Set.of("icicibank.com")),
             Map.entry("paytm", Set.of("paytm.com")),
-            Map.entry("phonepe", Set.of("phonepe.com")));
+            Map.entry("phonepe", Set.of("phonepe.com")),
+            // Added 9 Dec from the evaluation's dev split (never test): what the phishing feeds imitate beyond India
+            Map.entry("ledger", Set.of("ledger.com")),
+            Map.entry("trezor", Set.of("trezor.io")),
+            Map.entry("metamask", Set.of("metamask.io")),
+            Map.entry("coinbase", Set.of("coinbase.com")),
+            Map.entry("binance", Set.of("binance.com")),
+            Map.entry("kucoin", Set.of("kucoin.com")),
+            Map.entry("opensea", Set.of("opensea.io")),
+            Map.entry("santander", Set.of("santander.com", "santander.co.uk", "santander.com.br", "santander.es")),
+            Map.entry("vodafone", Set.of("vodafone.com", "vodafone.co.uk", "vodafone.de", "vodafone.es")),
+            Map.entry("onedrive", Set.of("onedrive.com", "live.com", "microsoft.com")),
+            Map.entry("dropbox", Set.of("dropbox.com")),
+            Map.entry("docusign", Set.of("docusign.com", "docusign.net")),
+            Map.entry("spotify", Set.of("spotify.com")),
+            Map.entry("roblox", Set.of("roblox.com")),
+            Map.entry("dhl", Set.of("dhl.com", "dhl.de")),
+            Map.entry("flipkart", Set.of("flipkart.com")),
+            Map.entry("airtel", Set.of("airtel.in", "airtel.com")),
+            Map.entry("axisbank", Set.of("axisbank.com")),
+            Map.entry("kotak", Set.of("kotak.com")),
+            Map.entry("irctc", Set.of("irctc.co.in")));
+
+    /** Brands one edit from an ordinary word, matched only exactly or by look-alike characters: binance → finance. */
+    static final Set<String> NO_TYPO_MATCH = Set.of("binance");
 
     /** Typo matching only for names this long: "apple" is one edit from "apply", "paypal" isn't one edit from a word. */
     static final int MIN_LENGTH_FOR_TYPO_MATCH = 6;
@@ -154,7 +178,7 @@ public class UrlShapeSignals {
             unicode(label).codePoints().filter(Character::isLetter).mapToObj(Character.UnicodeScript::of)
                     .filter(s -> s != Character.UnicodeScript.COMMON && s != Character.UnicodeScript.INHERITED)
                     .forEach(scripts::add);
-            if (scripts.size() > 1) {
+            if (!plausibleMix(scripts)) {
                 // Latin letters mixed with Cyrillic or Greek ones: the classic homograph attack
                 signals.add(signal("MIXED_SCRIPT_HOST", Strength.STRONG, Map.of("scripts", scripts.size())));
                 return;
@@ -164,6 +188,27 @@ public class UrlShapeSignals {
             // A whole-script IDN (a Hindi or Tamil domain, say) is legitimate, so on its own this is weak
             signals.add(signal("PUNYCODE_HOST", Strength.WEAK, Map.of()));
         }
+    }
+
+    /** The script sets a language writes normally: Japanese, Chinese and Korean mix several (UTS #39, section 5.1). */
+    private static final List<Set<Character.UnicodeScript>> WRITTEN_TOGETHER = List.of(
+            EnumSet.of(Character.UnicodeScript.LATIN, Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA,
+                    Character.UnicodeScript.KATAKANA),
+            EnumSet.of(Character.UnicodeScript.LATIN, Character.UnicodeScript.HAN, Character.UnicodeScript.BOPOMOFO),
+            EnumSet.of(Character.UnicodeScript.LATIN, Character.UnicodeScript.HAN, Character.UnicodeScript.HANGUL));
+
+    /**
+     * Unicode's "moderately restrictive" profile (UTS #39), the one browsers use to decide whether to show a domain in
+     * its own script: one script; a set a language writes together (Japanese kanji with kana, say); or Latin plus one
+     * other script, except Cyrillic and Greek, whose letters can pass for Latin ones. A Japanese domain mixing katakana
+     * and kanji was a false alarm in the evaluation; Latin with Cyrillic stays one.
+     */
+    static boolean plausibleMix(Set<Character.UnicodeScript> scripts) {
+        if (scripts.size() <= 1 || WRITTEN_TOGETHER.stream().anyMatch(set -> set.containsAll(scripts))) {
+            return true;
+        }
+        return scripts.size() == 2 && scripts.contains(Character.UnicodeScript.LATIN)
+                && !scripts.contains(Character.UnicodeScript.CYRILLIC) && !scripts.contains(Character.UnicodeScript.GREEK);
     }
 
     private static void brandSignals(String nameLabel, List<String> subdomains, List<UrlSignal> signals) {
@@ -210,7 +255,8 @@ public class UrlShapeSignals {
         if (skeleton.equals(brand)) {
             return true;
         }
-        return brand.length() >= MIN_LENGTH_FOR_TYPO_MATCH && editDistanceAtMostOne(skeleton, brand);
+        return brand.length() >= MIN_LENGTH_FOR_TYPO_MATCH && !NO_TYPO_MATCH.contains(brand)
+                && editDistanceAtMostOne(skeleton, brand);
     }
 
     private static void credentialWords(List<String> subdomains, String nameLabel, String path, List<UrlSignal> signals) {

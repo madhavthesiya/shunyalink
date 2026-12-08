@@ -39,7 +39,7 @@ class LinkScanPipelineTest {
     private final SafeUrlFetcher fetcher = mock(SafeUrlFetcher.class);
 
     private LinkScanPipeline pipeline(AiMode mode) {
-        return new LinkScanPipeline(safeBrowsing, new UrlShapeSignals(), ai, new PolicyV1(SecurityState.BLOCKED), fetcher, mode,
+        return new LinkScanPipeline(safeBrowsing, new UrlShapeSignals(), ai, new PolicyV1(), fetcher, mode,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -131,7 +131,7 @@ class LinkScanPipelineTest {
 
         assertThat(ambiguous.scan(target(CLEAN)).aiUsed()).isFalse();
         verify(ai, never()).phishingVerdict(CLEAN);
-        assertThat(ambiguous.scan(target(LOOKALIKE)).decision()).isEqualTo(SecurityState.BLOCKED); // AI flag, transitional
+        assertThat(ambiguous.scan(target(LOOKALIKE)).decision()).isEqualTo(SecurityState.REVIEW); // an AI flag only holds it (ADR 0061)
     }
 
     // ─── where the page sends visitors ───

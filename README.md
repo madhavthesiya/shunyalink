@@ -155,7 +155,7 @@ Emails go out through Resend with `RESEND_API_KEY`, or over Gmail SMTP with an a
 <br>
 
 ```bash
-cd backend && ./mvnw verify      # 718 tests; the integration tests start PostgreSQL 16 and Redis in Docker
+cd backend && ./mvnw verify      # 737 tests; the integration tests start PostgreSQL 16 and Redis in Docker
 cd frontend && npm ci
 npm run typecheck && npm run lint && npm test       # 78 unit tests
 npx playwright install chromium && npm run test:e2e # 126 browser tests, against a mock API
@@ -233,10 +233,10 @@ These hold on a running API; the hosting limits above still apply.
 | A deploy doesn't serve the new commit, isn't healthy, or can't redirect | the previous image is deployed again and checked, if one exists |
 
 **What it doesn't do yet.** It misses most phishing. On 713 held-out labelled links, Safe Browsing and the URL-shape
-rules catch 24% of real phishing with 0.3% false alarms. Asking the AI about links a rule found odd raises that to 37%
-with 1.1% false alarms; asking it about every link catches 92% but flags 44% of ordinary sites, so it is only asked
-about the odd ones ([evaluation](docs/linkguard/evaluation.md), measured with Groq). Once enforcement is on, the AI's
-flag alone won't block a link; in observe mode it still does, as the older check did. A durable click pipeline on Redis Streams is built
+rules catch 25% of real phishing with no false alarms. Asking the AI about links a rule found odd would raise that to
+39% but add 1.1% false alarms, past the limit set before the test; asking it about every link catches 92% but flags 44%
+of ordinary sites. So the AI is off, and when it comes back its flag will only hold a link for review, never block it
+([evaluation](docs/linkguard/evaluation.md), measured with Groq). A durable click pipeline on Redis Streams is built
 but switched off. No custom domains or teams.
 
 ## How it grew

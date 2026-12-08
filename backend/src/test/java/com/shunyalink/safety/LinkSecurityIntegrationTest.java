@@ -18,7 +18,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class LinkSecurityIntegrationTest extends BaseIntegrationTest {
 
-    private static final String URL = "https://destination.example.com/login"; // "login" under a real domain ending is a URL-shape signal: the AI is asked only about links with one (ADR 0060)
+    private static final String URL = "https://destination.example/page";
     private static final String SECURITY = "/api/v1/url/it-sec/security";
 
     @Autowired private MockMvc http;
@@ -66,14 +65,14 @@ class LinkSecurityIntegrationTest extends BaseIntegrationTest {
         as(owner, get(SECURITY)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.checking").value(true)).andExpect(jsonPath("$.checks", hasSize(0)));
 
-        when(llmIntegrationService.phishingVerdict(URL)).thenReturn(Optional.of(true));
+        when(safeBrowsing.check(URL)).thenReturn(Verdict.UNSAFE); // listed since it was made
         runScanJobs();
 
         String body = as(owner, get(SECURITY)).andExpect(jsonPath("$.state").value("BLOCKED"))
                 .andExpect(jsonPath("$.checking").value(false))
                 .andExpect(jsonPath("$.checks[0].result").value("BLOCKED"))
                 .andExpect(jsonPath("$.checks[0].checkedAt").isNotEmpty()).andExpect(jsonPath("$.lastCheckedAt").isNotEmpty())
-                .andExpect(jsonPath("$.checks[0].reasons", hasItem("AI_FLAGGED")))
+                .andExpect(jsonPath("$.checks[0].reasons", hasItem("SAFE_BROWSING_MATCH")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("destination.example", "cites", "evidence");
     }

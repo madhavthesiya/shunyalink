@@ -65,6 +65,61 @@ class UrlShapeSignalsTest {
         assertThat(codes(url)).isEmpty();
     }
 
+    /** Unicode's moderately restrictive profile (UTS #39): how languages write is not an attack. */
+    @ParameterizedTest(name = "{0} → {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            # Japanese mixes kanji, hiragana and katakana (the evaluation's one false alarm was like this)
+            https://東京ショップ.jp/                            | PUNYCODE_HOST
+            https://おいしい料理.jp/                            | PUNYCODE_HOST
+            # Korean mixes hangul and hanja; Latin with one other script (here Devanagari) is ordinary
+            https://한국大學.kr/                                 | PUNYCODE_HOST
+            https://shopदुकान.in/                               | PUNYCODE_HOST
+            # Latin with Greek or Cyrillic is the homograph attack
+            https://pαypal.com/                                 | MIXED_SCRIPT_HOST BRAND_LOOKALIKE
+            https://shopмагазин.com/                            | MIXED_SCRIPT_HOST
+            """)
+    void scriptsALanguageWritesTogether_areNotAnAttack(String url, String expected) {
+        assertThat(codes(url)).containsExactlyInAnyOrderElementsOf(Arrays.asList(expected.trim().split("\\s+")));
+    }
+
+    /** Brands added from the evaluation's dev split: crypto wallets, foreign banks and telcos, Indian favourites. */
+    @ParameterizedTest(name = "{0} → {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            https://ledgrr-live.com/                            | BRAND_LOOKALIKE
+            https://trezor-suite-update.net/                    | BRAND_IN_UNRELATED_DOMAIN CREDENTIAL_WORDS
+            https://c0inbase.com/                               | BRAND_LOOKALIKE
+            https://santandr.com/                               | BRAND_LOOKALIKE
+            # binance has no typo matching (one edit from "finance"), so b1nance gets past; a Cyrillic і doesn't
+            https://bіnance.com/                                | MIXED_SCRIPT_HOST BRAND_LOOKALIKE
+            https://flipkart-sale.shop/                         | BRAND_IN_UNRELATED_DOMAIN
+            """)
+    void newBrands_areRecognised(String url, String expected) {
+        assertThat(codes(url)).containsExactlyInAnyOrderElementsOf(Arrays.asList(expected.trim().split("\\s+")));
+    }
+
+    @ParameterizedTest(name = "{0} is quiet")
+    @CsvSource(textBlock = """
+            https://www.ledger.com/
+            https://www.coinbase.com/signin
+            https://www.santander.co.uk/
+            https://www.finance.com/
+            https://yahoo-finance.example.com/
+            https://www.flipkart.com/
+            """)
+    void newBrandsOwnSites_andWordsNextToThem_areQuiet(String url) {
+        assertThat(codes(url)).isEmpty();
+    }
+
+    @Test
+    void cyrillicWithGreek_isStillMixed_withoutAnyLatin() {
+        assertThat(UrlShapeSignals.plausibleMix(java.util.EnumSet.of(Character.UnicodeScript.CYRILLIC,
+                Character.UnicodeScript.GREEK))).isFalse();
+        assertThat(UrlShapeSignals.plausibleMix(java.util.EnumSet.of(Character.UnicodeScript.LATIN,
+                Character.UnicodeScript.HAN, Character.UnicodeScript.HANGUL))).isTrue();
+        assertThat(UrlShapeSignals.plausibleMix(java.util.EnumSet.of(Character.UnicodeScript.HAN,
+                Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.HANGUL))).as("no language writes all three").isFalse();
+    }
+
     @Test
     void urlsThatCannotBeParsed_produceNoSignals_ratherThanAFalseAlarm() {
         assertThat(codes("not a url")).isEmpty();

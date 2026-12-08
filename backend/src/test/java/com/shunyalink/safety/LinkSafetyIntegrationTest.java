@@ -145,24 +145,25 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
                 + "WHERE u.long_url = ?", Integer.class, url)).isZero();
     }
 
+    /** LinkGuard's case: a link that was fine when it was made, and that Google lists by the time the check runs. */
     @Test
-    void aLinkTheAiFlags_worksUntilTheVerdict_thenIsBlocked_evenWhereItWasCached() throws Exception {
-        String url = "https://paypa1-login.example.com/login/" + suffix; // "login" under a real domain ending is a URL-shape signal: the AI is asked only about links with one (ADR 0060)
-        String alias = "it-ai-" + suffix;
-        when(llmIntegrationService.phishingVerdict(url)).thenReturn(java.util.Optional.of(true));
+    void aLinkListedAfterItWasMade_worksUntilTheVerdict_thenIsBlocked_evenWhereItWasCached() throws Exception {
+        String url = "https://paypa1-login.example.com/login/" + suffix;
+        String alias = "it-listed-" + suffix;
 
-        // Created at once, before the AI has answered; it redirects, and the redirect is cached as ACTIVE
+        // Created at once (not listed yet); it redirects, and the redirect is cached as ACTIVE
         shorten(url, alias, null).andExpect(status().isOk());
         http.perform(get("/" + alias)).andExpect(status().isFound()).andExpect(header().string("Location", url));
         assertThat(redis.<String, String>opsForHash().get("url:entity:" + alias, "status")).isEqualTo("ACTIVE");
 
-        // The worker runs the queued check: the verdict is published, and the cached ACTIVE copy is dropped
+        // Google lists it; the worker runs the queued check: the verdict is published, and the cached copy is dropped
+        when(safeBrowsing.check(url)).thenReturn(Verdict.UNSAFE);
         runScanJobs();
         assertThat(links.findByShortId(alias).orElseThrow().getStatus()).isEqualTo(LinkStatus.FLAGGED);
         assertThat(securityOf(alias)).containsEntry("security_state", "BLOCKED").containsEntry("security_version", 1L);
         assertThat(redis.hasKey("url:entity:" + alias)).isFalse();
         assertThat(jdbc.queryForObject("SELECT reason_codes::text FROM link_scan_result r JOIN urls u ON u.id = r.url_id "
-                + "WHERE u.short_id = ?", String.class, alias)).isEqualTo("[\"AI_FLAGGED\", \"AI_PHISHING\"]");
+                + "WHERE u.short_id = ?", String.class, alias)).startsWith("[\"SAFE_BROWSING_MATCH\"");
 
         // The cached ACTIVE copy is gone: visitors get the warning page, never the destination
         http.perform(get("/" + alias))
@@ -175,6 +176,22 @@ class LinkSafetyIntegrationTest extends BaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(preview).contains("Blocked link").doesNotContain("paypa1-login");
+    }
+
+    /** ADR 0061: a model's opinion alone holds a link for a person to look at; it never blocks, and visitors still pass. */
+    @Test
+    void aLinkTheAiFlags_isHeldForReview_andStillRedirects() throws Exception {
+        String url = "https://paypa1-login.example.com/login/ai-" + suffix; // "login": a shape signal, so the AI is asked
+        String alias = "it-ai-" + suffix;
+        when(llmIntegrationService.phishingVerdict(url)).thenReturn(java.util.Optional.of(true));
+        shorten(url, alias, null).andExpect(status().isOk());
+
+        runScanJobs();
+
+        assertThat(securityOf(alias)).containsEntry("security_state", "REVIEW").containsEntry("status", "ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT reason_codes::text FROM link_scan_result r JOIN urls u ON u.id = r.url_id "
+                + "WHERE u.short_id = ?", String.class, alias)).isEqualTo("[\"AI_FLAGGED\", \"AI_PHISHING\"]");
+        http.perform(get("/" + alias)).andExpect(status().isFound()).andExpect(header().string("Location", url));
     }
 
     @Test

@@ -6,7 +6,6 @@ import com.google.common.net.InternetDomainName;
 import com.shunyalink.cp.LlmIntegrationService;
 import com.shunyalink.safety.SafeBrowsingClient;
 import com.shunyalink.safety.SafeBrowsingClient.Verdict;
-import com.shunyalink.safety.SecurityState;
 import com.shunyalink.safety.job.ScanFailedException;
 import com.shunyalink.safety.job.ScanStage;
 import com.shunyalink.safety.job.ScanTrigger;
@@ -74,6 +73,10 @@ import static org.mockito.Mockito.when;
  *   <li><b>score</b>: replays the recorded answers through the real {@link LinkScanPipeline} in each variant and writes
  *       {@code results/<date>-<what ran>.md}: counts only, no URLs except our own synthetic ones.</li>
  * </ul>
+ * <p>{@code -Dlinkguard.eval.provider=gemini} (or {@code groq}) asks only that AI, and {@code -Dlinkguard.eval.label=…}
+ * names a set of answers (a new prompt, say). Either keeps the answers apart, in {@code data/evidence-gemini-prompt-v2.jsonl}
+ * for both; score then writes {@code results/<date>-sb-ai-gemini-prompt-v2.md}. Safe Browsing's answers are taken from
+ * {@code data/evidence.jsonl} where it has them, so two runs differ only in the AI. A results file is never overwritten.
  * No case URL is ever fetched: the pipeline gets a fetcher that finds no landing page, and the lists are only read.
  */
 class LinkGuardEvaluation {
@@ -82,6 +85,33 @@ class LinkGuardEvaluation {
     static final Path DATA = DIR.resolve("data");
     static final Path CASES = DATA.resolve("cases.jsonl");
     static final Path EVIDENCE = DATA.resolve("evidence.jsonl");
+
+    /** Blank: the production order (Gemini, then Groq) into evidence.jsonl. Otherwise one provider, in its own file. */
+    static String provider() {
+        String provider = System.getProperty("linkguard.eval.provider", "").strip();
+        if (!Set.of("", "gemini", "groq").contains(provider)) {
+            throw new IllegalArgumentException("-Dlinkguard.eval.provider is gemini or groq, not " + provider);
+        }
+        return provider;
+    }
+
+    /** A name for a set of answers, such as the prompt that produced them: lower-case letters, digits and dashes. */
+    static String label() {
+        String label = System.getProperty("linkguard.eval.label", "").strip();
+        if (!label.matches("[a-z0-9-]*")) {
+            throw new IllegalArgumentException("-Dlinkguard.eval.label is lower-case letters, digits and dashes, not " + label);
+        }
+        return label;
+    }
+
+    /** "-gemini-prompt-v2", or "" for the main run. */
+    static String answerSet() {
+        return (provider().isEmpty() ? "" : "-" + provider()) + (label().isEmpty() ? "" : "-" + label());
+    }
+
+    static Path evidenceFile() {
+        return answerSet().isEmpty() ? EVIDENCE : DATA.resolve("evidence" + answerSet() + ".jsonl");
+    }
     static final Path SYNTHETIC = DIR.resolve("cases").resolve("synthetic.jsonl");
 
     static final String PHISHING_DATABASE =
@@ -261,10 +291,12 @@ class LinkGuardEvaluation {
         Upstreams upstreams = new Upstreams(RestClient.builder(),
                 new DefaultListableBeanFactory().getBeanProvider(MeterRegistry.class));
         SafeBrowsingClient safeBrowsing = new SafeBrowsingClient(upstreams, keys.getOrDefault("SAFE_BROWSING_API_KEY", ""), metrics);
-        String gemini = keys.getOrDefault("GEMINI_API_KEY", "");
-        String groq = keys.getOrDefault("GROQ_API_KEY", "");
+        String gemini = provider().equals("groq") ? "" : keys.getOrDefault("GEMINI_API_KEY", "");
+        String groq = provider().equals("gemini") ? "" : keys.getOrDefault("GROQ_API_KEY", "");
+        // A separate answer set shares the main run's Safe Browsing answers, so only the AI differs between them
+        Map<String, Evidence> shared = answerSet().isEmpty() ? Map.of() : evidence(EVIDENCE);
         boolean aiOn = !gemini.isBlank() || !groq.isBlank();
-        if (!safeBrowsing.isEnabled() && !aiOn) {
+        if (!safeBrowsing.isEnabled() && !aiOn && shared.isEmpty()) {
             throw new IllegalStateException("No keys found: put them in eval/linkguard/keys.env (see the README)."
                     + " The score step works without them.");
         }
@@ -280,7 +312,7 @@ class LinkGuardEvaluation {
         ((ch.qos.logback.classic.Logger) LoggerFactory.getLogger(LlmIntegrationService.class)).addAppender(aiLog);
         List<String> unanswered = new ArrayList<>(); // consecutive cases the AI didn't answer, not yet written
 
-        Map<String, Evidence> done = evidence();
+        Map<String, Evidence> done = evidence(evidenceFile());
         List<Case> cases = cases();
         int asked = 0;
         int i = 0;
@@ -294,12 +326,14 @@ class LinkGuardEvaluation {
                 continue;
             }
             long start = System.nanoTime();
-            Verdict verdict = safeBrowsing.check(c.url());
+            Evidence recorded = shared.get(c.id());
+            boolean reuse = recorded != null && Set.of("CLEAR", "UNSAFE").contains(recorded.safeBrowsing());
+            Verdict verdict = reuse ? Verdict.valueOf(recorded.safeBrowsing()) : safeBrowsing.check(c.url());
             for (int attempt = 1; verdict == Verdict.UNAVAILABLE && attempt < 3; attempt++) {
                 Thread.sleep(2000L * attempt); // the job queue retries the same way, more slowly
                 verdict = safeBrowsing.check(c.url());
             }
-            long safeBrowsingMs = millisSince(start);
+            long safeBrowsingMs = reuse ? recorded.safeBrowsingMs() : millisSince(start);
             String opinion = "NOT_RUN";
             String provider = "";
             long aiMs = 0;
@@ -328,7 +362,7 @@ class LinkGuardEvaluation {
             unanswered.add(JSON.writeValueAsString(line) + "\n");
             if (!opinion.equals("UNAVAILABLE")) {
                 for (String pending : unanswered) {
-                    Files.writeString(EVIDENCE, pending, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                    Files.writeString(evidenceFile(), pending, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
                 }
                 unanswered.clear();
             } else if (unanswered.size() >= QUOTA_WALL) {
@@ -342,7 +376,7 @@ class LinkGuardEvaluation {
             }
         }
         for (String pending : unanswered) { // fewer than ten at the end: real unavailability
-            Files.writeString(EVIDENCE, pending, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            Files.writeString(evidenceFile(), pending, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         }
         System.out.printf("Collected; %s%n", metrics.getMeters().stream().filter(m -> m instanceof Counter)
                 .map(m -> m.getId().getName() + " " + m.getId().getTag("outcome") + "=" + (long) ((Counter) m).count())
@@ -388,7 +422,7 @@ class LinkGuardEvaluation {
 
     void score() throws Exception {
         List<Case> cases = cases();
-        Map<String, Evidence> recorded = evidence();
+        Map<String, Evidence> recorded = evidence(evidenceFile());
         Set<String> popular = popularSites();
         boolean safeBrowsingRan = recorded.values().stream().anyMatch(e -> !e.safeBrowsing().equals("DISABLED"));
         boolean aiRan = recorded.values().stream().anyMatch(e -> Set.of("FLAGGED", "CLEAR", "UNAVAILABLE").contains(e.ai()));
@@ -425,7 +459,7 @@ class LinkGuardEvaluation {
         SafeUrlFetcher noFetching = mock(SafeUrlFetcher.class); // finds no landing page: nothing is ever fetched
 
         LinkScanPipeline warmUp = new LinkScanPipeline(safeBrowsing, new UrlShapeSignals(), ai,
-                new PolicyV1(SecurityState.REVIEW), noFetching, AiMode.OFF);
+                new PolicyV1(), noFetching, AiMode.OFF);
         for (Case c : cases) { // so the timings below are steady-state, not class loading and the JIT
             try {
                 warmUp.scan(new ScanStage.Target(0, c.url(), 1, ScanTrigger.CREATED));
@@ -436,7 +470,7 @@ class LinkGuardEvaluation {
         Map<String, List<Result>> results = new LinkedHashMap<>();
         for (Variant v : variants) {
             LinkScanPipeline pipeline = new LinkScanPipeline(safeBrowsing, new UrlShapeSignals(), ai,
-                    new PolicyV1(SecurityState.REVIEW), noFetching, v.mode());
+                    new PolicyV1(), noFetching, v.mode());
             List<Result> list = new ArrayList<>();
             for (Case c : cases) {
                 Evidence e = byUrl.get(c.url());
@@ -492,7 +526,12 @@ class LinkGuardEvaluation {
             }
         }
         Files.createDirectories(DIR.resolve("results"));
-        String name = LocalDate.now(ZoneOffset.UTC) + "-" + (safeBrowsingRan ? "sb" : "no-sb") + "-" + (aiRan ? "ai" : "no-ai") + ".md";
+        String stem = LocalDate.now(ZoneOffset.UTC) + "-" + (safeBrowsingRan ? "sb" : "no-sb") + "-" + (aiRan ? "ai" : "no-ai")
+                + answerSet();
+        String name = stem + ".md";
+        for (int n = 2; Files.exists(DIR.resolve("results").resolve(name)); n++) {
+            name = stem + "-" + n + ".md"; // a committed result is never overwritten by a later score
+        }
         Files.writeString(DIR.resolve("results").resolve(name), report, StandardCharsets.UTF_8);
         System.out.println(report);
         System.out.println("Written: eval/linkguard/results/" + name);
@@ -827,10 +866,10 @@ class LinkGuardEvaluation {
         return cases;
     }
 
-    static Map<String, Evidence> evidence() throws IOException {
+    static Map<String, Evidence> evidence(Path file) throws IOException {
         Map<String, Evidence> evidence = new LinkedHashMap<>();
-        if (Files.exists(EVIDENCE)) {
-            for (String line : Files.readAllLines(EVIDENCE, StandardCharsets.UTF_8)) {
+        if (Files.exists(file)) {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
                 if (!line.isBlank()) {
                     JsonNode n = JSON.readTree(line);
                     evidence.put(n.get("id").asString(), new Evidence(n.get("id").asString(), n.get("safeBrowsing").asString(),

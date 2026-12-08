@@ -2,7 +2,6 @@ package com.shunyalink.safety.scan;
 
 import com.shunyalink.safety.SecurityState;
 import com.shunyalink.safety.scan.UrlSignal.Strength;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -17,9 +16,9 @@ import java.util.Objects;
  *
  * <ol>
  *   <li>{@code SAFE_BROWSING_MATCH} → BLOCKED. An authoritative list says so.</li>
- *   <li>{@code AI_FLAGGED} → REVIEW, or BLOCKED. A model alone should only raise REVIEW (ADR 0033); until REVIEW is
- *       enforced ({@code app.linkguard.enforcement=ENFORCE}) that would let visitors through links 3.4c blocked, so
- *       it blocks while enforcement only observes.</li>
+ *   <li>{@code AI_FLAGGED} → REVIEW, never BLOCKED. A model's opinion alone holds a link for a person to look at
+ *       (ADR 0033, ADR 0061): on real links the AI flagged ordinary sites too often to block on it, and blocking is
+ *       for an authoritative list or an operator.</li>
  *   <li>{@code STRONG_SIGNAL} → REVIEW. One strong shape signal (a brand lookalike, an IP host, …).</li>
  *   <li>{@code REPUTATION_UNAVAILABLE} → UNKNOWN. Safe Browsing couldn't be asked; we can't claim the link is fine.</li>
  *   <li>{@code WEAK_SIGNALS_COMBINED} → REVIEW. Two or more weak signals together.</li>
@@ -62,22 +61,13 @@ public class PolicyV1 {
         }
     }
 
-    private final SecurityState aiFlagOutcome;
-
-    public PolicyV1(@Value("#{'${app.linkguard.enforcement:OBSERVE}' == 'ENFORCE' ? 'REVIEW' : 'BLOCKED'}") SecurityState aiFlagOutcome) {
-        if (aiFlagOutcome != SecurityState.BLOCKED && aiFlagOutcome != SecurityState.REVIEW) {
-            throw new IllegalArgumentException("An AI flag can only block or hold for review, not " + aiFlagOutcome);
-        }
-        this.aiFlagOutcome = aiFlagOutcome;
-    }
-
     public Decision decide(Evidence evidence) {
         if (evidence.reputation() == Reputation.MATCH) {
             return new Decision(SecurityState.BLOCKED, "SAFE_BROWSING_MATCH", List.of("SAFE_BROWSING_MATCH"),
                     List.of(SAFE_BROWSING));
         }
         if (evidence.ai() == AiOpinion.FLAGGED) {
-            return new Decision(aiFlagOutcome, "AI_FLAGGED", List.of("AI_FLAGGED", "AI_PHISHING"), List.of(AI));
+            return new Decision(SecurityState.REVIEW, "AI_FLAGGED", List.of("AI_FLAGGED", "AI_PHISHING"), List.of(AI));
         }
         List<UrlSignal> strong = of(evidence, Strength.STRONG);
         if (!strong.isEmpty()) {
