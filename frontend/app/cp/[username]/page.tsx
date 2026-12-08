@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
-import { CpBand, CpLoading, CpPage } from "@/components/cp/cp-page";
+import { CpFrame, CpLoading, CpNumbers } from "@/components/cp/cp-page";
 import { Wordmark } from "@/components/brand/wordmark";
 import { serverGet, type Schema } from "@/lib/api";
 import type { Portfolio } from "@/lib/cp";
@@ -57,8 +57,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-async function Numbers({ profile, username }: { profile: Schema<"ProfileResponse">; username: string }) {
-  return <CpPage profile={profile} username={username} portfolio={await fetchPortfolio(username)} />;
+async function Numbers({ username }: { username: string }) {
+  return <CpNumbers username={username} portfolio={await fetchPortfolio(username)} />;
 }
 
 export default async function Page({ params }: Props) {
@@ -75,12 +75,13 @@ export default async function Page({ params }: Props) {
       </main>
     );
   }
-  // The band with the name shows at once; the numbers, which take a few seconds to gather, stream in after it
+  // Who it is shows at once; the numbers, which take a few seconds to gather, stream in beside it
+  const handle = profile.username ?? name;
   return (
-    <div className="min-h-dvh">
-      <Suspense fallback={<CpBand profile={profile} username={profile.username ?? name}><CpLoading /></CpBand>}>
-        <Numbers profile={profile} username={profile.username ?? name} />
+    <CpFrame profile={profile} username={handle}>
+      <Suspense fallback={<CpLoading />}>
+        <Numbers username={handle} />
       </Suspense>
-    </div>
+    </CpFrame>
   );
 }

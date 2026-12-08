@@ -103,7 +103,8 @@ function LinkButton({ link }: { link: Link }) {
   );
 }
 
-function Avatar({ picture, name }: { picture?: string; name: string }) {
+/** Their picture, or their initials on peach, ringed in their colour. The coding profile shows it too. */
+export function Avatar({ picture, name }: { picture?: string; name: string }) {
   const ring = { boxShadow: "0 0 0 4px var(--you), 0 0 0 6px var(--you-ink)" };
   if (picture) {
     // eslint-disable-next-line @next/next/no-img-element -- stored by an image service, already small

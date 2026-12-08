@@ -59,6 +59,12 @@
   --chart-3: #7c9a8b;
   --chart-4: #b9cbc1;
   --chart-5: var(--ink-soft);
+  /* The practice heatmap: one green, light to dark, for none to the busiest day */
+  --heat-0: var(--wash);
+  --heat-1: #b7dcc6;
+  --heat-2: #6fbf93;
+  --heat-3: #2e8f5e;
+  --heat-4: #0d3b2e;
 }
 
 .dark {
@@ -79,6 +85,11 @@
   --blocked-wash: #3d1a0d;
   --checking-ink: #f0b94b;
   --checking-wash: #352708;
+
+  --heat-1: #1f4d37;
+  --heat-2: #2c7a53;
+  --heat-3: #45a874;
+  --heat-4: #8fe0b4;
 }
 
 @theme inline {
