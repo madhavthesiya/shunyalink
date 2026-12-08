@@ -63,7 +63,7 @@ class BlockedPlatformPortfolioTest {
     static class LeetCodeThatHangs {
         @Bean
         LeetCodeService leetCodeService() {
-            List<Upstreams.Spec> specs = Upstreams.specs("http://unused").stream()
+            List<Upstreams.Spec> specs = Upstreams.specs().stream()
                     .map(spec -> spec.name().equals("leetcode")
                             ? new Upstreams.Spec("leetcode", LEETCODE.url(), spec.readTimeout())
                             : spec)

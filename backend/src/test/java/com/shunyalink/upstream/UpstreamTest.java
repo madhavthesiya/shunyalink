@@ -37,6 +37,47 @@ class UpstreamTest {
         return client.get().uri("/stats").retrieve().body(String.class);
     }
 
+    /**
+     * CodeChef answers an unknown handle with a redirect to its home page. Its client must see that redirect: followed,
+     * it would read the home page as a profile with nothing on it. Every other service follows redirects as before.
+     */
+    @Test
+    void aServiceSetNotToFollowRedirects_seesTheRedirect_othersFollowIt() throws Exception {
+        com.sun.net.httpserver.HttpServer server =
+                com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            boolean profile = exchange.getRequestURI().getPath().equals("/users/nobody");
+            if (profile) {
+                exchange.getResponseHeaders().add("Location", "/");
+            }
+            byte[] body = profile ? new byte[0] : "home".getBytes();
+            exchange.sendResponseHeaders(profile ? 302 : 200, profile ? -1 : body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort();
+            var upstreams = new Upstreams(List.of(new Upstreams.Spec("strict", url, Duration.ofSeconds(2), false),
+                    new Upstreams.Spec("usual", url, Duration.ofSeconds(2))), Upstreams.withTimeouts(RestClient.builder()), metrics);
+
+            var strict = upstreams.get("strict").call(c -> c.get().uri("/users/nobody").retrieve().toEntity(String.class));
+            var usual = upstreams.get("usual").call(c -> c.get().uri("/users/nobody").retrieve().toEntity(String.class));
+
+            assertThat(strict.getStatusCode().value()).isEqualTo(302);
+            assertThat(usual.getStatusCode().value()).isEqualTo(200);
+            assertThat(usual.getBody()).isEqualTo("home");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void codeChef_isTheOneServiceThatDoesNotFollowRedirects() {
+        assertThat(Upstreams.specs().stream().filter(spec -> !spec.followRedirects()).map(Upstreams.Spec::name))
+                .containsExactly("codechef");
+    }
+
     @Test
     void aServiceThatNeverAnswers_failsAtItsReadTimeout() throws Exception {
         try (HangingServer hanging = new HangingServer()) {

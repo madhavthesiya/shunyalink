@@ -42,6 +42,10 @@ public class RedisConfig {
             .cacheDefaults(config)
             // AI roasts are paid LLM calls; one per user per day is plenty
             .withCacheConfiguration("roasts", config.entryTtl(java.time.Duration.ofHours(24)))
+            // CodeChef ratings change after a contest, a few times a week at most. Fewer requests also make a block less
+            // likely; the last stats read stand in while CodeChef refuses (ADR 0057).
+            .withCacheConfiguration("codechef-stats", config.entryTtl(java.time.Duration.ofHours(6)))
+            .withCacheConfiguration("codechef-last-known", config.entryTtl(java.time.Duration.ofDays(30)))
             .build();
     }
 }

@@ -158,4 +158,10 @@ describe("the platform table", () => {
     expect(rows({ codeforces: { rank: "candidate master" }, codechef: { starCount: 1 } }).map((r) => r.standing)).toEqual(["Candidate Master", "1 star"]);
     expect(rows({ github: { publicRepos: 3 } })).toEqual([]);
   });
+
+  it("dates CodeChef numbers the server kept from an earlier visit", () => {
+    expect(rows({ codechef: { rating: 2906, starCount: 7, asOf: "2026-12-05T10:15:00Z" } })[0].standing).toBe("7 stars, as of 5 Dec");
+    expect(rows({ codechef: { totalSolved: 40, asOf: "2026-12-05T10:15:00Z" } })[0].standing).toBe("As of 5 Dec");
+    expect(rows({ codechef: { rating: 2906, starCount: 7, asOf: "soon" } })[0].standing).toBe("7 stars");
+  });
 });

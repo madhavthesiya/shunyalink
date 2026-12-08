@@ -61,6 +61,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0054](0054-session-in-httponly-cookies.md) | The session lives in HttpOnly cookies, with a rotating refresh token and a CSRF header | Accepted |
 | [0055](0055-database-outage-liveness-and-503.md) | During a database outage, Render checks liveness, cached links stop asking, and the rest answers 503 | Accepted |
 | [0056](0056-email-through-an-http-api.md) | Email can go out through Resend's HTTP API, because Render's free plan says it blocks SMTP | Accepted |
+| [0057](0057-codechef-without-a-headless-browser.md) | CodeChef stats come from its profile page over plain HTTP, built to survive a block | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.

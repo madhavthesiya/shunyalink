@@ -1,3 +1,5 @@
+import { shortDay } from "@/lib/links";
+
 /**
  * The coding profile's numbers, as the portfolio API returns them, and what the page works out from them.
  * The API passes each platform's answer through loosely, so every field is checked before it's shown.
@@ -71,11 +73,14 @@ export function rows(portfolio: Portfolio): Row[] {
   const lcRank = num(lc?.globalRanking);
   const lcStanding = [typeof lc?.badgeName === "string" ? lc.badgeName : null, lcRank ? `rank ${grouped(lcRank)}` : null].filter(Boolean).join(", ");
   const stars = num(cc?.starCount);
+  // While CodeChef refuses us, the server sends the last numbers it read, with the time it read them
+  const asOf = typeof cc?.asOf === "string" && /^\d{4}-\d{2}-\d{2}/.test(cc.asOf) ? shortDay(cc.asOf.slice(0, 10)) : null;
+  const ccStanding = [stars ? `${stars} ${stars === 1 ? "star" : "stars"}` : null, asOf ? `as of ${asOf}` : null].filter(Boolean).join(", ");
   const acRank = typeof ac?.rank === "string" ? ac.rank.replace("Unrated/Gray", "Unrated") : null;
   const all: (Row | null)[] = [
     cf ? { key: "codeforces", platform: "Codeforces", now: num(cf.rating), best: num(cf.maxRating), standing: words(cf.rank), solved: num(cf.totalSolved) } : null,
     lc ? { key: "leetcode", platform: "LeetCode", now: num(lc.rating), best: num(lc.maxRating), standing: lcStanding || null, solved: num(lc.totalSolved) } : null,
-    cc ? { key: "codechef", platform: "CodeChef", now: num(cc.rating), best: num(cc.maxRating), standing: stars ? `${stars} ${stars === 1 ? "star" : "stars"}` : null, solved: num(cc.totalSolved) } : null,
+    cc ? { key: "codechef", platform: "CodeChef", now: num(cc.rating), best: num(cc.maxRating), standing: ccStanding ? ccStanding[0].toUpperCase() + ccStanding.slice(1) : null, solved: num(cc.totalSolved) } : null,
     ac ? { key: "atcoder", platform: "AtCoder", now: num(ac.rating), best: num(ac.maxRating), standing: acRank, solved: num(ac.totalSolved) } : null,
   ];
   return all.filter((row): row is Row => row !== null);

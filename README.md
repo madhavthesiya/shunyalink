@@ -142,7 +142,7 @@ In `.env`, set four values and leave the API keys empty:
 | `SHORTCODE_SECRET` | `openssl rand -hex 32` |
 
 ```bash
-docker compose up --build        # PostgreSQL, Redis, 3 API replicas behind nginx, the scraper, the site
+docker compose up --build        # PostgreSQL, Redis, 3 API replicas behind nginx, the site
 ```
 
 The site is on http://localhost:3000, the API on http://localhost and its docs at http://localhost/swagger-ui/index.html.
@@ -155,9 +155,9 @@ Emails go out through Resend with `RESEND_API_KEY`, or over Gmail SMTP with an a
 <br>
 
 ```bash
-cd backend && ./mvnw verify      # 697 tests; the integration tests start PostgreSQL 16 and Redis in Docker
+cd backend && ./mvnw verify      # 706 tests; the integration tests start PostgreSQL 16 and Redis in Docker
 cd frontend && npm ci
-npm run typecheck && npm run lint && npm test       # 71 unit tests
+npm run typecheck && npm run lint && npm test       # 72 unit tests
 npx playwright install chromium && npm run test:e2e # 121 browser tests, against a mock API
 ```
 
