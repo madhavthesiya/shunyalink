@@ -80,6 +80,7 @@ After a few days on Render with green deploys:
 Without `RESEND_API_KEY`, email goes out over Gmail SMTP (`MAIL_USERNAME`, `MAIL_PASSWORD`). Render's free plan blocks
 outgoing SMTP (ports 25, 465 and 587). On 8 Dec 2026 one email still got through, and an hour later, after a redeploy,
 the next one timed out, so the block depends on the machine. **Owner decision, 8 Dec 2026: switch to Resend** (ADR 0056).
+Done the same day: `madhavv.me` is verified in Resend (region Tokyo) and `RESEND_API_KEY` is set in Render.
 
 **How to tell Gmail isn't getting through** (while the key isn't set). People say the verification or password-reset email never came, or a blocked
 link's owner wasn't told. Check it yourself with **Forgot password** on the website, using your own account. About 10 s
@@ -90,16 +91,21 @@ arrives, the problem is elsewhere: a wrong `MAIL_PASSWORD` shows as `Authenticat
 It isn't a backup that takes over when Gmail fails: the server picks one at startup and logs which. So set the key only
 after Resend shows the domain as **Verified**, or every email is refused.
 
-**Switching on** (about 15 minutes, plus DNS time). The DNS for `madhavv.me` is at Namecheap: Domain List → Manage →
+**Setting it up again** (a new account or domain; about 15 minutes, plus DNS time). The DNS for `madhavv.me` is at Namecheap: Domain List → Manage →
 Advanced DNS. In the **Host** field, type only the part before `.madhavv.me`; Namecheap adds the rest.
 
 1. Make an account at resend.com.
-2. **Domains → Add domain** → `madhavv.me` (region: Tokyo, the nearest to India). Resend lists three records:
-   - TXT at `resend._domainkey` (DKIM) and TXT at `send` (SPF): add both under **Host Records → Add New Record**.
-   - MX at `send` (bounces), priority 10: Namecheap takes it only under **Mail Settings → Custom MX**. That dropdown
-     is one choice, and it is set to **Email Forwarding** now, so switching it most likely stops forwarding for
-     `@madhavv.me` addresses. First check **Domain → Redirect Email**: if a forwarder there is still needed, find
-     another way before switching.
+2. **Domains → Add domain** → `madhavv.me` (region: Tokyo, the nearest to India). On 8 Dec 2026 Resend listed four
+   records, all added under **Host Records → Add New Record**. Click each value in Resend to copy it whole: the screen
+   shortens the middle.
+   - TXT at `resend._domainkey` (DKIM);
+   - CNAME at `rsend` and CNAME at `send` (SPF and bounces), each pointing at a Resend `...mta.net` name;
+   - TXT at `_dmarc`: `v=DMARC1; p=none;` (recommended; `p=none` only asks for reports and never blocks mail).
+
+   No MX record is needed for sending, so **Mail Settings stays on Email Forwarding** and forwarding keeps working.
+   Leave Resend's **Enable receiving** off: it would need an MX record. If Resend ever asks for an MX at `send`,
+   Namecheap takes MX records only under **Mail Settings → Custom MX**, which most likely stops Email Forwarding: check
+   **Domain → Redirect Email** first.
 
    Then press **Verify**. It usually takes minutes, sometimes a few hours.
 3. **API Keys → Create** with *Sending access* only, for `madhavv.me` only. Copy it straight into Render → the service
