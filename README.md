@@ -1,487 +1,274 @@
-# ShunyaLink
-
-[![CI](https://github.com/madhavthesiya/shunyalink/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/madhavthesiya/shunyalink/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/madhavthesiya/shunyalink/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/madhavthesiya/shunyalink/actions/workflows/codeql.yml)
-
-> An all-in-one Smart URL Shortener and Digital Identity Platform featuring write-behind analytics, Geo-IP tracking, Link-in-Bio profiles, and a real-time Competitive Programming dashboard.
-> Engineered with distributed caching, horizontal scaling, and real-world security &amp; AI trade-offs.
-
-- 🔗 **Live:** https://shunyalink.madhavv.me
-- 📖 **API Docs:** https://sl.madhavv.me/swagger-ui/index.html
-- 🟢 **Health:** https://sl.madhavv.me/actuator/health
-
----
-
-## Architecture
-
-```mermaid
-graph TB
-    Client([Browser / Mobile]):::client
-
-    subgraph Edge["Edge Layer"]
-        Nginx["Nginx Load Balancer<br/>Round-Robin · X-Forwarded-For"]
-    end
-
-    subgraph Cluster["Backend Cluster (×3 Replicas)"]
-        SB1["Spring Boot :8080"]
-        SB2["Spring Boot :8080"]
-        SB3["Spring Boot :8080"]
-    end
-
-    subgraph Data["Data Layer"]
-        Redis[("Redis 7<br/>Entity Hash Cache · Counters · Rate Limits · Geo")]
-        PG[("PostgreSQL 16<br/>URLs · Users · Profiles · Migrations")]
-    end
-
-    subgraph Scraping["Scraping Layer"]
-        Scraper["Puppeteer Scraper<br/>Headless Chrome · CodeChef"]
-    end
-
-    subgraph Frontend["Frontend"]
-        Next["Next.js 15<br/>App Router · SSR"]
-    end
-
-    Client --> Nginx
-    Client --> Next
-    Nginx --> SB1 & SB2 & SB3
-    SB1 & SB2 & SB3 --> Redis
-    SB1 & SB2 & SB3 --> PG
-    SB1 & SB2 & SB3 -->|"anti-bot scrape"| Scraper
-    Next -->|REST API| Nginx
-
-    classDef client fill:#6366f1,color:#fff,stroke:none
-```
-
-### Redirect Hot-Path
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant N as Nginx
-    participant SB as Spring Boot
-    participant R as Redis
-    participant PG as PostgreSQL
-
-    U->>N: GET /abc123
-    N->>SB: Proxy (round-robin)
-    SB->>R: HGETALL url:entity:abc123
-
-    alt Cache Hit (zero DB)
-        R-->>SB: {longUrl, hasPassword, title, expiryTime}
-        SB->>R: HINCRBY click_counts abc123 1 (async)
-        SB-->>U: 302 Redirect
-    else Cache Miss
-        SB->>PG: SELECT * FROM urls
-        PG-->>SB: row
-        SB->>R: HSET url:entity:abc123 {longUrl, hasPassword, title, expiryTime}
-        SB->>R: HINCRBY click_counts abc123 1 (async)
-        SB-->>U: 302 Redirect
-    end
-
-    Note over R,PG: Scheduler syncs counters<br/>to PostgreSQL every 30s
-```
-
-> **Why Redis Hash instead of a simple string?** The redirect path needs more than just the long URL — it must check password protection, expiry time, and the page title (for social bot OG tags). Caching all redirect-critical fields as a Hash eliminates the database query entirely on cache hits. See [Performance Optimization](#performance-optimization) for the full story.
-
-### Write-Behind Analytics
-
-Clicks are **never written to the database on the redirect path.** Each redirect increments a Redis hash counter in microseconds via a bounded `ThreadPoolTaskExecutor` (10 core, 50 max threads). A background scheduler runs every 30 seconds, acquires a distributed UUID lock (ensuring only one instance syncs across the cluster), atomically renames the counter key, batch-flushes all counts to PostgreSQL, and releases the lock.
-
-**Result:** Zero DB write pressure during peak traffic.
-
----
-
-## Performance
-
-### Production (k6 → Azure, 50 concurrent users)
-
-| Metric | Before (v1) | After (v2 — Redis Hash) | Improvement |
-|--------|-------------|------------------------|-------------|
-| Total Requests | 1,437 | **4,581** | 3.2x more |
-| Avg Response | 3.12s | **893 ms** | **3.5x faster** |
-| Min Response | — | **76 ms** | — |
-| Error Rate | 0% | 0% | Perfect |
-
-> Latency includes cross-region internet round-trip (India → Azure Free Tier). The Redis Hash optimization reduced avg response by 3.5x even on a resource-constrained cloud instance.
-
-### Local Cluster (k6 → 3-node Docker, 50 concurrent users)
-
-| Metric | Before (v1) | After (v2 — Redis Hash) | Improvement |
-|--------|-------------|------------------------|-------------|
-| Throughput | 483 req/s | **566 req/s** | +17% |
-| Avg Response | 31.27 ms | **19.5 ms** | **37% faster** |
-| p95 Response | 90.47 ms | **34.9 ms** | **2.6x faster** |
-| Max Response | 653 ms | **325 ms** | 2x better |
-| Error Rate | 0% | 0% | Perfect |
-| Redis Cache Hit Rate | 99.99% | 99.99% | Near-perfect |
-
-> **v1:** Redis cached only the URL string — the database was still queried on every redirect for password/title/expiry checks.<br/>
-> **v2:** All redirect-critical fields cached as a Redis Hash — **zero database reads** on the hot path for cache hits.
-
-### Failover Test
-
-One backend node killed mid-traffic — Nginx reroutes to surviving replicas with zero downtime:
-
-![Failover Demo](docs/failover-demo.gif)
-
----
-
-## Performance Optimization
-
-### The Problem
-
-During profiling, I discovered the redirect hot path was making a **redundant database query on every single request**, even with Redis caching enabled:
-
-```java
-// Step 1: ALWAYS hit PostgreSQL for the full entity (password, title, expiry checks)
-UrlEntity entity = urlRepository.findByShortId(shortId);
-
-// Step 2: Check Redis for the URL string (but we already have entity.getLongUrl()!)
-String longUrl = urlService.getLongUrl(shortId);  // redundant
-```
-
-The Redis cache only stored the long URL string (`SET url:abc123 "https://..."`) — but the controller needed the **full entity** for password verification, social bot OG tags, and expiry checks. So PostgreSQL was hit on every redirect regardless.
-
-### The Solution
-
-**1. Redis Hash Entity Caching** — Cache all redirect-critical fields, not just the URL:
-
-```
-HSET url:entity:abc123
-  longUrl      "https://google.com"
-  hasPassword  "false"
-  title        "Google"
-  expiryTime   "2026-12-31T00:00:00"
-```
-
-On cache hit: **zero database reads.** On cache miss: query DB once, populate the Hash, all subsequent requests served from Redis.
-
-**2. Eliminated Redundant Lookup** — Removed the unnecessary `getLongUrl()` call since the entity (or cached Hash) already provides the long URL.
-
-**3. Bounded Async Thread Pool** — Replaced Spring's default `SimpleAsyncTaskExecutor` (which creates **unlimited threads**) with a bounded `ThreadPoolTaskExecutor` (10 core, 50 max, 500 queue) for analytics processing. `CallerRunsPolicy` ensures no analytics events are silently dropped.
-
-**4. Cache Invalidation** — The entity Hash is invalidated on password changes, title updates, and link deletion to prevent stale data.
-
-### Result
-
-| Metric | Before | After |
-|--------|--------|-------|
-| p95 Latency | 90 ms | **35 ms (2.6x faster)** |
-| Avg Latency | 31 ms | **19 ms (37% faster)** |
-| Throughput | 483 req/s | **566 req/s (+17%)** |
-
-Benchmarked with [k6](https://k6.io/) at 50 concurrent virtual users against the local 3-node Docker cluster.
-
----
-
-## Features
-
-| Category | Feature |
-|----------|---------|
-| **Core** | Base62 short codes · Custom aliases · Link expiration · Password protection · UTM builder |
-| **Analytics** | Write-behind click tracking · Time-series charts · Geo-IP distribution with self-healing · Referrer source tracking · Device & browser analytics |
-| **Identity** | JWT auth · Google OAuth 2.0 · Email verification · Password reset · Cloudinary profile pictures |
-| **Programmer Portfolio** | **Bento-Box UI** · Aggregated stats from **LeetCode, Codeforces, CodeChef, AtCoder** · GitHub Contribution Sync · Public `/portfolio/{username}` |
-| **AI Insights** | **AI Profile Roast** (Gemini/Groq) · **Auto-Categorization** of shortlinks · **AI Phishing Detection** |
-| **Bio-Link** | Drag-and-Drop Link Reordering · Public `/@username` profiles · Dynamic OG tags for social sharing · Theme customization · Show/hide links toggle |
-| **Data** | CSV bulk import (drag-and-drop) · CSV export · Global dashboard search (title, URL, short ID, tags) · Custom tags |
-| **Infra** | 3-node cluster · Nginx LB · Lua rate limiting · Cache warmup (top 1000) · **Branded QR Generation** (with logo overlay) · **Puppeteer Scraper** (headless Chrome for anti-bot bypass) · Actuator lockdown |
-| **Security** | AES-256-GCM link passwords with owner reveal · Owner-only analytics · Spoof-resistant rate limiting · SSRF-guarded link previews · Session revocation · AI-driven URL safety verification |
-
----
-
-## Why These Choices
-
-**Base62 on sequential IDs** — Random UUIDs fragment B-tree indexes on every insert. Sequential IDs give ordered inserts; Base62 gives compact, URL-safe codes.
-
-**Lua script for rate limiting** — Two separate Redis commands (`INCR` + `EXPIRE`) have a race window. If the app crashes between them, the key lives forever, permanently blocking that IP. A Lua script executes both atomically on the server.
-
-**Write-Behind over Write-Through** — Writing to PostgreSQL on every click would bottleneck the hot redirect path. Buffering in Redis and batch-flushing every 30s decouples read latency from write durability.
-
-**Flyway over `ddl-auto=update`** — Hibernate's auto-update silently modifies production schemas. Flyway gives versioned, auditable migrations (13 migrations across users, auth, profiles, analytics, ordering, tags, and cloud storage).
-
-**Partial unique index** — Idempotency for permanent URLs is enforced at the database level. Same URL → same short ID. No application-level dedup logic needed.
-
-**Geo-IP Self-Healing** — If the external lookup returns "Unknown" and later resolves, the system retroactively shifts one count from "Unknown" to the real country.
-
-**Encrypted, not hashed, link passwords** — A link password is a shared access code, not an account credential: the owner gives the same code to many people and must be able to look it up again, because resetting it would lock out everyone who already has it. So link passwords are *encrypted* (account passwords stay BCrypt-hashed). AES-256-GCM uses a random IV per value, so identical codes look different in the database, and an authentication tag, so tampering is detected; the link's short ID is bound in as associated data, so a ciphertext copied onto another link will not decrypt. Values carry a `v1:` version prefix for future key rotation. The trade-off is that someone holding both the database *and* the key could read the codes, so the UI generates random codes and warns against reusing personal passwords. The previous AES/ECB format is converted to GCM by an idempotent backfill at startup.
-
-**Synchronous AI Phishing Detection** — Scammers abuse URL shorteners to hide malware links. By passing the long URL through a Gemini LLM prompt synchronously during the `/shorten` request, we intercept and block typosquatting and scam links before they are even created. We implemented a **Resilient Fallback Pattern**: if Gemini rate-limits or fails, the request automatically falls back to Groq (Llama 3), and if both fail, the system fails-open to prevent breaking the core shortening functionality.
-
----
-
-## Security Model
-
-Every item below has a regression test that reproduces the attack.
-
-| Threat | Mitigation |
-|--------|------------|
-| Reading someone else's link (stats, destination, password) | Stats are owner-only and looked up by `(shortId, owner)`; other users' links return 404, same as missing ones. Custom aliases are reusable only by their creator. Responses never contain link passwords. |
-| Bypassing a password-protected link | The password check runs before the social-preview path, so a spoofed bot `User-Agent` gets a generic preview, never the destination. |
-| Brute-forcing link passwords | 5 attempts/min per client and 100/hour per link, checked before any comparison (constant-time); expired links return 410. |
-| Link passwords exposed by a database leak | AES-256-GCM with a separate key, per-value random IV and the short ID as associated data. Reveal is owner-only, rate-limited (20/hour) and logged. |
-| Rate-limit evasion via `X-Forwarded-For` | The client is the right-most *public* address our edge appended; client-supplied entries are ignored, ports stripped, IPv6 normalized. |
-| SSRF through link previews | The title fetcher allows only http(s) on 80/443, rejects hosts that resolve to any internal address, and re-validates every redirect hop. |
-| Account takeover via Google sign-in | Unverified Google emails are rejected; when Google proves ownership of an unverified account, its unproven password is deleted and earlier sessions are revoked. |
-| Stale sessions after a password reset | Per-user "issued-before" revocation in Redis; reset also invalidates every outstanding reset link. |
-| Account enumeration and email bombing | Identical responses for existing/unknown emails, constant-work login, per-IP and per-address limits on email-sending endpoints. |
-| Abuse of paid or heavy endpoints | AI roasts rate-limited and cached per user for 24h; the scraper requires a shared secret, validates handles and caps concurrent browser tabs. |
-| Leaking internals | Unexpected errors return a generic message (details are logged); public health shows component status only. |
-
-Known limitations: DNS rebinding between the SSRF check and the connection is not covered, and per-IP limits are weaker for IPv6 clients who control a whole /64.
-
-The reasoning behind these choices, including the alternatives that were rejected, is recorded as [Architecture Decision Records](docs/adr/README.md).
-
-## Reliability & Observability
-
-*   **Health Monitoring**: Integrated **Spring Boot Actuator** to provide real-time status of the JVM, Hibernate connection pool, and Redis connectivity.
-*   **Live Frontend Heartbeat**: Implemented a dashboard-level monitoring component that polls the backend health status every 30 seconds, providing real-time "System Operational" feedback to the user.
-*   **Production Readiness**: Configured custom health indicators to ensure the application only accepts traffic when all downstream services (Redis/PostgreSQL) are fully operational.
-*   **Graceful Shutdown**: The platform is tuned to ensure all pending **Redis-to-PostgreSQL analytics syncs** are completed atomically before the container process exits during a deployment or scale-down event.
-
----
-
-## CI/CD
-
-Branch protection requires these checks before merging a pull request into `main`:
-
-| Check | What it proves |
-|---|---|
-| **Backend · tests & coverage** | 230+ tests. Integration tests run the real app against PostgreSQL and Redis in Testcontainers; coverage may not fall below per-package floors |
-| **Frontend · types, lint & build** | `tsc`, ESLint and a production build. New lint violations fail; the pre-existing ones are baselined and can only shrink |
-| **Workflows · actionlint** | Workflow expressions are valid and every shell step passes shellcheck |
-| **Dependencies · review** | The PR adds no runtime dependency with a known high or critical advisory |
-| **Backend · image scan** | For PRs that change what the backend image is built from: the image is built and scanned with the deploy's Trivy gate, after a positive control proves the gate rejects a known-vulnerable image |
-| **CodeQL** | Static security analysis of the Java, TypeScript and workflow code |
-
-Changes to the backend or its pipeline on `main` trigger a backend deploy (Vercel deploys the frontend). While the repository variable `PRODUCTION_PAUSED` is `true`, that deploy is skipped and the run says so. Vercel deploys the frontend to production on every merge to `main` (paused from 2 to 7 Dec 2026 while the backend was off; ADR 0006), and every pull request gets a preview deploy. The deploy checks the new build and, when a previous commit-tagged image is available, attempts to restore it on failure:
-
-```mermaid
-flowchart LR
-    T[Backend tests pass] --> B[Build image<br/>tagged with commit SHA]
-    B --> S{Trivy scan:<br/>fixable CRITICAL?}
-    S -- yes, outside reviewed exceptions --> X[Stop: nothing deployed]
-    S -- no --> D[Deploy to App Service]
-    D --> V{Smoke test:<br/>new commit serving?<br/>health UP?<br/>real link 302?}
-    V -- yes --> OK[Done]
-    V -- no --> R[Redeploy previous image<br/>and smoke-test it]
-```
-
-Manual rollback, without a rebuild: **Actions → Deploy backend → Run workflow**, select `main`, and set `image_tag` to a full commit SHA from its history with an existing image. To see which commit is live: `curl https://sl.madhavv.me/actuator/info`.
-
-Supply chain: third-party actions are pinned to commit SHAs, dependency updates are reviewed manually, and GitHub secret scanning with push protection is enabled. The reasoning is in [ADR 0006](docs/adr/0006-gated-deploys-with-smoke-test-and-rollback.md), [0007](docs/adr/0007-supply-chain-controls-for-the-pipeline.md) and [0008](docs/adr/0008-ratchet-quality-gates.md).
-
-The [monthly maintenance checklist](docs/monthly-maintenance.md) covers dependency audits, image
-scans, expiring exceptions, pinned actions and GeoIP refreshes. Reviews are manual; no update bot
-or scheduled maintenance job is enabled.
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Backend | Java 21, Spring Boot 3.3 |
-| Frontend | Next.js 15, React 19, TypeScript |
-| Database | PostgreSQL 16 |
-| Cache | Redis 7 |
-| Migrations | Flyway 10 (13 versioned migrations) |
-| Auth | JWT + Google OAuth 2.0 |
-| AI | Gemini 2.0 Flash + Groq (Llama 3) — categorization, roasts, phishing detection |
-| Cloud Storage | Cloudinary CDN (profile pictures, auto-compression to WebP) |
-| Load Balancer | Nginx (Docker, 3 upstream replicas) |
-| Docs | SpringDoc OpenAPI (Swagger) |
-| Build | Maven · Docker Compose |
-
----
-
-## API
-
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| `POST` | `/api/v1/url/shorten` | Optional | Shorten a URL (supports custom alias, password, tags, auto-title); anonymous links are rate-limited |
-| `GET` | `/{shortId}` | — | Redirect (or OG preview for social bots) |
-| `GET` | `/api/v1/url/stats/{shortId}` | ✅ | Click analytics for a link you own (supports `?range=24h\|7d\|all`) |
-| `GET` | `/api/v1/url/my-links` | ✅ | Paginated user links (supports `?search=` full-text) |
-| `POST` | `/api/v1/url/bulk-delete` | ✅ | Bulk delete links |
-| `POST` | `/api/v1/url/bulk-import` | ✅ | CSV bulk import (drag-and-drop) |
-| `GET` | `/api/v1/url/export/csv` | ✅ | CSV export of all user links |
-| `PUT` | `/api/v1/url/reorder` | ✅ | Drag-and-drop link reordering |
-| `PUT` | `/api/v1/url/{shortId}/bio-visibility` | ✅ | Toggle show/hide on bio profile |
-| `PATCH` | `/api/v1/url/{shortId}/metadata` | ✅ | Update link title and password |
-| `PATCH` | `/api/v1/url/{shortId}/tags` | ✅ | Update link tags |
-| `POST` | `/api/v1/url/resolve/{shortId}` | — | Verify a link password (rate-limited) and resolve the long URL |
-| `GET` | `/api/v1/url/{shortId}/reveal-password` | ✅ | Owner-only: show the link's access code to share it again (rate-limited) |
-| `GET` | `/api/v1/url/qr/{shortId}` | — | QR code image (PNG) |
-| `GET` | `/api/v1/url/stats/public` | — | Public system stats (links, users, clicks) |
-| `POST` | `/api/v1/auth/register` | — | Register |
-| `POST` | `/api/v1/auth/login` | — | Login (JWT) |
-| `POST` | `/api/v1/auth/google` | — | Google OAuth |
-| `GET` | `/api/v1/profile/me` | ✅ | Get authenticated user's profile |
-| `POST` | `/api/v1/profile/settings` | ✅ | Update bio-link profile settings |
-| `POST` | `/api/v1/profile/picture` | ✅ | Upload profile picture (Cloudinary) |
-| `GET` | `/api/v1/profile/username-check` | ✅ | Check username availability |
-| `GET` | `/api/v1/profile/{username}` | — | Public bio-link page |
-| `GET` | `/api/v1/portfolio/{username}` | — | Public CP Portfolio stats |
-| `GET` | `/api/v1/portfolio/{username}/roast` | — | AI profile roast (Gemini/Groq) |
-
-Error codes: `400` invalid input · `401` not signed in / wrong link password · `403` email not verified · `404` not found · `409` alias taken · `410` expired · `429` rate limited
-
----
-
-## Project Structure
-
-```
-backend/src/main/java/com/shunyalink/
-├── analytics/
-│   ├── AnalyticsScheduler.java       # Write-behind sync with distributed lock
-│   ├── AnalyticsService.java         # Time-series + Geo-IP recording & self-healing
-│   ├── GlobalStatsEntity.java        # Aggregate click counters
-│   └── GlobalStatsRepository.java
-├── auth/
-│   ├── AuthController.java           # Register, Login, Google OAuth, Email verification
-│   ├── AuthService.java              # Core auth logic + password reset
-│   ├── CloudinaryService.java        # Profile picture upload + auto-compression
-│   ├── EmailService.java             # Transactional emails (verification, reset)
-│   ├── ProfileController.java        # Bio-link CRUD + profile picture upload
-│   └── UserEntity.java               # JPA user model
-├── cache/
-│   └── CacheWarmup.java              # Top 1000 URLs preloaded on startup (String + Hash)
-├── config/
-│   ├── AppConfig.java                # RestTemplate + async config
-│   ├── AsyncConfig.java              # Bounded thread pool for analytics (10 core, 50 max)
-│   ├── RedisConfig.java              # RedisTemplate serialization
-│   └── OpenApiConfig.java            # Swagger UI config
-├── cp/
-│   ├── CpController.java             # Multi-platform stats aggregator + roast endpoint
-│   ├── LeetCodeService.java          # LeetCode GraphQL integration
-│   ├── CodeforcesService.java        # Codeforces API integration
-│   ├── GithubService.java            # GitHub API integration
-│   ├── CodeChefService.java          # Delegates to Puppeteer scraper microservice
-│   ├── AtCoderService.java           # AtCoder API + Kenkoooo integration
-│   └── LlmIntegrationService.java    # Hybrid Groq/Gemini AI for roasts & categorization
-├── exception/
-│   └── GlobalExceptionHandler.java   # Centralized error handling (400/403/404/409/410/429)
-├── rate/
-│   └── RateLimiterService.java       # Atomic Lua rate limiting (fail-open)
-├── scheduler/
-│   └── ExpiredLinkCleanupScheduler.java  # Hourly expired link purge
-├── security/
-│   ├── SecurityConfig.java           # Spring Security filter chain
-│   ├── JwtService.java               # JWT creation + validation
-│   ├── JwtBlacklistService.java      # Token revocation via Redis
-│   └── JwtAuthenticationFilter.java  # Per-request JWT filter
-├── url/
-│   ├── DbUrlService.java             # Core business logic + AI categorization
-│   ├── Base62IdEncoder.java          # Sequential ID → Base62
-│   ├── RedirectController.java       # /{shortId} redirect + Redis Hash cache + OG tags
-│   ├── UrlController.java            # REST API endpoints (25+ routes)
-│   ├── CsvImportService.java         # Bulk CSV import with validation
-│   ├── CsvExportService.java         # CSV data export
-│   ├── MetadataService.java          # Thread-safe URL title scraping
-│   ├── QrController.java             # QR code generation
-│   └── ReorderRequest.java           # DTO for drag-and-drop ordering
-└── util/
-    └── InternalAddresses.java        # Shared internal/private IP classification (rate limits + SSRF guard)
-
-frontend/
-├── app/
-│   ├── layout.tsx                    # Root layout + SEO/OG metadata
-│   ├── page.tsx                      # Landing page
-│   ├── login/ & register/            # Auth pages
-│   ├── forgot-password/ & reset-password/ # Password recovery
-│   ├── dashboard/                    # Link management + insights + settings
-│   ├── [username]/                   # Public bio-link profiles (server-side OG tags)
-│   ├── cp/[username]/                # CP portfolio page (server-side OG tags)
-│   └── p/                            # Password challenge page
-└── components/
-    ├── header.tsx & footer.tsx        # Site chrome
-    ├── shortener-form.tsx             # URL shortening form + UTM builder
-    ├── user-profile-settings.tsx      # Bio-link editor + live preview + avatar upload
-    ├── profile-card.tsx               # Public bio-link card (Normal + Programmer modes)
-    ├── dashboard/                     # Dashboard panels (links, analytics, import modal, system status)
-    ├── cp/                            # CP widgets (LeetCode, Codeforces, CodeChef, AtCoder, GitHub, Roast)
-    └── home/                          # Homepage sections (hero, features, bio showcase, stats)
-
-nginx/
-└── nginx.conf                         # Load balancer for 3 backend replicas
-
-scraper/
-├── index.js                           # Express + Puppeteer headless Chrome scraper
-├── package.json                       # Dependencies: express, puppeteer
-└── Dockerfile                         # Node 20 + system Chromium
-
-docker-compose.yml                     # Full stack: PG + Redis + 3×Backend + Scraper + Nginx + Frontend (11 containers)
-```
-
----
-
-## Production Deployment
-
-| Component | Provider | Details |
-|-----------|----------|---------|
-| **Frontend** | Vercel | Next.js 16 SSR · Custom domain `shunyalink.madhavv.me` |
-| **Backend** | Azure App Service | Spring Boot 3 · Java 21 · Custom domain `sl.madhavv.me` |
-| **Database** | Supabase | PostgreSQL 17 · Connection pooling via Supavisor |
-| **Cache** | Upstash | Serverless Redis · TLS · Write-behind analytics pipeline |
-| **Scraper** | DigitalOcean App Platform | Puppeteer + Headless Chromium · Dockerized |
-
----
-
-## Running Locally
-
-**Prerequisites:** Docker & Docker Compose
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img alt="ShunyaLink" src="docs/assets/logo-light.svg" height="56">
+  </picture>
+</p>
+
+<p align="center">
+  <strong>Short links that are still checked after you share them.</strong><br>
+  A link shortener with bio pages and coding profiles, built around LinkGuard: every link is checked<br>
+  before it works and again every 6 hours, and every number here links to how it was measured.
+</p>
+
+<p align="center">
+  <a href="https://github.com/madhavthesiya/shunyalink/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/madhavthesiya/shunyalink/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/madhavthesiya/shunyalink/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/madhavthesiya/shunyalink/actions/workflows/codeql.yml/badge.svg"></a>
+  <a href="https://shunyalink.madhavv.me"><img alt="Live: shunyalink.madhavv.me" src="https://img.shields.io/badge/live-shunyalink.madhavv.me-0d3b2e"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#results">Results</a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#whats-guaranteed">Guarantees</a> &nbsp;·&nbsp;
+  <a href="#documentation">Documentation</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.svg">
+    <img alt="1,686 redirects per second with a warm cache, p95 53.7 ms, on 3 replicas on one laptop. ±1%: what LinkGuard changed in warm redirects, measured with both builds run in both orders. 0 serious accessibility issues on 20 pages, checked in every CI run. 55 KB of the coding-profile page's own JavaScript, against 495 KB when it drew charts with a library." src="docs/assets/stats-light.svg" width="100%">
+  </picture>
+</p>
+
+A page that was safe when you shortened it can change hands, be broken into, or start sending visitors somewhere else.
+ShunyaLink keeps asking. It checks every address before a link to it exists, queues a fuller check that survives restarts,
+re-checks every link every 6 hours along with the page it lands on, and makes one decision for every way a visitor can reach
+a destination. Around that: bio pages, a coding-profile page for competitive programmers, click insights, QR codes,
+password-protected and expiring links.
+
+> [!IMPORTANT]
+> **It runs on free plans, and LinkGuard is in observe mode.** The API sleeps after 15 minutes without traffic and takes
+> about 3.5 minutes to start ([measured](docs/adr/0045-render-free-with-ghcr.md)), so the first click after a quiet spell
+> is slow. Blocked links stop visitors today; links still being checked, or that couldn't be checked, are counted rather than
+> stopped until enforcement is switched on ([ADR 0038](docs/adr/0038-one-visitor-gate-and-a-cache-that-is-rechecked.md)).
+
+## Inside
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <b>A job queue in PostgreSQL, not in memory</b><br>
+      Scans are rows, claimed with <code>FOR UPDATE SKIP LOCKED</code> and leased. Between claim and publish no transaction or connection is held, because the pool has two. A lease token, the destination's version and a lock on the link fence every publish: a scan can run twice, but only one result lands. <a href="docs/adr/0031-linkguard-in-the-monolith-with-a-postgres-job-queue.md">ADR 0031</a>
+    </td>
+    <td width="50%" valign="top">
+      <b>Rules decide, and say why</b><br>
+      Policy v1 is six ordered rules in a pure function. Every verdict names the rule that matched and cites its evidence. An outage never makes a link "allowed", and a scan never lifts a block; only a person does. <a href="docs/adr/0035-policy-v1-deterministic-rules-ai-advisory.md">ADR 0035</a>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <b>Checked again, where it really leads</b><br>
+      Each link has its own due time, so a server that slept catches up. Every 6 hours (±10%) it goes back to Safe Browsing in batches of 250, with the page the link lands on, found by HEAD requests (at most 6 hops in 10 s). A new landing site gets a full check. <a href="docs/adr/0042-every-link-has-a-due-time.md">ADR 0042</a>, <a href="docs/adr/0043-follow-where-a-page-sends-visitors.md">0043</a>
+    </td>
+    <td valign="top">
+      <b>One gate for every way in</b><br>
+      Redirects, cached or not, link previews for WhatsApp and Slack, the password page and bio pages all ask the same <code>VisitorGate</code>. The right password doesn't open a blocked link. In observe mode it counts what enforcement would have stopped. <a href="docs/adr/0038-one-visitor-gate-and-a-cache-that-is-rechecked.md">ADR 0038</a>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <b>A cache that can't hide a block</b><br>
+      A cached redirect is trusted for 60 s after PostgreSQL was read; then one request refreshes it while the rest keep using it. Missing links are remembered for 60 s, and entries expire at 24 h ± 30 min so they don't all go at once. Redis sits behind a circuit breaker: if it fails, redirects read PostgreSQL. <a href="backend/src/main/java/com/shunyalink/cache/RedirectCache.java">Code</a>
+    </td>
+    <td valign="top">
+      <b>Fetching people's URLs without SSRF</b><br>
+      Only http(s) on ports 80 and 443, to hosts whose every address is public, each redirect checked again. The HTTP client resolves names only through the guard, so DNS rebinding can't swap in an internal address between the check and the connection. <a href="docs/adr/0032-connect-only-to-the-address-the-guard-checked.md">ADR 0032</a>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <b>Short codes that can't be counted</b><br>
+      Automatic codes are a keyed 4-round Feistel permutation of the row id: 7 characters, never a collision, never a retry, and they reveal neither the order links were made in nor how many exist. <a href="docs/adr/0034-unguessable-short-codes-keyed-feistel.md">ADR 0034</a>
+    </td>
+    <td valign="top">
+      <b>Deploys that prove themselves</b><br>
+      CI publishes a non-root image that Trivy has scanned. The deploy waits until the API reports the new commit, checks health and a real redirect, and rolls back on its own if any of that fails. Tests run the previous release's own SQL against the new schema, so a rollback still blocks what was blocked. <a href="docs/adr/0045-render-free-with-ghcr.md">ADR 0045</a>
+    </td>
+  </tr>
+</table>
+
+> [!TIP]
+> **If you read one page:** [ADR 0031](docs/adr/0031-linkguard-in-the-monolith-with-a-postgres-job-queue.md), on why the scan queue is a PostgreSQL
+> table and how three fences keep two workers from publishing the same check twice.
+
+## What it looks like
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img alt="The home page: the headline 'Every link you share, under control', a field to paste a long link with a Shorten button, and four things every link gets: a short address, a QR code, a safety check, and an optional end date and password." src="docs/screenshots/home.jpg"></td>
+    <td width="50%" valign="top"><img alt="The dashboard: five links with when each was made, its clicks and its safety; one is marked Blocked, and a banner says four links are fine and one is blocked. Beside the list, the open link shows 'No issues, checked 3 minutes ago', its short address with a Copy button, and a chart of its clicks." src="docs/screenshots/dashboard.jpg"></td>
+  </tr>
+  <tr>
+    <td valign="top"><img alt="The page a visitor sees instead of a blocked link: 'This link is blocked', on orange, explaining that the destination was flagged and isn't shown so nobody opens it by accident." src="docs/screenshots/blocked.jpg"></td>
+    <td valign="top" align="center"><img alt="A bio page on a phone, in dark mode: a name, a short bio and three links, each with its site and 'Checked 3 minutes ago'; below, a note that a link that turns dangerous disappears from the page." src="docs/screenshots/bio-mobile.jpg" width="240"></td>
+  </tr>
+</table>
+
+<sub>A local copy with a seeded demo account, so the short addresses start with <code>127.0.0.1</code>.</sub>
+
+## Quick start
+
+With Docker and OpenSSL:
 
 ```bash
-# 1. Clone
-git clone https://github.com/madhavthesiya/shunyalink.git
-cd shunyalink
-
-# 2. Set environment variables
+git clone https://github.com/madhavthesiya/shunyalink.git && cd shunyalink
 cp .env.example .env
-# Edit .env — fill in ALL values (see table below)
-
-# 3. Start everything (PostgreSQL + Redis + 3×Backend + Scraper + Nginx + Frontend)
-docker-compose up --build
 ```
 
-### Required Environment Variables
+In `.env`, set four values and leave the API keys empty:
 
-| Variable | Description |
-|----------|-------------|
-| `DB_USERNAME` | PostgreSQL username |
-| `DB_PASSWORD` | PostgreSQL password |
-| `APP_BASE_URL` | Public backend URL (`http://localhost` for local) |
-| `ALLOWED_ORIGIN` | Frontend origin for CORS (`http://localhost:3000` for local) |
-| `FRONTEND_URL` | Frontend URL used in redirects and emails (defaults to `http://localhost:3000`) |
-| `JWT_SECRET` | **Required.** 256-bit secret for JWT signing (`openssl rand -base64 32`) — no default, startup fails without it |
-| `MAIL_USERNAME` | Gmail address for transactional emails |
-| `MAIL_PASSWORD` | Gmail App Password ([generate here](https://myaccount.google.com/apppasswords)) |
-| `GEMINI_API_KEY` | Google Gemini API key (AI categorization + phishing detection) |
-| `GROQ_API_KEY` | Groq API key (AI profile roasts) |
-| `SAFE_BROWSING_API_KEY` | Optional. Google Safe Browsing API key: blocks links on Google's malware and phishing lists before the AI check. Without it the check is off |
-| `CLOUDINARY_URL` | Cloudinary environment URL (profile picture uploads) |
-| `LINK_PASSWORD_KEY` | **Required.** AES-256-GCM key for link passwords: base64 of 32 random bytes (`openssl rand -base64 32`). Keep it safe: losing it makes existing link passwords unreadable |
-| `SCRAPER_API_KEY` | Shared secret between backend and scraper (`openssl rand -hex 32`). Optional locally; set it in production so only the backend can use the scraper |
-| `GOOGLE_CLIENT_ID` | Optional. Your own Google OAuth client ID (defaults to the ShunyaLink client) |
+| Setting | Value |
+|---|---|
+| `DB_PASSWORD` | anything |
+| `JWT_SECRET` | `openssl rand -hex 32` |
+| `LINK_PASSWORD_KEY` | `openssl rand -base64 32` |
+| `SHORTCODE_SECRET` | `openssl rand -hex 32` |
 
-| Service | URL |
-|---------|-----|
-| Frontend | `http://localhost:3000` |
-| Backend (via Nginx) | `http://localhost` |
-| Swagger Docs | `http://localhost/swagger-ui/index.html` |
-| System Health | `http://localhost/actuator/health` |
-| PostgreSQL | `localhost:5432` |
-| Redis | `localhost:6379` |
-| Scraper | `http://localhost:3001` |
+```bash
+docker compose up --build        # PostgreSQL, Redis, 3 API replicas behind nginx, the scraper, the site
+```
 
-Flyway runs all 13 migrations automatically on first startup.
+The site is on http://localhost:3000 and the API on http://localhost, with its OpenAPI docs at
+http://localhost/swagger-ui/index.html. Without keys, nothing calls an outside service, and each check says so:
+`SAFE_BROWSING_DISABLED`, `AI_UNAVAILABLE`.
 
----
+<details>
+<summary><b>Tests</b></summary>
+<br>
 
-<div align="center">
+```bash
+cd backend && ./mvnw verify      # 557 tests; the integration tests start PostgreSQL 16 and Redis in Docker
+cd frontend && npm ci
+npm run typecheck && npm run lint && npm test       # 64 unit tests
+npx playwright install chromium && npm run test:e2e # 108 browser tests, against a mock API
+```
 
-**Made by [Madhav Thesiya](https://www.linkedin.com/in/madhavthesiya/)** — If this was useful, drop a ⭐<br>
-**© 2026 Madhav Thesiya. All Rights Reserved.**
+CI runs all of these on every pull request, plus `actionlint`, a dependency review, CodeQL, the deploy scripts' own tests,
+and an image scan that first proves it rejects a known-vulnerable image.
 
-</div>
+</details>
+
+## Results
+
+### Redirects
+
+LinkGuard added a security state to every cached link, a freshness check on every cached entry and one decision on every
+visit. Measured against the release before it, that costs nothing measurable:
+
+| Medians of 3 runs | Before LinkGuard (`576cfcc`) | Now (`543a631`) | Change |
+|---|---:|---:|---:|
+| Warm cache, requests/s | 1,704 | 1,686 | −1.1% |
+| Warm cache, p95 | 53.1 ms | 53.7 ms | +1.1% |
+| Cold cache, requests/s | 1,346 | 1,413 | +5.0% |
+| Cold cache, p95 | 69.2 ms | 69.3 ms | +0.1% |
+
+No request failed in any of the 24 runs.
+
+**How it was measured.** k6 with 50 virtual users and no think time against 3 replicas behind nginx, with PostgreSQL and
+Redis, all in Docker on one laptop; 60 s per run. Warm: 20 links that stay cached. Cold: 2,000 links after Redis is emptied.
+Both builds ran back to back, in both orders. [Script](loadtest/baseline/run.sh) &nbsp;·&nbsp;
+[raw results](loadtest/results/matched-2026-12-08/README.md)
+
+**Where it doesn't win.** Every run of both builds has a request that took 2.3–3.3 s, not yet explained. The first round
+showed main 34% slower; it ran first, sped up from run to run, and matched when run second, so it is reported, not used.
+
+**Limits of these numbers.** One machine runs the load and the servers, so they compare builds, not capacity. The same
+build's warm median was 1,127 requests/s on 2 Dec and 1,458 and 1,704 on 8 Dec. Production is one small instance on a free
+plan, in Singapore, and slower.
+
+### The web app
+
+Measured with [`tools/ui-audit`](tools/ui-audit/capture.mjs) on 14 pages, at 360 px and 1280 px, in light and dark.
+
+| | Before the redesign | After |
+|---|---:|---:|
+| Critical and serious accessibility issues (axe) | 10 and 22 | **0 and 0** |
+| Moderate accessibility issues | 128 | **0** |
+| Pages that scroll sideways at 360 px | 2 | **0** |
+| Lighthouse accessibility, home and bio page | 95, 100 | **97, 100** |
+| JavaScript, all pages together | 1,710 KB | **1,476 KB** |
+| The coding-profile page's own JavaScript, beyond what every page loads | 495 KB | **55 KB** |
+
+Since then, every pull request runs axe on 20 pages in both themes and fails on any serious or critical issue.
+
+**Where it doesn't win.** Lighthouse mobile performance is 58 on the home page and 60 on the bio page, against a target of 90.
+Five runs of the same page here scored 49 to 78, and an almost empty page scores the same, so the machine and the framework set
+most of it. [What was tried](docs/ui/report.md#why-performance-misses-90-and-what-was-tried)
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-dark.svg">
+  <img alt="Three columns. When a link is made: Safe Browsing and URL-shape checks; a URL on Google's list is never created; otherwise the link and its first check are saved in one transaction. In the background: a scan queue in PostgreSQL (claim, work, publish, fenced by a lease token and the destination version) gathers evidence (Safe Browsing on the address and the page it lands on, shape signals, the AI's opinion), and policy v1 decides; every 6 hours the link is checked again, and a block emails its owner. When someone opens it: a Redis entry or PostgreSQL, then VisitorGate, then either a 302 to the destination or a page that says why not." src="docs/assets/flow-light.svg" width="100%">
+</picture>
+
+A link carries two things: whether it is live, and what LinkGuard last concluded about where it leads, one of six
+[security states](docs/adr/0033-security-state-separate-from-lifecycle-status.md). A link that would start blocked is never made. Any other link starts
+with what can be known in under a second (Google Safe Browsing, and signals in the address itself, such as `paypa1.com` or a
+Cyrillic `а` in a Latin name) and gets a queued check that adds the landing page and the AI's opinion.
+
+Redirects never wait for any of this. They read a Redis hash of what a redirect needs, including the security state, and the
+state is written by the check, not by the redirect. Blocked links are also stored with the older `FLAGGED` status, so the
+previous release, if it is ever rolled back to, still blocks them.
+
+Spring Boot 4.1 on Java 21 with virtual threads; Next.js 16 and React 19; PostgreSQL 16 with 25 Flyway migrations; Redis 7.
+In production: the API on Render's free plan from an image on GHCR, the site on Vercel, the database on Supabase.
+
+[Threat model](docs/linkguard/threat-model.md) &nbsp;·&nbsp; [All 52 decisions](docs/adr/README.md)
+
+## What's guaranteed
+
+| When | What happens |
+|---|---|
+| A URL is on Google's lists | it never becomes a link |
+| Safe Browsing can't be asked | the link starts as *couldn't check*, never as allowed; its check is retried 3 times with growing waits, then again every 15 minutes |
+| A worker dies in the middle of a check | its 2-minute lease runs out and another replica takes the job; the first worker's late result is refused |
+| A link's destination changes during a check | that check's result is thrown away |
+| A check finds nothing wrong with a blocked link | the result is kept, the block stays; only an operator can lift it |
+| A link is blocked, and the message dropping its cache entry is lost | the entry is trusted for at most 60 s more, so the block applies within about a minute; it is never instant |
+| Redis is down | redirects read PostgreSQL; rate limits let requests through, and the log says when that starts and stops |
+| PostgreSQL is down | links in the cache keep redirecting with their last known answer, for up to 24 hours |
+| Someone has the right password to a blocked link | it stays blocked |
+| An AI provider is down | the verdict is made from the other evidence, and records that the AI wasn't available |
+| A link points at an internal address, on any hop | nothing is fetched from it |
+| A deploy doesn't serve the new commit, isn't healthy, or can't redirect | the previous deploy is restored |
+
+**What it doesn't do yet.**
+- The sign-in token lives in `localStorage`. Moving it to an httpOnly cookie, with CSRF protection, is planned.
+- The AI check hasn't been evaluated against labelled data. Until it is, a model's flag alone can't block a link once
+  enforcement is on; in observe mode it still blocks, as the older check did.
+- A durable click pipeline (Redis Streams, a consumer group, dead letters, HyperLogLog unique visitors) is built and tested but
+  switched off. Clicks are counted in Redis and written to PostgreSQL every 30 s.
+- No custom domains and no teams.
+
+## How it grew
+
+| When | What changed |
+|---|---|
+| Mar 2026 | First version, built in a month: shortener and accounts on Azure, and a local cluster of 3 replicas behind nginx. Caching each redirect as a Redis hash took local p95 from 90 to 35 ms ([k6, then](docs/k6-local-benchmark%20v2.png)) |
+| Apr–Jul | Bio pages, the coding-profile page, AI link titles |
+| Nov 2026 | Hardening: circuit breakers, the SSRF guard, timeouts on every call, a deploy that checks itself and rolls back, Spring Boot 4. On Nov 18 a cache warm-up at startup took production down for 22 minutes; it now runs after the app is up |
+| Dec 1–7 | LinkGuard: the scan queue, policy v1, the visitor gate, re-checks, reports and review. The API moved from Azure to Render's free plan, and two keys were lost with the deleted Azure app ([what that cost](docs/adr/0051-lost-keys-start-fresh.md)) |
+| Dec 3–8 | A new design, an accessibility pass, the dashboard and the coding profile rebuilt |
+
+## Documentation
+
+| Page | Read it for |
+|---|---|
+| [Decisions](docs/adr/README.md) | 52 records: what was chosen, what else was considered, and why |
+| [Threat model](docs/linkguard/threat-model.md) | What LinkGuard defends against, and what it doesn't |
+| [Load tests](loadtest/README.md) | The k6 scripts and the reproducible baseline |
+| [UI report](docs/ui/report.md) | Accessibility and page weight, before and after the redesign |
+| [Design system](docs/ui/design-system.md) | The colours, type and components |
+| [Running on Render](docs/operations/render.md) | Deploying, settings, rolling back |
+| [Reviewing links](docs/operations/review.md) | The operator's queue: reports, held links, decisions |
+| [Demo](docs/demo.md) | A 90-second walk through LinkGuard |
+
+<br>
+
+<p align="center">
+  <sub>Shunya (शून्य) is Sanskrit and Hindi for zero.<br>
+  Made by <a href="https://www.linkedin.com/in/madhavthesiya/">Madhav Thesiya</a></sub>
+</p>

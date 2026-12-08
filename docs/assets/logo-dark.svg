@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" width="300" height="64" role="img" aria-label="ShunyaLink">
+  <clipPath id="t"><rect width="64" height="32"/></clipPath>
+  <clipPath id="b"><rect y="32" width="64" height="32"/></clipPath>
+  <mask id="r" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><ellipse cx="22.5" cy="32" rx="18.5" ry="26" fill="none" stroke="#000" stroke-width="13" clip-path="url(#t)"/></mask>
+  <mask id="l" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><ellipse cx="41.5" cy="32" rx="18.5" ry="26" fill="none" stroke="#000" stroke-width="13" clip-path="url(#b)"/></mask>
+  <g fill="none" stroke="#eef4f0" stroke-width="7.5"><ellipse cx="41.5" cy="32" rx="18.5" ry="26" mask="url(#r)"/><ellipse cx="22.5" cy="32" rx="18.5" ry="26" mask="url(#l)"/></g>
+  <text x="78" y="45" fill="#eef4f0" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="38" font-weight="700" letter-spacing="-0.5" textLength="216" lengthAdjust="spacingAndGlyphs">ShunyaLink</text>
+</svg>
