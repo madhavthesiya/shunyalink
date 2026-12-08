@@ -1,37 +1,31 @@
 package com.shunyalink.auth;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.MailPreparationException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.io.UnsupportedEncodingException;
 import java.util.List;
 
 /**
  * Every email ShunyaLink sends. Each is HTML in the site's colours with a plain-text copy of the same words
- * ({@link MailContent}), from "ShunyaLink" rather than a bare address.
+ * ({@link MailContent}), from "ShunyaLink" rather than a bare address. {@link MailTransport} sends them.
  */
 @Service
 public class EmailService {
 
-    private final JavaMailSender mailSender;
+    private final MailTransport transport;
     private final String baseUrl;
     private final String frontendUrl;
-    private final String mailUsername;
+    private final String from;
 
-    public EmailService(JavaMailSender mailSender,
-                        @Value("${app.base-url}") String baseUrl,
-                        @Value("${app.frontend-url}") String frontendUrl,
-                        @Value("${spring.mail.username:noreply.shunyalink@gmail.com}") String mailUsername) {
-        this.mailSender = mailSender;
+    EmailService(MailTransport transport,
+                 @Value("${app.base-url}") String baseUrl,
+                 @Value("${app.frontend-url}") String frontendUrl,
+                 @Value("${app.mail.from}") String from) {
+        this.transport = transport;
         this.baseUrl = baseUrl;
         this.frontendUrl = frontendUrl;
-        this.mailUsername = mailUsername;
+        this.from = from;
     }
 
     @Async
@@ -113,17 +107,7 @@ public class EmailService {
     // ─── sending ───
 
     private void send(String to, MailContent content) {
-        MimeMessage message = mailSender.createMimeMessage();
-        try {
-            MimeMessageHelper mail = new MimeMessageHelper(message, true, "UTF-8"); // multipart: the text and the HTML
-            mail.setFrom(mailUsername, "ShunyaLink");
-            mail.setTo(to);
-            mail.setSubject(content.subject());
-            mail.setText(content.text(), content.html());
-        } catch (MessagingException | UnsupportedEncodingException e) {
-            throw new MailPreparationException("Couldn't build the email", e);
-        }
-        mailSender.send(message);
+        transport.send(from, to, content);
     }
 
     /** "https://sl.madhavv.me" → "sl.madhavv.me": how a short address is written for people. */

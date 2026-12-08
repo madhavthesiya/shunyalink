@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
 class EmailServiceTest {
 
     private final JavaMailSender mailSender = mock(JavaMailSender.class);
-    private final EmailService emails = new EmailService(mailSender, "https://sl.example", "https://app.example",
+    private final EmailService emails = new EmailService(new SmtpMail(mailSender), "https://sl.example", "https://app.example",
             "noreply@example.com");
 
     @BeforeEach
