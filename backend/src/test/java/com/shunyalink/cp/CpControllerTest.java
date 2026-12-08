@@ -111,7 +111,7 @@ class CpControllerTest {
 
     @Test
     void aPlatformThatHangs_isCutOffAtTheTimeout_andTheRestOfThePortfolioIsReturned() throws Exception {
-        // The CodeChef scraper drives a headless browser (10-15 s); it must not hold the whole page hostage.
+        // A slow platform (CodeChef's profile page is about 300 KB) must not hold the whole page hostage.
         userWithEveryPlatform();
         when(codeChefService.getStats("cc")).thenAnswer(call -> {
             Thread.sleep(3_000);
@@ -143,7 +143,7 @@ class CpControllerTest {
 
     @Test
     void codeChefUnavailable_keepsItsPlaceholderWidget_andIsListed() throws Exception {
-        // The owner's choice: the CodeChef widget shows "N/A" rather than disappearing when the scraper is down.
+        // The owner's choice: the CodeChef widget shows "N/A" rather than disappearing when CodeChef is down.
         userWithEveryPlatform();
         when(codeChefService.getStats("cc")).thenThrow(new PlatformUnavailableException("CodeChef", null));
 

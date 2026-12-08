@@ -380,7 +380,7 @@ public class AuthService {
         if (request.getSecurityEmails() != null) {
             user.setSecurityEmails(request.getSecurityEmails());
         }
-        // Platform handles are placed into external API URLs and the scraper path
+        // Platform handles are placed into external API URLs and profile-page paths
         user.setGithubUsername(platformHandle(request.getGithubUsername(), user.getGithubUsername()));
         user.setLeetcodeUsername(platformHandle(request.getLeetcodeUsername(), user.getLeetcodeUsername()));
         user.setCodeforcesUsername(platformHandle(request.getCodeforcesUsername(), user.getCodeforcesUsername()));

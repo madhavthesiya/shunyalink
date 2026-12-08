@@ -96,7 +96,7 @@ public class CpController {
     @Operation(summary = "Get full CP portfolio stats", description = "Aggregates stats from all connected CP platforms for a user.")
     @GetMapping("/{username}")
     public ResponseEntity<Map<String, Object>> getPortfolio(@PathVariable String username, HttpServletRequest request) {
-        // Fans out to five external services (one is a headless browser) per uncached view
+        // Fans out to five external services per uncached view
         rateLimiterService.checkLimit("rate:portfolio:" + clientIpResolver.rateLimitSubject(request), 30, 60);
 
         UserEntity user = userRepository.findByUsername(username)

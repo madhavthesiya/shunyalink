@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.http.MediaType.TEXT_HTML;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -35,6 +36,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
  */
 @SpringJUnitConfig(PlatformFailuresAreNotCachedTest.Platforms.class)
 class PlatformFailuresAreNotCachedTest {
+
+    private static final String CODECHEF_PROFILE = "<div class=\"rating-number\">2100</div><h3>Total Problems Solved: 500</h3>";
 
     @Configuration
     @EnableCaching
@@ -59,8 +62,8 @@ class PlatformFailuresAreNotCachedTest {
         }
 
         @Bean
-        CodeChefService codeChefService(Upstreams upstreams) {
-            return new CodeChefService(upstreams, "key");
+        CodeChefService codeChefService(Upstreams upstreams, CacheManager caches) {
+            return new CodeChefService(upstreams, caches, "https://app.example");
         }
     }
 
@@ -76,6 +79,7 @@ class PlatformFailuresAreNotCachedTest {
     void freshCachesAndUpstream() {
         caches.getCacheNames().forEach(name -> caches.getCache(name).clear());
         upstream.reset();
+        codeChef.stopBackingOff(); // one test's refusal must not silence CodeChef for the next
     }
 
     @Test
@@ -139,13 +143,27 @@ class PlatformFailuresAreNotCachedTest {
 
     @Test
     void codeChef_aFailureIsNotCached() {
-        upstream.expect(requestTo("http://scraper:3001/codechef/cc")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
-        upstream.expect(requestTo("http://scraper:3001/codechef/cc"))
-                .andRespond(withSuccess("{\"rating\":2100,\"totalSolved\":500}", APPLICATION_JSON));
+        upstream.expect(requestTo("https://www.codechef.com/users/cc")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        upstream.expect(requestTo("https://www.codechef.com/users/cc")).andRespond(withSuccess(CODECHEF_PROFILE, TEXT_HTML));
 
         catchThrowable(() -> codeChef.getStats("cc"));
 
         assertThat(codeChef.getStats("cc")).containsEntry("rating", 2100);
+        upstream.verify();
+    }
+
+    /** Last known stats stand in while CodeChef refuses, but they are never cached as if they were fresh. */
+    @Test
+    void codeChef_lastKnownStatsAreNotCached() {
+        upstream.expect(requestTo("https://www.codechef.com/users/cc")).andRespond(withSuccess(CODECHEF_PROFILE, TEXT_HTML));
+        upstream.expect(requestTo("https://www.codechef.com/users/cc")).andRespond(withStatus(HttpStatus.FORBIDDEN));
+
+        codeChef.getStats("cc");
+        caches.getCache("codechef-stats").clear(); // six hours later
+        Map<String, Object> lastKnown = codeChef.getStats("cc");
+
+        assertThat(lastKnown).containsKey("asOf");
+        assertThat(caches.getCache("codechef-stats").get("cc")).isNull();
         upstream.verify();
     }
 
