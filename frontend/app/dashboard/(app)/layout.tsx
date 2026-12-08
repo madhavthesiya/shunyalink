@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ConfirmEmail } from "@/components/dashboard/confirm-email";
-import { AppFrame, MENU, menuItem } from "@/components/links/app-frame";
+import { AppFrame, MENU, OPERATOR_MENU, menuItem } from "@/components/links/app-frame";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
@@ -31,14 +31,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   );
 }
 
+/** What the browser tab says, so several dashboard tabs can be told apart. */
+function tabTitle(path: string): string {
+  const page = path.startsWith("/dashboard/insights") ? "Insights"
+    : [...MENU, ...OPERATOR_MENU].find(({ href }) => href === path)?.name;
+  return page ? `${page} | ShunyaLink` : "ShunyaLink";
+}
+
 function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const logOut = useLogOut();
   const { data: profile } = useProfile();
+  const menu = profile?.operator ? [...MENU, ...OPERATOR_MENU] : MENU;
+
+  useEffect(() => {
+    document.title = tabTitle(path);
+  }, [path]);
 
   return (
     <AppFrame className="min-h-dvh"
-      menu={MENU.map(({ name, href }) => <Link key={name} href={href} aria-current={path === href || (name === "Links" && path.startsWith("/dashboard/insights")) ? "page" : undefined} className={menuItem}>{name}</Link>)}
+      menu={menu.map(({ name, href }) => <Link key={name} href={href} aria-current={path === href || (name === "Links" && path.startsWith("/dashboard/insights")) ? "page" : undefined} className={menuItem}>{name}</Link>)}
       end={
         <div className="flex items-center @5xl:w-full @5xl:flex-col @5xl:items-stretch @5xl:gap-1">
           {/* Who is logged in, as every app's menu says; a phone's bar has no room, and the account page says it too */}

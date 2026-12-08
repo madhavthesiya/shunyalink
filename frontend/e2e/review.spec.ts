@@ -11,6 +11,24 @@ async function openAs(page: Page, token: string, { theme = "light", width = 1280
   await page.goto("/dashboard/review", { waitUntil: "networkidle" });
 }
 
+test("an operator's menu leads to the review queue, and nobody else's does", async ({ page }) => {
+  await openAs(page, "operator-token");
+  await page.goto("/dashboard", { waitUntil: "networkidle" });
+  const menu = page.getByRole("navigation", { name: "Dashboard" });
+  await menu.getByRole("link", { name: "Review" }).click();
+  await expect(page.getByRole("heading", { name: "Paypal login" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Review" })).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveTitle("Review | ShunyaLink");
+});
+
+test("anyone else's menu has no review queue", async ({ page }) => {
+  await openAs(page, "test-token");
+  await page.goto("/dashboard", { waitUntil: "networkidle" });
+  const menu = page.getByRole("navigation", { name: "Dashboard" });
+  await expect(menu.getByRole("link", { name: "Links" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Review" })).toHaveCount(0);
+});
+
 test("to anyone but an operator, the review page doesn't exist", async ({ page }) => {
   await openAs(page, "test-token");
   await expect(page.getByRole("heading", { name: "Nothing here" })).toBeVisible();

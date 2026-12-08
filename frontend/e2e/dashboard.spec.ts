@@ -268,3 +268,11 @@ test("this device's colours can be chosen on the account page, and stay chosen",
   await page.getByRole("button", { name: "Light", exact: true }).click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
+
+test("the logo in the menu goes to the home page, and each page names itself in the tab", async ({ page }) => {
+  await open(page, "/dashboard/bio");
+  await expect(page).toHaveTitle("Bio page | ShunyaLink");
+  await expect(page.getByRole("link", { name: /\/cp\/@demo/ })).toHaveAttribute("href", "/cp/@demo");
+  await page.getByRole("navigation", { name: "Dashboard" }).getByRole("link", { name: "ShunyaLink home" }).click();
+  await expect(page).toHaveURL("/");
+});

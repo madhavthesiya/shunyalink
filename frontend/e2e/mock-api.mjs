@@ -111,6 +111,11 @@ http.createServer((req, res) => {
     req.on("data", (body) => received.push(body.toString()));
     return req.on("end", () => res.writeHead(202).end());
   }
+  // Like the server: only an operator's own profile says so
+  if (pathname === "/api/v1/profile/me" && req.headers.authorization === "Bearer operator-token") {
+    return res.writeHead(200, { "Content-Type": "application/json" })
+      .end(JSON.stringify({ ...routes["GET /api/v1/profile/me"], operator: true }));
+  }
   if (pathname.startsWith("/api/v1/admin/review")) {
     // Like the server: to anyone but an operator, the review queue doesn't exist
     if (req.headers.authorization !== "Bearer operator-token") {

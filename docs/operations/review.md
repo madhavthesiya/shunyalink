@@ -10,7 +10,8 @@ There's no button for this on purpose. In the Supabase SQL editor, with the emai
 UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';
 ```
 
-To stop being one: the same statement with `'USER'`.
+It takes effect at once. Reload the dashboard and **Review** appears in its menu, after Account. To stop being one: the
+same statement with `'USER'`.
 
 ## The queue
 

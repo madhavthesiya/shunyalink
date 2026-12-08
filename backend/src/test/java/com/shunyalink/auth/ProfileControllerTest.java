@@ -1,5 +1,6 @@
 package com.shunyalink.auth;
 
+import com.shunyalink.safety.LinkReview;
 import com.shunyalink.security.ClientIpResolver;
 import com.shunyalink.security.CustomUserDetailsService;
 import com.shunyalink.security.JwtBlacklistService;
@@ -38,6 +39,7 @@ class ProfileControllerTest {
 
     @MockitoBean private AuthService authService;
     @MockitoBean private ProfileService profileService;
+    @MockitoBean private LinkReview review;
     @MockitoBean private JwtService jwtService;
     @MockitoBean private JwtBlacklistService jwtBlacklistService;
     @MockitoBean private CustomUserDetailsService customUserDetailsService;
@@ -53,7 +55,18 @@ class ProfileControllerTest {
 
         mockMvc.perform(get("/api/v1/profile/me").with(as(7L)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("madhav"));
+                .andExpect(jsonPath("$.username").value("madhav"))
+                .andExpect(jsonPath("$.operator").value(false));
+    }
+
+    @Test
+    void myProfile_saysWhetherIReviewLinks_soTheMenuCanShowTheQueue() throws Exception {
+        when(authService.getProfileById(7L)).thenReturn(new ProfileResponse("madhav", "Madhav", "me@example.com",
+                true, null, null, null, null, null, null, null, null, null, null));
+        when(review.isOperator(7L)).thenReturn(true);
+
+        mockMvc.perform(get("/api/v1/profile/me").with(as(7L)))
+                .andExpect(jsonPath("$.operator").value(true));
     }
 
     @Test

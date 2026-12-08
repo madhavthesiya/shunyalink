@@ -1,6 +1,7 @@
 # ADR 0050: A person decides what the checks couldn't settle, and a person's allow is remembered
 
-- **Status:** Accepted (6 Dec 2026).
+- **Status:** Accepted (6 Dec 2026). Amended 8 Dec: an operator's dashboard menu links to the queue (`/dashboard/review`), told by
+  `operator` on their own `GET /api/v1/profile/me`; nobody else's menu changes, and the API still answers them 404.
 - **Code:** `V25__link_review.sql`, `safety/LinkReview.java`, `safety/LinkReviewController.java`, `ScanJobRepository.publish`
   (`operatorAllowed`); `GET /api/v1/admin/review`, `POST /api/v1/admin/review/{shortId}`. Steps: `docs/operations/review.md`.
 - **Plan:** PR 10, part 3 of 3. It follows reports (ADR 0049) and the report page.

@@ -1,6 +1,7 @@
 package com.shunyalink.auth;
 
 import com.shunyalink.exception.BadRequestException;
+import com.shunyalink.safety.LinkReview;
 import com.shunyalink.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,16 +20,21 @@ public class ProfileController {
 
     private final AuthService authService;
     private final ProfileService profileService;
+    private final LinkReview review;
 
-    public ProfileController(AuthService authService, ProfileService profileService) {
+    public ProfileController(AuthService authService, ProfileService profileService, LinkReview review) {
         this.authService = authService;
         this.profileService = profileService;
+        this.review = review;
     }
 
-    @Operation(summary = "Get your own profile", description = "Returns full profile details for the authenticated user.")
+    @Operation(summary = "Get your own profile",
+            description = "Returns full profile details for the authenticated user, including whether they review links.")
     @GetMapping("/me")
     public ProfileResponse getMyProfile(@CurrentUser Long userId) {
-        return authService.getProfileById(userId);
+        ProfileResponse profile = authService.getProfileById(userId);
+        profile.setOperator(review.isOperator(userId)); // the same check the review endpoints make
+        return profile;
     }
 
     @Operation(summary = "Get public bio profile", description = "Returns public display details and bio-links for a specific username.")
