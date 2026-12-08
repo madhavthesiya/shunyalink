@@ -153,10 +153,10 @@ Without keys nothing calls an outside service, and each check says so: `SAFE_BRO
 <br>
 
 ```bash
-cd backend && ./mvnw verify      # 675 tests; the integration tests start PostgreSQL 16 and Redis in Docker
+cd backend && ./mvnw verify      # 692 tests; the integration tests start PostgreSQL 16 and Redis in Docker
 cd frontend && npm ci
-npm run typecheck && npm run lint && npm test       # 64 unit tests
-npx playwright install chromium && npm run test:e2e # 114 browser tests, against a mock API
+npm run typecheck && npm run lint && npm test       # 71 unit tests
+npx playwright install chromium && npm run test:e2e # 121 browser tests, against a mock API
 ```
 
 CI runs all of these on every pull request, plus `actionlint`, a dependency review, CodeQL, the deploy scripts' own tests,
