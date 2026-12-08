@@ -58,7 +58,10 @@ services:
         sync: false
       - key: SHORTCODE_SECRET
         sync: false
-      # Outside services
+      # Outside services. Email goes through Resend (ADR 0056): Render blocks SMTP, so MAIL_USERNAME and MAIL_PASSWORD
+      # (Gmail SMTP) are only a fallback while RESEND_API_KEY is unset.
+      - key: RESEND_API_KEY
+        sync: false
       - key: MAIL_USERNAME
         sync: false
       - key: MAIL_PASSWORD
@@ -72,6 +75,4 @@ services:
       - key: GITHUB_TOKEN
         sync: false
       - key: CLOUDINARY_URL
-        sync: false
-      - key: SCRAPER_API_KEY
         sync: false
