@@ -153,10 +153,10 @@ Without keys nothing calls an outside service, and each check says so: `SAFE_BRO
 <br>
 
 ```bash
-cd backend && ./mvnw verify      # 557 tests; the integration tests start PostgreSQL 16 and Redis in Docker
+cd backend && ./mvnw verify      # 675 tests; the integration tests start PostgreSQL 16 and Redis in Docker
 cd frontend && npm ci
 npm run typecheck && npm run lint && npm test       # 64 unit tests
-npx playwright install chromium && npm run test:e2e # 109 browser tests, against a mock API
+npx playwright install chromium && npm run test:e2e # 114 browser tests, against a mock API
 ```
 
 CI runs all of these on every pull request, plus `actionlint`, a dependency review, CodeQL, the deploy scripts' own tests,
@@ -250,9 +250,11 @@ but switched off. No custom domains or teams.
 |---|---|
 | [Decisions](docs/adr/README.md) | 53 records: what was chosen, what else was considered, and why |
 | [Threat model](docs/linkguard/threat-model.md) | What LinkGuard defends against, and what it doesn't |
+| [Release checks](docs/linkguard/release-checks.md) | Each release gate with the test that proves it, or the gap |
 | [Load tests](loadtest/README.md) | The k6 scripts and the reproducible baseline |
 | [UI report](docs/ui/report.md) | Accessibility and page weight, before and after the redesign |
 | [Running on Render](docs/operations/render.md) | Deploying, settings, rolling back |
+| [When LinkGuard misbehaves](docs/operations/linkguard.md) | A wrong block, checks that stop finishing, a block that doesn't apply |
 | [Demo](docs/demo.md) | A 90-second walk through LinkGuard |
 
 ## Licence
