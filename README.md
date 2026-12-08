@@ -216,7 +216,7 @@ previous release, if it is ever rolled back to, still blocks them.
 Spring Boot 4.1 on Java 21 with virtual threads; Next.js 16 and React 19; PostgreSQL 16 with 25 Flyway migrations; Redis 7.
 In production: the API on Render's free plan from an image on GHCR, the site on Vercel, the database on Supabase.
 
-[Threat model](docs/linkguard/threat-model.md) &nbsp;·&nbsp; [All 52 decisions](docs/adr/README.md)
+[Threat model](docs/linkguard/threat-model.md) &nbsp;·&nbsp; [All 53 decisions](docs/adr/README.md)
 
 ## What's guaranteed
 
@@ -257,7 +257,7 @@ In production: the API on Render's free plan from an image on GHCR, the site on 
 
 | Page | Read it for |
 |---|---|
-| [Decisions](docs/adr/README.md) | 52 records: what was chosen, what else was considered, and why |
+| [Decisions](docs/adr/README.md) | 53 records: what was chosen, what else was considered, and why |
 | [Threat model](docs/linkguard/threat-model.md) | What LinkGuard defends against, and what it doesn't |
 | [Load tests](loadtest/README.md) | The k6 scripts and the reproducible baseline |
 | [UI report](docs/ui/report.md) | Accessibility and page weight, before and after the redesign |

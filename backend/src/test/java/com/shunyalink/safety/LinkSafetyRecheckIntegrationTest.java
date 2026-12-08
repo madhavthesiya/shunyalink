@@ -9,7 +9,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
-import org.springframework.mail.SimpleMailMessage;
+import jakarta.mail.Multipart;
+import jakarta.mail.Part;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -19,6 +22,7 @@ import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -52,6 +56,7 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
     @BeforeEach
     void anOwnerWithALink() {
         clean();
+        when(mail.createMimeMessage()).thenAnswer(call -> new MimeMessage(Session.getInstance(new Properties())));
         jdbc.update("UPDATE urls SET next_scan_at = now() + interval '1 day', owner_notice_due = NULL"); // other tests' links stay out of this
         owner = jdbc.queryForObject("INSERT INTO users (email, name, email_verified) VALUES ('owner@rc.example', 'O', TRUE) RETURNING id", Long.class);
         link("rc-page", PAGE);
@@ -81,10 +86,10 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
 
         notice.tellOwners();
         notice.tellOwners();
-        ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mail, times(1)).send(sent.capture());
-        assertThat(sent.getValue().getTo()).containsExactly("owner@rc.example");
-        assertThat(sent.getValue().getText()).contains("/rc-page", "/dashboard").doesNotContain("was-fine.example");
+        assertThat(recipients(sent.getValue())).containsExactly("owner@rc.example");
+        assertThat(text(sent.getValue())).contains("/rc-page", "/dashboard").doesNotContain("was-fine.example");
     }
 
     @Test
@@ -175,16 +180,16 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
         due("rc-page");
         listed.add(PAGE);
         recheck.recheckDueLinks();
-        doThrow(new MailSendException("down")).when(mail).send(any(SimpleMailMessage.class));
+        doThrow(new MailSendException("down")).when(mail).send(any(MimeMessage.class));
         notice.tellOwners();
-        doNothing().when(mail).send(any(SimpleMailMessage.class));
+        doNothing().when(mail).send(any(MimeMessage.class));
         clearInvocations(mail);
 
         notice.tellOwners();
-        verify(mail, never()).send(any(SimpleMailMessage.class)); // not at once: 15 minutes later
+        verify(mail, never()).send(any(MimeMessage.class)); // not at once: 15 minutes later
         jdbc.update("UPDATE urls SET owner_notice_due = now() WHERE short_id = 'rc-page' AND owner_notice_due IS NOT NULL");
         notice.tellOwners();
-        verify(mail, times(1)).send(any(SimpleMailMessage.class));
+        verify(mail, times(1)).send(any(MimeMessage.class));
     }
 
     @Test
@@ -198,13 +203,13 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
 
         jdbc.update("UPDATE users SET security_emails = FALSE WHERE id = ?", owner);
         notice.tellOwners();
-        verify(mail, never()).send(any(SimpleMailMessage.class));
+        verify(mail, never()).send(any(MimeMessage.class));
 
         jdbc.update("UPDATE users SET security_emails = TRUE WHERE id = ?", owner);
         notice.tellOwners();
-        ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mail, times(1)).send(sent.capture());
-        assertThat(sent.getValue().getText()).contains("/rc-page", "/rc-two");
+        assertThat(text(sent.getValue())).contains("/rc-page", "/rc-two");
     }
 
     @Test
@@ -213,7 +218,32 @@ class LinkSafetyRecheckIntegrationTest extends BaseIntegrationTest {
         runScanJobs();
         assertThat(state("rc-page")).isEqualTo("BLOCKED");
         notice.tellOwners();
-        verify(mail, times(1)).send(any(SimpleMailMessage.class));
+        verify(mail, times(1)).send(any(MimeMessage.class));
+    }
+
+    private static List<String> recipients(MimeMessage message) {
+        try {
+            return java.util.Arrays.stream(message.getAllRecipients()).map(Object::toString).toList();
+        } catch (jakarta.mail.MessagingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Every text body of an email (its plain text and its HTML), joined. */
+    private static String text(Part part) {
+        try {
+            Object content = part.getContent();
+            if (content instanceof Multipart multipart) {
+                StringBuilder all = new StringBuilder();
+                for (int i = 0; i < multipart.getCount(); i++) {
+                    all.append(text(multipart.getBodyPart(i))).append('\n');
+                }
+                return all.toString();
+            }
+            return content instanceof String s ? s : "";
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void link(String shortId, String url) {
