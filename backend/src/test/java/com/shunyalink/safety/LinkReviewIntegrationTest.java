@@ -178,11 +178,13 @@ class LinkReviewIntegrationTest extends BaseIntegrationTest {
         as(operator, decide("it-rev-held", "ALLOW", "A real shop, not PayPal", version("it-rev-held"))).andExpect(status().isOk());
         when(llmIntegrationService.phishingVerdict(org.mockito.ArgumentMatchers.anyString())).thenReturn(java.util.Optional.of(true));
         double flaggedBefore = metrics.counter("shunyalink.links.flagged", "source", "ai").count();
+        double overruledBefore = metrics.counter("shunyalink.linkguard.scan.jobs", "outcome", "PERSON_ALLOWED").count();
 
         scans.enqueue(id("it-rev-held"), ScanTrigger.MANUAL); // the owner's "Check it now"
         runScanJobs();
 
         assertThat(metrics.counter("shunyalink.links.flagged", "source", "ai").count()).as("not counted as a block").isEqualTo(flaggedBefore);
+        assertThat(metrics.counter("shunyalink.linkguard.scan.jobs", "outcome", "PERSON_ALLOWED").count()).isEqualTo(overruledBefore + 1);
         assertThat(jdbc.queryForMap("SELECT security_state, status, owner_notice_due IS NOT NULL AS told FROM urls WHERE short_id = 'it-rev-held'"))
                 .containsEntry("security_state", "ALLOWED").containsEntry("status", "ACTIVE").containsEntry("told", false);
         assertThat(jdbc.queryForObject("SELECT r.decision FROM link_scan_result r JOIN urls u ON u.id = r.url_id"

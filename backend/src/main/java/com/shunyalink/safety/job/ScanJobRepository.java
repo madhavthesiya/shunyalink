@@ -183,7 +183,7 @@ public class ScanJobRepository {
                     """, applied.name(), applied == SecurityState.BLOCKED, applied == SecurityState.BLOCKED, allowed,
                     allowed ? seconds(allowedFor) : 0.0, job.urlId(), link.securityVersion());
             finish(job, "SUCCEEDED", null);
-            return JobOutcome.PUBLISHED;
+            return personAllowed && allowed ? JobOutcome.PERSON_ALLOWED : JobOutcome.PUBLISHED;
         });
     }
 
