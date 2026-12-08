@@ -112,6 +112,27 @@ class UrlControllerTest {
                 .andExpect(jsonPath("$.shortUrl").exists());
     }
 
+    /** The home page shows a new link's check right away, so the answer must say how it came out: never a guess. */
+    @Test
+    @WithMockUser
+    void shorten_saysHowTheLinksFirstCheckCameOut() throws Exception {
+        UrlEntity entity = new UrlEntity();
+        entity.setShortId("abc123");
+        entity.assessAtCreation(com.shunyalink.safety.SecurityState.PENDING, java.time.Duration.ofHours(6));
+        when(urlService.shortenUrl(eq("https://google.com"), isNull(), isNull(), any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(entity);
+
+        ShortenRequest request = new ShortenRequest();
+        request.setLongUrl("https://google.com");
+
+        mockMvc.perform(post("/api/v1/url/shorten")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.securityState").value("PENDING"));
+    }
+
     @Test
     @WithMockUser
     void shorten_withCustomAlias_returns200() throws Exception {

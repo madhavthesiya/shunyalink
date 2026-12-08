@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 export function SummaryBar({ summary, onlyBlocked, onToggleBlocked }: {
   summary: LinkSummary;
   onlyBlocked?: boolean;
-  /** Left out: no way to filter (the home page's example). */
+  /** Left out: no way to filter. */
   onToggleBlocked?: () => void;
 }) {
   const words = summaryInWords(summary);

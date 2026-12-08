@@ -83,7 +83,8 @@ public class UrlController {
                 entity.getTitle(),
                 entity.getPassword() != null,
                 entity.getCategory(),
-                entity.getTags()
+                entity.getTags(),
+                entity.getSecurityState()
         );
     }
 

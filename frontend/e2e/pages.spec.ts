@@ -99,24 +99,21 @@ test("a bio page leads to the coding profile, named by its platforms", async ({ 
   await expect(page).toHaveURL("/cp/@coder");
 });
 
-test("the home page's dashboard works: search, open a link, see its state in words", async ({ page }) => {
+test("the home page invents no links: before shortening, it says what you will get", async ({ page }) => {
   await open(page, "/");
-  await page.getByLabel("Search your links").fill("notes");
-  await page.getByRole("button", { name: /^DBMS notes/ }).click();
-  const panel = page.getByRole("region", { name: "DBMS notes" });
-  await expect(panel.getByText("No issues", { exact: true })).toBeVisible();
-  await panel.getByRole("button", { name: "Details" }).click();
-  await expect(panel.getByText("Needed to open it")).toBeVisible();
+  const promise = page.getByRole("region", { name: "What you get" });
+  for (const thing of ["A short address", "A QR code", "A safety check"]) await expect(promise.getByText(thing)).toBeVisible();
+  await expect(page.getByText("Free recharge offer")).toHaveCount(0); // the example dashboard is gone
 });
 
 test("on a phone, a link's whole title fits; its safety goes on the line below", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, "/");
-  const row = page.getByRole("button", { name: /^Robotics club group/ });
-  const title = row.getByText("Robotics club group", { exact: true });
+  await open(page, "/dashboard", { loggedIn: true });
+  const row = page.getByRole("button", { name: /^Old campaign/ });
+  const title = row.getByText("Old campaign", { exact: true });
   expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   const titleBox = (await title.boundingBox())!;
-  const chipBox = (await row.getByText("Being checked").boundingBox())!;
+  const chipBox = (await row.getByText("Blocked").boundingBox())!;
   expect(chipBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 1);
 });
 
@@ -136,7 +133,16 @@ test("shortening a link from the home page", async ({ page }) => {
   await page.getByLabel("Long link").fill("example.com/page");
   await page.getByRole("button", { name: "Shorten" }).click();
   expect((await sent).postDataJSON()).toEqual({ longUrl: "https://example.com/page" }); // people leave out https://
-  await expect(page.getByRole("link", { name: "sl.example/Kx9Qa2m" })).toBeVisible();
+  const made = page.getByRole("region", { name: "Your new link" });
+  await expect(made.getByText("sl.example/Kx9Qa2m", { exact: true })).toBeVisible();
+  await expect(made.getByRole("button", { name: "Copy" })).toBeFocused(); // copying is the next thing people do
+  await expect(made.getByText("No issues", { exact: true })).toBeVisible(); // how its first check came out, from the answer
+  await expect(made.getByRole("img", { name: "QR code that opens sl.example/Kx9Qa2m" })).toBeVisible();
+  const saving = page.waitForEvent("download");
+  await made.getByRole("button", { name: "Download QR" }).click();
+  expect((await saving).suggestedFilename()).toBe("qr-Kx9Qa2m.png");
+  await made.getByRole("button", { name: "Shorten another" }).click();
+  await expect(page.getByRole("region", { name: "What you get" })).toBeVisible();
 });
 
 test("a dangerous link is refused, and the page says why", async ({ page }) => {
