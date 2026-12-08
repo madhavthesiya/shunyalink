@@ -41,7 +41,7 @@ class PlatformFailuresAreNotCachedTest {
 
     @Configuration
     @EnableCaching
-    @Import({GithubService.class, LeetCodeService.class, CodeforcesService.class, AtCoderService.class})
+    @Import({LeetCodeService.class, CodeforcesService.class, AtCoderService.class})
     static class Platforms {
         @Bean
         CacheManager cacheManager() {
@@ -62,6 +62,16 @@ class PlatformFailuresAreNotCachedTest {
         }
 
         @Bean
+        GithubService github(Upstreams upstreams) {
+            return new GithubService(upstreams, "");
+        }
+
+        @Bean
+        GithubService githubWithToken(Upstreams upstreams) { // asks GraphQL for the contributions too
+            return new GithubService(upstreams, "t");
+        }
+
+        @Bean
         CodeChefService codeChefService(Upstreams upstreams, CacheManager caches) {
             return new CodeChefService(upstreams, caches, "https://app.example");
         }
@@ -70,6 +80,7 @@ class PlatformFailuresAreNotCachedTest {
     @Autowired private CacheManager caches;
     @Autowired private MockRestServiceServer upstream;
     @Autowired private GithubService github;
+    @Autowired private GithubService githubWithToken;
     @Autowired private LeetCodeService leetCode;
     @Autowired private CodeforcesService codeforces;
     @Autowired private AtCoderService atCoder;
@@ -91,6 +102,24 @@ class PlatformFailuresAreNotCachedTest {
         catchThrowable(() -> github.getStats("octo"));
 
         assertThat(github.getStats("octo")).containsEntry("publicRepos", 3);
+        upstream.verify();
+    }
+
+    @Test
+    void github_profileNumbersWithoutTheirContributions_areNotCached() {
+        // The numbers are shown, but an hour without the heatmap would be an hour of a worse page for one blip
+        upstream.expect(requestTo("https://api.github.com/users/octo"))
+                .andRespond(withSuccess("{\"public_repos\":3}", APPLICATION_JSON));
+        // GraphQL's usual failure: 200 with an errors list (a 5xx here would also count against the shared breaker)
+        upstream.expect(requestTo("https://api.github.com/graphql"))
+                .andRespond(withSuccess("{\"data\":{\"user\":null},\"errors\":[{\"type\":\"RATE_LIMITED\"}]}", APPLICATION_JSON));
+        upstream.expect(requestTo("https://api.github.com/users/octo"))
+                .andRespond(withSuccess("{\"public_repos\":3}", APPLICATION_JSON));
+        upstream.expect(requestTo("https://api.github.com/graphql")).andRespond(withSuccess(GithubServiceTest.CALENDAR, APPLICATION_JSON));
+
+        assertThat(githubWithToken.getStats("octo")).containsKey(GithubService.CONTRIBUTIONS_UNAVAILABLE);
+        assertThat(githubWithToken.getStats("octo")).containsKey("contributions");
+        assertThat(githubWithToken.getStats("octo")).containsKey("contributions"); // now cached: no third pair of calls
         upstream.verify();
     }
 

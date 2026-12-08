@@ -9,13 +9,14 @@ import { RatingChart } from "@/components/cp/rating-chart";
 import { Roast } from "@/components/cp/roast";
 import type { Schema } from "@/lib/api";
 import { inkOn } from "@/lib/colour";
-import { cfRank, nextRank, num, practice, ratingSeries, rows, strongestTopics, tiles, type Portfolio } from "@/lib/cp";
+import { cfRank, contributionParts, contributions, nextRank, num, practice, ratingSeries, rows, strongestTopics, tiles, type Portfolio } from "@/lib/cp";
 import { checkedAgo } from "@/lib/links";
 import { API_URL, SITE_URL } from "@/lib/site";
 
 type Profile = Schema<"ProfileResponse">;
 
 const grouped = (n: number) => n.toLocaleString("en-IN");
+const inDays = (n: number) => `${grouped(n)} ${n === 1 ? "day" : "days"}`;
 /** A count the platform gave, 0 included; null if it gave none. */
 const count = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null);
 const card = "rounded-2xl border border-(--line) bg-(--card) p-5";
@@ -164,6 +165,8 @@ export function CpNumbers({ username, portfolio, today = new Date() }: { usernam
   // Unlike ratings, 0 repositories and 0 followers are real answers.
   const ghRepos = count(gh?.publicRepos);
   const ghFollowers = count(gh?.followers);
+  // With its contribution calendar, GitHub gets a full-width card: a year of squares doesn't fit the side column
+  const ghYear = ghRepos !== null && ghFollowers !== null && !gh?.error ? contributions(portfolio, today) : null;
   if (table.length === 0 && !ghAsked) {
     return (
       <section className={card}>
@@ -266,7 +269,7 @@ export function CpNumbers({ username, portfolio, today = new Date() }: { usernam
           </section>
         )}
         <div className="flex flex-[1_1_16rem] flex-col gap-5">
-          {ghAsked && (
+          {ghAsked && !ghYear && (
             <section aria-labelledby="github-title" className={card}>
               <h2 id="github-title" className="text-lg font-bold">GitHub</h2>
               {gh?.error ? (
@@ -274,20 +277,45 @@ export function CpNumbers({ username, portfolio, today = new Date() }: { usernam
               ) : ghRepos === null || ghFollowers === null ? (
                 <p className="mt-2 text-(--ink-soft)">GitHub didn&apos;t answer this time.</p>
               ) : (
-                <dl className="mt-2 flex gap-8">
-                  {([["public repositories", ghRepos], ["followers", ghFollowers]] as const).map(([label, n]) => (
-                    <div key={label} className="flex flex-col">
-                      <dt className="text-sm text-(--ink-soft)">{label}</dt>
-                      <dd className="order-first text-[1.75rem] leading-tight font-extrabold tabular-nums">{grouped(n)}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <>
+                  <dl className="mt-2 flex gap-8">
+                    {([["public repositories", ghRepos], ["followers", ghFollowers]] as const).map(([label, n]) => (
+                      <div key={label} className="flex flex-col">
+                        <dt className="text-sm text-(--ink-soft)">{label}</dt>
+                        <dd className="order-first text-[1.75rem] leading-tight font-extrabold tabular-nums">{grouped(n)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {gh?.contributionsUnavailable === true && (
+                    <p className="mt-3 text-sm text-(--ink-soft)">Contributions didn&apos;t load this time.</p>
+                  )}
+                </>
               )}
             </section>
           )}
           <Roast username={username} />
         </div>
       </div>
+      {ghYear && ghRepos !== null && ghFollowers !== null && (
+        <section aria-labelledby="github-title" className={card}>
+          <h2 id="github-title" className="text-lg font-bold">GitHub</h2>
+          <dl className="mt-2 flex flex-wrap gap-x-10 gap-y-4">
+            {([
+              ["public repositories", grouped(ghRepos)],
+              ["followers", grouped(ghFollowers)],
+              ["longest streak", inDays(ghYear.longest)],
+              ["current streak", inDays(ghYear.current)],
+            ] as const).map(([label, value]) => (
+              <div key={label} className="flex flex-col">
+                <dt className="text-sm text-(--ink-soft)">{label}</dt>
+                <dd className="order-first text-[1.75rem] leading-tight font-extrabold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <Heatmap year={ghYear} unit="contribution" id="github-calendar-title" framed={false}
+            sources={contributionParts(portfolio) ?? "From GitHub's contribution calendar"} />
+        </section>
+      )}
       {silent.length > 0 && <p className="text-(--ink-soft)">{silent.join(" and ")} didn&apos;t answer this time.</p>}
     </>
   );

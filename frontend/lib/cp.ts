@@ -12,12 +12,16 @@ type Activity = Record<string, number>;
 /** Problems solved per topic, the platform's own tag names. */
 type Topics = Record<string, number>;
 type LeetCodeContest = { contestName?: string; time?: number; rating?: number };
+/** GitHub's past year, as its profile page counts it; private is what it adds from private repositories, if shown. */
+type Contributions = {
+  total?: number; commits?: number; pullRequests?: number; issues?: number; reviews?: number; private?: number; calendar?: Activity;
+};
 export type Portfolio = {
   codeforces?: Platform & { ratingHistory?: Contest[]; activity?: Activity; topics?: Topics };
   leetcode?: Platform & { ratingHistory?: LeetCodeContest[]; activity?: Activity; topics?: Topics };
   codechef?: Platform;
   atcoder?: Platform;
-  github?: Platform;
+  github?: Platform & { contributions?: Contributions };
   unavailablePlatforms?: string[];
 };
 
@@ -122,14 +126,49 @@ const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
  * Days are UTC days, as both platforms count them. Null when neither platform sent its activity.
  */
 export function practice(portfolio: Portfolio, today: Date): Practice | null {
+  const counts = tally([portfolio.codeforces?.activity, portfolio.leetcode?.activity]);
+  return counts.size === 0 ? null : pastYear(counts, today);
+}
+
+/**
+ * The past year of GitHub contributions, drawn like practice. Null when GitHub didn't send them (no token, or the call
+ * failed). A year with none is still a year: it's shown as one.
+ */
+export function contributions(portfolio: Portfolio, today: Date): Practice | null {
+  const c = portfolio.github?.contributions;
+  if (!c || typeof c !== "object" || typeof c.calendar !== "object" || c.calendar === null) return null;
+  const year = pastYear(tally([c.calendar]), today);
+  // GitHub's own total, so the number matches the one on its profile page
+  return typeof c.total === "number" && c.total >= 0 ? { ...year, total: c.total } : year;
+}
+
+/** "120 commits, 8 pull requests and 2 reviews, and 40 in private repositories": what the total is made of. */
+export function contributionParts(portfolio: Portfolio): string | null {
+  const c = portfolio.github?.contributions;
+  if (!c) return null;
+  const counted = (n: unknown, one: string, many: string) => (num(n) ? `${grouped(n as number)} ${n === 1 ? one : many}` : null);
+  const parts = [
+    counted(c.commits, "commit", "commits"),
+    counted(c.pullRequests, "pull request", "pull requests"),
+    counted(c.issues, "issue", "issues"),
+    counted(c.reviews, "review", "reviews"),
+  ].filter((part): part is string => part !== null);
+  const listed = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? null;
+  const hidden = num(c.private) ? `${grouped(c.private!)} in private repositories` : null;
+  return [listed, hidden].filter(Boolean).join(", and ") || null;
+}
+
+function tally(activities: (Activity | undefined)[]) {
   const counts = new Map<string, number>();
-  for (const activity of [portfolio.codeforces?.activity, portfolio.leetcode?.activity]) {
+  for (const activity of activities) {
     for (const [date, n] of Object.entries(activity ?? {})) {
       if (typeof n === "number" && n > 0) counts.set(date, (counts.get(date) ?? 0) + n);
     }
   }
-  if (counts.size === 0) return null;
+  return counts;
+}
 
+function pastYear(counts: Map<string, number>, today: Date): Practice {
   const end = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
   const start = end - 364 * DAY;
   const year: number[] = [];
