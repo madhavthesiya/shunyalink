@@ -26,6 +26,10 @@ generates throwaway secrets for each run. It then:
 
 No third-party API is called: the AI, Safe Browsing and scraper settings are empty.
 
+Results so far: [the baseline at `576cfcc`](results/baseline-576cfcc/README.md) (2 Dec) and
+[before and after LinkGuard](results/matched-2026-12-08/README.md) (8 Dec), which also shows why only builds run back to
+back, in both orders, can be compared.
+
 These numbers compare **builds on the same machine**. They are not a production capacity claim: one host runs every
 container and k6 too.
 

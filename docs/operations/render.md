@@ -91,6 +91,18 @@ Then redeploy both: Render picks up its settings on restart, and Vercel builds i
 **Links already shared keep the old domain.** They work only while the old domain does, so move before it expires, not after:
 an expired domain can be bought by anyone, who then receives every old link and QR code.
 
+## A blocked link for the smoke test
+
+The smoke test can also check that a blocked link stays blocked, so a build that lets blocked links through is rolled back.
+It needs a link that exists only for this:
+
+1. Logged in as the operator, shorten `https://example.com/smoke-test-blocked`.
+2. Block it in **Review** (if it isn't listed there, report it first from its short address), with the reason "Smoke test: must stay blocked".
+3. GitHub → Settings → Secrets and variables → Actions → Variables: add `SMOKE_BLOCKED_SHORT_ID` with its code (the part after
+   the `/`).
+
+Without the variable, the deploy log shows "4/4 skipped". Never allow or delete this link: the next deploy would roll back.
+
 ## Rolling back by hand
 
 - **The last two deploys:** Render's dashboard → the service → Events → Rollback.

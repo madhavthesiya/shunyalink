@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 496" width="960" height="496" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+<defs><marker id="a-a3b5ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a3b5ac"/></marker><marker id="a-ff9a73" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9a73"/></marker><marker id="a-7fd4a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7fd4a6"/></marker></defs>
+<rect width="960" height="496" fill="#0c1512" rx="12"/>
+<text x="20" y="30" font-size="15" font-weight="700" fill="#eef4f0" text-anchor="start">When a link is made</text>
+<text x="20" y="49" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">while its owner waits</text>
+<text x="340" y="30" font-size="15" font-weight="700" fill="#eef4f0" text-anchor="start">In the background</text>
+<text x="340" y="49" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">durable, on every replica</text>
+<text x="660" y="30" font-size="15" font-weight="700" fill="#eef4f0" text-anchor="start">When someone opens it</text>
+<text x="660" y="49" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">the hot path</text>
+<rect x="20" y="70" width="280" height="66" rx="10" fill="#14201b" stroke="#33473e" stroke-width="1.25"/>
+<text x="34" y="94" font-size="13" font-weight="650" fill="#eef4f0" text-anchor="start">Safe Browsing + URL shape</text>
+<text x="34" y="112" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">lookalike brands, mixed scripts, IP hosts,</text>
+<text x="34" y="130" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">credentials in the address</text>
+<line x1="160" y1="136" x2="160" y2="164" stroke="#a3b5ac" stroke-width="1.5" marker-end="url(#a-a3b5ac)"/>
+<rect x="20" y="166" width="280" height="48" rx="10" fill="#3a1a0e" stroke="#ff9a73" stroke-width="1.25"/>
+<text x="34" y="190" font-size="13" font-weight="650" fill="#ff9a73" text-anchor="start">On Google's list?</text>
+<text x="34" y="208" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">then the link is never created</text>
+<line x1="160" y1="214" x2="160" y2="242" stroke="#a3b5ac" stroke-width="1.5" marker-end="url(#a-a3b5ac)"/>
+<text x="170" y="233" font-size="12" font-weight="400" fill="#a3b5ac" text-anchor="start">not listed</text>
+<rect x="20" y="244" width="280" height="66" rx="10" fill="#14201b" stroke="#33473e" stroke-width="1.25"/>
+<text x="34" y="268" font-size="13" font-weight="650" fill="#eef4f0" text-anchor="start">Link + its first check</text>
+<text x="34" y="286" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">one transaction: a check can't be lost</text>
+<text x="34" y="304" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">to a restart</text>
+<path d="M300,277 H 320 V 121 H 336" fill="none" stroke="#a3b5ac" stroke-width="1.5" marker-end="url(#a-a3b5ac)"/>
+<rect x="340" y="70" width="280" height="102" rx="10" fill="#0d3b2e" stroke="#0d3b2e" stroke-width="1.25"/>
+<text x="354" y="94" font-size="13" font-weight="650" fill="#f3f8f4" text-anchor="start">Scan queue in PostgreSQL</text>
+<text x="354" y="112" font-size="12.5" font-weight="400" fill="#cfe0d7" text-anchor="start">claim (SKIP LOCKED) → work → publish</text>
+<text x="354" y="130" font-size="12.5" font-weight="400" fill="#cfe0d7" text-anchor="start">no transaction held while working;</text>
+<text x="354" y="148" font-size="12.5" font-weight="400" fill="#cfe0d7" text-anchor="start">lease token + destination version</text>
+<text x="354" y="166" font-size="12.5" font-weight="400" fill="#cfe0d7" text-anchor="start">fence every publish</text>
+<line x1="480" y1="172" x2="480" y2="196" stroke="#a3b5ac" stroke-width="1.5" marker-end="url(#a-a3b5ac)"/>
+<rect x="340" y="198" width="280" height="84" rx="10" fill="#14201b" stroke="#33473e" stroke-width="1.25"/>
+<text x="354" y="222" font-size="13" font-weight="650" fill="#eef4f0" text-anchor="start">Evidence</text>
+<text x="354" y="240" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">Safe Browsing on the address and the</text>
+<text x="354" y="258" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">page it lands on (HEAD, ≤ 6 hops, 10 s),</text>
+<text x="354" y="276" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">shape signals, the AI's opinion</text>
+<line x1="480" y1="282" x2="480" y2="306" stroke="#a3b5ac" stroke-width="1.5" marker-end="url(#a-a3b5ac)"/>
+<rect x="340" y="308" width="280" height="66" rx="10" fill="#14201b" stroke="#33473e" stroke-width="1.25"/>
+<text x="354" y="332" font-size="13" font-weight="650" fill="#eef4f0" text-anchor="start">Policy v1: first rule that matches</text>
+<text x="354" y="350" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">six ordered rules; every verdict names</text>
+<text x="354" y="368" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">its rule and the evidence it rests on</text>
+<rect x="340" y="394" width="280" height="84" rx="10" fill="#1b2a23" stroke="#33473e" stroke-width="1.25"/>
+<text x="354" y="418" font-size="13" font-weight="650" fill="#eef4f0" text-anchor="start">Every 6 hours, again</text>
+<text x="354" y="436" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">Safe Browsing on every due link; a new</text>
+<text x="354" y="454" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">landing site gets a full check; a block</text>
+<text x="354" y="472" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">emails the owner (at most 5 a day)</text>
+<line x1="480" y1="394" x2="480" y2="376" stroke="#a3b5ac" stroke-width="1.5" marker-end="url(#a-a3b5ac)"/>
+<rect x="660" y="70" width="280" height="66" rx="10" fill="#14201b" stroke="#33473e" stroke-width="1.25"/>
+<text x="674" y="94" font-size="13" font-weight="650" fill="#eef4f0" text-anchor="start">Redis entry, or PostgreSQL</text>
+<text x="674" y="112" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">trusted 60 s after it was read, then one</text>
+<text x="674" y="130" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">request refreshes it; Redis down = read DB</text>
+<line x1="800" y1="136" x2="800" y2="164" stroke="#a3b5ac" stroke-width="1.5" marker-end="url(#a-a3b5ac)"/>
+<rect x="660" y="166" width="280" height="66" rx="10" fill="#14201b" stroke="#33473e" stroke-width="1.25"/>
+<text x="674" y="190" font-size="13" font-weight="650" fill="#eef4f0" text-anchor="start">VisitorGate</text>
+<text x="674" y="208" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">one decision for redirects, link</text>
+<text x="674" y="226" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">previews, password and bio pages</text>
+<path d="M620,341 H 640 V 199 H 656" fill="none" stroke="#a3b5ac" stroke-width="1.5" marker-end="url(#a-a3b5ac)"/>
+<line x1="740" y1="232" x2="740" y2="262" stroke="#7fd4a6" stroke-width="1.5" marker-end="url(#a-7fd4a6)"/>
+<line x1="860" y1="232" x2="860" y2="262" stroke="#ff9a73" stroke-width="1.5" marker-end="url(#a-ff9a73)"/>
+<rect x="660" y="264" width="134" height="66" rx="10" fill="#12291d" stroke="#7fd4a6" stroke-width="1.25"/>
+<text x="674" y="288" font-size="13" font-weight="650" fill="#7fd4a6" text-anchor="start">302</text>
+<text x="674" y="306" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">to the</text>
+<text x="674" y="324" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">destination</text>
+<rect x="806" y="264" width="134" height="66" rx="10" fill="#3a1a0e" stroke="#ff9a73" stroke-width="1.25"/>
+<text x="820" y="288" font-size="13" font-weight="650" fill="#ff9a73" text-anchor="start">A page</text>
+<text x="820" y="306" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">that says why:</text>
+<text x="820" y="324" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">blocked, checking</text>
+<text x="660" y="360" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">Blocked always stops visitors.</text>
+<text x="660" y="378" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">Checking and couldn't-check stop them</text>
+<text x="660" y="396" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">only in ENFORCE mode; in OBSERVE</text>
+<text x="660" y="414" font-size="12.5" font-weight="400" fill="#a3b5ac" text-anchor="start">they are counted instead.</text>
+</svg>
