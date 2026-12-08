@@ -171,6 +171,7 @@ test("Google comes first, the forgotten password is beside the password, and the
   await expect(page).toHaveURL("/forgot-password");
 
   await open(page, "/register");
+  await expect(page.getByText("By creating an account, you agree to the terms and the privacy policy.")).toBeVisible();
   await expect(page.getByRole("link", { name: "privacy policy" })).toHaveAttribute("href", "/privacy");
   await expect(page.getByRole("link", { name: "terms" })).toHaveAttribute("href", "/terms");
 

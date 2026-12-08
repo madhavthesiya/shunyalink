@@ -32,8 +32,8 @@ export default function RegisterPage() {
         <PasswordField label="Password" name="password" autoComplete="new-password" hint="At least 8 characters" minLength={8} maxLength={72} required />
         <Button type="submit" variant="signal" size="lg" disabled={busy}>{busy ? "Creating your account…" : "Create account"}</Button>
         <p className="text-sm text-muted-foreground">
-          What we keep about you, and why: the <Link href="/privacy" className="underline underline-offset-4">privacy policy</Link> and
-          the <Link href="/terms" className="underline underline-offset-4">terms</Link>.
+          By creating an account, you agree to the <Link href="/terms" className="underline underline-offset-4">terms</Link> and
+          the <Link href="/privacy" className="underline underline-offset-4">privacy policy</Link>.
         </p>
       </form>
       <p>Already have an account? <Link href="/login" className="font-semibold underline underline-offset-4">Log in</Link></p>
