@@ -147,13 +147,15 @@ docker compose up --build        # PostgreSQL, Redis, 3 API replicas behind ngin
 
 The site is on http://localhost:3000, the API on http://localhost and its docs at http://localhost/swagger-ui/index.html.
 Without keys nothing calls an outside service, and each check says so: `SAFE_BROWSING_DISABLED`, `AI_UNAVAILABLE`.
+Emails go out through Resend with `RESEND_API_KEY`, or over Gmail SMTP with an app password in `MAIL_PASSWORD`
+([ADR 0056](docs/adr/0056-email-through-an-http-api.md)); with neither, signing up works but no email arrives.
 
 <details>
 <summary><b>Tests</b></summary>
 <br>
 
 ```bash
-cd backend && ./mvnw verify      # 692 tests; the integration tests start PostgreSQL 16 and Redis in Docker
+cd backend && ./mvnw verify      # 697 tests; the integration tests start PostgreSQL 16 and Redis in Docker
 cd frontend && npm ci
 npm run typecheck && npm run lint && npm test       # 71 unit tests
 npx playwright install chromium && npm run test:e2e # 121 browser tests, against a mock API

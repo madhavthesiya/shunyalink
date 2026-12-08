@@ -21,7 +21,7 @@ manager, not a file: the hosting platform must never be the only copy.
 | `SPRING_DATA_REDIS_URL` | Upstash console (a new free database is fine: Redis holds only the cache and recent click details) |
 | `CLOUDINARY_URL` | Cloudinary → API Keys |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `SAFE_BROWSING_API_KEY` | Google AI Studio, console.groq.com, Google Cloud → Credentials |
-| `MAIL_PASSWORD` | a new Gmail app password for `MAIL_USERNAME` |
+| `RESEND_API_KEY` | Resend → API Keys, after the domain is verified (see [Email](#email-resend) below). Render blocks SMTP, so without it no email goes out |
 | `GITHUB_TOKEN` | optional: GitHub → Settings → Developer settings → Fine-grained tokens, "Public repositories (read-only)", no other permissions. Without it, the coding profile's GitHub card often says GitHub didn't answer: anonymous calls get 60 an hour per IP address, shared with other Render tenants |
 | `APP_BASE_URL`, `ALLOWED_ORIGIN`, `FRONTEND_URL` | the short-link address, then the website's address twice |
 
@@ -73,6 +73,25 @@ After a few days on Render with green deploys:
 - delete the App Service, its plan, and the container registry;
 - remove the GitHub secrets `AZURE_CREDENTIALS`, `ACR_LOGIN_SERVER`, `ACR_USERNAME` and `ACR_PASSWORD`, which nothing uses
   any more.
+
+## Email (Resend)
+
+Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so email goes out through Resend's HTTP API (ADR 0056).
+Once:
+
+1. Make an account at resend.com.
+2. **Domains → Add domain** → `madhavv.me`. Resend lists a few DNS records: a TXT record at `resend._domainkey` (DKIM)
+   and an MX and a TXT record at `send` (for bounces and SPF). Add each at the DNS provider exactly as shown, then press
+   **Verify**. It usually takes minutes, sometimes a few hours.
+3. **API Keys → Create** with *Sending access* only, for `madhavv.me` only. Copy it straight into Render → the service
+   → Environment as `RESEND_API_KEY`, and into the password manager. Never into a chat, a file or a commit.
+4. Optional: `MAIL_FROM` sets the sender (default `no-reply@madhavv.me`). It must be on the verified domain.
+5. Save, which redeploys. The log then says "Email goes out through Resend's HTTP API". Test it with **Forgot password**
+   on the website, using your own account.
+
+If emails stop: the log line `Resend refused the email: 403 ...` gives Resend's reason (most often an unverified
+domain), and Resend → **Emails** lists every email it accepted. `MAIL_USERNAME` and `MAIL_PASSWORD` are no longer read on
+Render; they only matter for SMTP from a laptop.
 
 ## Moving to another domain
 

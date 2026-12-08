@@ -32,6 +32,7 @@ import java.util.function.Function;
  *   <li>15 s for the CodeChef scraper, which drives a headless browser;</li>
  *   <li>3 s for each AI provider, as before: the phishing check runs while a user waits for their short link.</li>
  *   <li>2 s for Google Safe Browsing, which normally answers in well under a second, also while a user waits.</li>
+ *   <li>10 s for Resend, which sends email: nobody waits on it, and 10 s is what SMTP had (ADR 0056).</li>
  * </ul>
  */
 @Component
@@ -51,7 +52,8 @@ public class Upstreams {
                 new Spec("scraper", scraperUrl, Duration.ofSeconds(15)),
                 new Spec("gemini", "https://generativelanguage.googleapis.com", Duration.ofSeconds(3)),
                 new Spec("groq", "https://api.groq.com", Duration.ofSeconds(3)),
-                new Spec("safebrowsing", "https://safebrowsing.googleapis.com", Duration.ofSeconds(2)));
+                new Spec("safebrowsing", "https://safebrowsing.googleapis.com", Duration.ofSeconds(2)),
+                new Spec("resend", "https://api.resend.com", Duration.ofSeconds(10)));
     }
 
     private final Map<String, Upstream> byName = new LinkedHashMap<>();
@@ -103,6 +105,7 @@ public class Upstreams {
     public Upstream gemini() { return get("gemini"); }
     public Upstream groq() { return get("groq"); }
     public Upstream safeBrowsing() { return get("safebrowsing"); }
+    public Upstream resend() { return get("resend"); }
 
     Upstream get(String name) {
         return byName.get(name);

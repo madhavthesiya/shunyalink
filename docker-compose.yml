@@ -63,8 +63,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
       LINK_PASSWORD_KEY: ${LINK_PASSWORD_KEY:?LINK_PASSWORD_KEY must be set in .env}
       SHORTCODE_SECRET: ${SHORTCODE_SECRET:?SHORTCODE_SECRET must be set in .env}
+      # Email: Resend when its key is set, Gmail SMTP otherwise (ADR 0056)
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@madhavv.me}
       MAIL_USERNAME: ${MAIL_USERNAME:-noreply.shunyalink@gmail.com}
-      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GROQ_API_KEY: ${GROQ_API_KEY}
       SAFE_BROWSING_API_KEY: ${SAFE_BROWSING_API_KEY:-}
