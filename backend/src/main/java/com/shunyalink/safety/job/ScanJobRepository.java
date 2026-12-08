@@ -164,8 +164,9 @@ public class ScanJobRepository {
                     verdict.provider(), OffsetDateTime.ofInstant(verdict.observedAt(), ZoneOffset.UTC));
 
             // A person's allow covers the doubts they looked at (ADR 0050): for the destination they allowed, a check's REVIEW
-            // doesn't hold the link again. The result above still records REVIEW, and hard evidence (BLOCKED) still applies.
-            boolean personAllowed = verdict.decision() == SecurityState.REVIEW && operatorAllowed(job);
+            // doesn't hold the link again. The result above still records the check's own verdict, and hard evidence (a
+            // Safe Browsing listing) still blocks.
+            boolean personAllowed = onlyADoubt(verdict) && operatorAllowed(job);
             SecurityState applied = link.state() == SecurityState.BLOCKED ? SecurityState.BLOCKED
                     : personAllowed ? SecurityState.ALLOWED : verdict.decision();
             boolean allowed = applied == SecurityState.ALLOWED;
@@ -275,6 +276,17 @@ public class ScanJobRepository {
             return new Fence(JobOutcome.LINK_EXPIRED, null);
         }
         return new Fence(null, link);
+    }
+
+    /**
+     * A verdict a person's allow can overrule: REVIEW, or a block that rests on the AI's flag alone. While LinkGuard only
+     * observes, an AI flag blocks (ADR 0035, rule 5), but the model is still a doubt, not evidence: without this, a person's
+     * allow lasted only until the next check that asked the model.
+     */
+    static boolean onlyADoubt(ScanVerdict verdict) {
+        return verdict.decision() == SecurityState.REVIEW
+                || verdict.decision() == SecurityState.BLOCKED && verdict.reasonCodes().contains("AI_FLAGGED")
+                        && !verdict.reasonCodes().contains("SAFE_BROWSING_MATCH");
     }
 
     /** True if the latest operator decision on this destination of the link was ALLOW. */

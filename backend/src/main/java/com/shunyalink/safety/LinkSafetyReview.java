@@ -51,10 +51,14 @@ public class LinkSafetyReview implements ScanPublicationListener {
         return true;
     }
 
-    /** A scan job's verdict was committed. Only a block needs anything here; the queue already wrote the state. */
+    /**
+     * A scan job's verdict was committed. Only a block needs anything here; the queue already wrote the state. A blocking
+     * verdict that a person's earlier allow overruled (ADR 0050) left the link allowed, so it is no block to report.
+     */
     @Override
     public void published(ClaimedJob job, ScanVerdict verdict) {
-        if (verdict.decision() == SecurityState.BLOCKED) {
+        if (verdict.decision() == SecurityState.BLOCKED && links.findByShortId(job.shortId())
+                .filter(link -> link.getSecurityState() == SecurityState.BLOCKED).isPresent()) {
             blocked(job.shortId(), job.longUrl(), source(verdict));
         }
     }

@@ -43,6 +43,7 @@ class LinkReviewIntegrationTest extends BaseIntegrationTest {
     @Autowired private JwtService tokens;
     @Autowired private UrlService urls;
     @Autowired private ScanJobRepository scans;
+    @Autowired private io.micrometer.core.instrument.MeterRegistry metrics;
 
     private long owner;
     private long operator;
@@ -166,6 +167,27 @@ class LinkReviewIntegrationTest extends BaseIntegrationTest {
         scans.enqueue(id("it-rev-held"), ScanTrigger.SCHEDULED);
         runScanJobs();
         assertThat(state("it-rev-held")).isEqualTo("BLOCKED");
+    }
+
+    /**
+     * While LinkGuard observes, an AI flag alone blocks (ADR 0035, rule 5). It is still a doubt, not hard evidence: after a
+     * person allowed the page, the model saying "phishing" again on a re-check must not block it, or email its owner.
+     */
+    @Test
+    void afterAnOperatorAllowsALink_anAiFlagOnTheSamePage_doesntBlockItAgain() throws Exception {
+        as(operator, decide("it-rev-held", "ALLOW", "A real shop, not PayPal", version("it-rev-held"))).andExpect(status().isOk());
+        when(llmIntegrationService.phishingVerdict(org.mockito.ArgumentMatchers.anyString())).thenReturn(java.util.Optional.of(true));
+        double flaggedBefore = metrics.counter("shunyalink.links.flagged", "source", "ai").count();
+
+        scans.enqueue(id("it-rev-held"), ScanTrigger.MANUAL); // the owner's "Check it now"
+        runScanJobs();
+
+        assertThat(metrics.counter("shunyalink.links.flagged", "source", "ai").count()).as("not counted as a block").isEqualTo(flaggedBefore);
+        assertThat(jdbc.queryForMap("SELECT security_state, status, owner_notice_due IS NOT NULL AS told FROM urls WHERE short_id = 'it-rev-held'"))
+                .containsEntry("security_state", "ALLOWED").containsEntry("status", "ACTIVE").containsEntry("told", false);
+        assertThat(jdbc.queryForObject("SELECT r.decision FROM link_scan_result r JOIN urls u ON u.id = r.url_id"
+                + " WHERE u.short_id = 'it-rev-held' ORDER BY r.id DESC LIMIT 1", String.class))
+                .as("the check's own verdict is still recorded as it was").isEqualTo("BLOCKED");
     }
 
     /** The allow was for the page the operator looked at. Pointed somewhere else, the link is judged afresh. */

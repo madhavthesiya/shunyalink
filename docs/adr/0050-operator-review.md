@@ -1,7 +1,8 @@
 # ADR 0050: A person decides what the checks couldn't settle, and a person's allow is remembered
 
 - **Status:** Accepted (6 Dec 2026). Amended 8 Dec: an operator's dashboard menu links to the queue (`/dashboard/review`), told by
-  `operator` on their own `GET /api/v1/profile/me`; nobody else's menu changes, and the API still answers them 404.
+  `operator` on their own `GET /api/v1/profile/me`; nobody else's menu changes, and the API still answers them 404. Amended 8 Dec: an allow also covers a block from the AI's
+  flag alone (rule 5).
 - **Code:** `V25__link_review.sql`, `safety/LinkReview.java`, `safety/LinkReviewController.java`, `ScanJobRepository.publish`
   (`operatorAllowed`); `GET /api/v1/admin/review`, `POST /api/v1/admin/review/{shortId}`. Steps: `docs/operations/review.md`.
 - **Plan:** PR 10, part 3 of 3. It follows reports (ADR 0049) and the report page.
@@ -36,6 +37,10 @@ owners stuck.
    - When a check concludes `REVIEW` for the destination version an operator allowed, the link stays `ALLOWED`.
    - The check's own result is still recorded as `REVIEW`, so the history stays honest.
    - Hard evidence still wins: a `BLOCKED` conclusion (a Safe Browsing listing) blocks the link.
+   - *Amended 8 Dec:* a block that rests on the AI's flag alone is a doubt too. While LinkGuard observes, an AI flag
+     concludes `BLOCKED` (ADR 0035, rule 5), so the allow lasted only until the next check that asked the model: the
+     owner's "Check it now", a report or a changed landing page. It now covers that block as well, and no owner email or
+     block count follows. Found by the release-check audit (`docs/linkguard/release-checks.md`).
    - A new destination is judged afresh.
 
 ## Consequences
