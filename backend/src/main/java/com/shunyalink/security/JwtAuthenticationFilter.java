@@ -56,7 +56,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (!bearer) {
             token = SessionCookies.read(request, SessionCookies.ACCESS);
         }
-        Long userId = token == null ? null : authenticatedUser(token);
+        Long userId = userOf(token);
         if (userId != null) {
             UsernamePasswordAuthenticationToken authToken =
                     new UsernamePasswordAuthenticationToken(userId, null, List.of());
@@ -70,9 +70,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response); // without a user, it might be a public endpoint
     }
 
-    /** Whose token this is, unless it is invalid, expired, or revoked: alone (logout) or user-wide (password reset, takeover). */
-    private Long authenticatedUser(String token) {
-        if (!jwtService.isTokenValid(token) || blacklistService.isTokenBlacklisted(token)) {
+    /**
+     * Whose token this is; null without one, or when it is invalid, expired, or revoked: alone (logout) or user-wide
+     * (password reset, takeover).
+     */
+    private Long userOf(String token) {
+        if (token == null || !jwtService.isTokenValid(token) || blacklistService.isTokenBlacklisted(token)) {
             return null;
         }
         Long userId = jwtService.extractUserId(token);
