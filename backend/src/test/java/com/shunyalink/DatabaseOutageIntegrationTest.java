@@ -9,6 +9,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 
@@ -30,7 +31,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p>Pausing the container makes every query hang until the driver's socket timeout (5 s): the worst way to fail,
  * worse than a refused connection, which fails at once.
+ *
+ * <p>The outage changes the application, not only the database: the redirect back-off stays armed for 15 s and the pool
+ * holds broken connections. Other test classes share this Spring context, so it is thrown away afterwards. Without
+ * that, a test of stale cached links that ran within 15 s saw them, correctly, not re-checked, and failed (CI, 8 Dec).
  */
+@DirtiesContext
 @AutoConfigureMockMvc
 class DatabaseOutageIntegrationTest extends BaseIntegrationTest {
 
