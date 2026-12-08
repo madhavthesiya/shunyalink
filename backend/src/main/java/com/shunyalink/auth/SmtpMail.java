@@ -9,8 +9,8 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import java.io.UnsupportedEncodingException;
 
 /**
- * Email over SMTP (Gmail, with an app password). For a laptop: Render's free plan blocks outgoing SMTP ports, so
- * production uses {@link ResendMail} (ADR 0056).
+ * Email over SMTP (Gmail, with an app password). Production uses it until {@code RESEND_API_KEY} is set: Render's free
+ * plan says it blocks SMTP, but on 8 Dec 2026 it still worked from our service (ADR 0056).
  */
 final class SmtpMail implements MailTransport {
 

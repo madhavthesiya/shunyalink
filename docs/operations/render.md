@@ -21,7 +21,8 @@ manager, not a file: the hosting platform must never be the only copy.
 | `SPRING_DATA_REDIS_URL` | Upstash console (a new free database is fine: Redis holds only the cache and recent click details) |
 | `CLOUDINARY_URL` | Cloudinary → API Keys |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `SAFE_BROWSING_API_KEY` | Google AI Studio, console.groq.com, Google Cloud → Credentials |
-| `RESEND_API_KEY` | Resend → API Keys, after the domain is verified (see [Email](#email-resend) below). Render blocks SMTP, so without it no email goes out |
+| `RESEND_API_KEY` | Resend → API Keys, after the domain is verified (see [Email](#email-resend) below). Optional today: without it, email goes over Gmail SMTP with `MAIL_USERNAME` and `MAIL_PASSWORD`, which Render's free plan says it blocks but which worked on 8 Dec 2026 |
+| `MAIL_PASSWORD` | a Gmail app password for `MAIL_USERNAME`, while email goes over SMTP |
 | `GITHUB_TOKEN` | optional: GitHub → Settings → Developer settings → Fine-grained tokens, "Public repositories (read-only)", no other permissions. Without it, the coding profile's GitHub card often says GitHub didn't answer: anonymous calls get 60 an hour per IP address, shared with other Render tenants |
 | `APP_BASE_URL`, `ALLOWED_ORIGIN`, `FRONTEND_URL` | the short-link address, then the website's address twice |
 
@@ -76,8 +77,9 @@ After a few days on Render with green deploys:
 
 ## Email (Resend)
 
-Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so email goes out through Resend's HTTP API (ADR 0056).
-Once:
+Render's free plan says it blocks outgoing SMTP (ports 25, 465 and 587). On 8 Dec 2026 Gmail SMTP still worked from our
+service, so email still goes that way. Resend's HTTP API is ready to switch on (ADR 0056): do it before relying on email
+for real users, or at once if the log shows SMTP connection timeouts. Once:
 
 1. Make an account at resend.com.
 2. **Domains → Add domain** → `madhavv.me`. Resend lists a few DNS records: a TXT record at `resend._domainkey` (DKIM)
@@ -90,8 +92,8 @@ Once:
    on the website, using your own account.
 
 If emails stop: the log line `Resend refused the email: 403 ...` gives Resend's reason (most often an unverified
-domain), and Resend → **Emails** lists every email it accepted. `MAIL_USERNAME` and `MAIL_PASSWORD` are no longer read on
-Render; they only matter for SMTP from a laptop.
+domain), and Resend → **Emails** lists every email it accepted. Once the key is set, `MAIL_USERNAME` and
+`MAIL_PASSWORD` are no longer used on Render; they only matter for SMTP from a laptop.
 
 ## Moving to another domain
 
