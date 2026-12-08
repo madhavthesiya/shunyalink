@@ -46,7 +46,8 @@ public class LlmIntegrationService {
             5. Misleading subdomains (e.g. 'paypal.com.phish.net' — the real domain is 'phish.net')
             6. Random character domains (e.g. 'xk92mz.top', 'a1b2c3.xyz')
 
-            When in doubt, answer true: it is better to block a suspicious URL than allow a malicious one.
+            Answer true only when the URL itself clearly shows one of these red flags. An unfamiliar, small or new-looking \
+            site is not a red flag on its own: most links people share go to ordinary sites you have never heard of.
             Legitimate URLs from known brands (github.com, google.com, youtube.com, linkedin.com) are false.
 
             Respond with JSON only, exactly {"phishing": true} or {"phishing": false}.

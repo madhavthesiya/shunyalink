@@ -57,7 +57,24 @@ requests per minute: roughly an hour and a half. `-Dlinkguard.eval.pause=6500` s
 Free tiers also have a daily cap. Production asks Gemini first and Groq when Gemini fails, and `collect` does the same,
 recording which one answered each link. If the AI doesn't answer 10 times in a row, which is a used-up daily quota rather
 than its real availability, `collect` stops without recording those 10. Run it again the next day and it carries on
-where it stopped. To measure Gemini alone (production's usual answerer), leave `GROQ_API_KEY` out: the run then stops at
-Gemini's daily cap and takes a few days.
+where it stopped. Groq's free tier also caps tokens: about 200,000 a day, roughly 430 questions (measured 8 Dec).
 
 To start the answers over, delete `data/evidence.jsonl`.
+
+## A second set of answers: one provider, or a new prompt
+
+`collect` and `score` take two more options, so a new run never mixes with the 8 Dec answers:
+
+- `"-Dlinkguard.eval.provider=gemini"` (or `groq`) asks only that AI.
+- `"-Dlinkguard.eval.label=prompt-v2"` names the set, for example after the prompt changed.
+
+Either one keeps the answers in their own file (`data/evidence-groq-prompt-v2.jsonl`) and reuses the Safe Browsing
+answers already in `data/evidence.jsonl`, so the two runs differ only in the AI. Give `score` the same options. A
+results file is never overwritten: a second score on the same day gets `-2` on its name.
+
+The AI's re-test (ADR 0061) is exactly this, with the prompt as it is now:
+
+```
+.\mvnw.cmd -q test "-Dtest=LinkGuardEvaluation" "-Dlinkguard.eval=collect" "-Dlinkguard.eval.provider=groq" "-Dlinkguard.eval.label=prompt-v2" "-Djacoco.skip=true"
+.\mvnw.cmd -q test "-Dtest=LinkGuardEvaluation" "-Dlinkguard.eval=score" "-Dlinkguard.eval.provider=groq" "-Dlinkguard.eval.label=prompt-v2" "-Djacoco.skip=true"
+```
