@@ -227,7 +227,7 @@ These hold on a running API; the hosting limits above still apply.
 | A link's destination changes during a check | that check's result is thrown away |
 | A link is blocked | the block applies within about a minute while PostgreSQL is up, never instantly; only an operator can lift it, and the right password doesn't open it |
 | Redis is down | redirects read PostgreSQL |
-| PostgreSQL is down | cached links keep redirecting with their last known answer, for up to 24 hours, so a block made just before can wait until it's back |
+| PostgreSQL is down | cached links keep redirecting with their last known answer, for up to 24 hours, so a block made just before can wait until it's back; anything else answers 503 "try again in a minute"; Render keeps the server running, since it checks liveness, not the database ([measured](docs/linkguard/failures.md)) |
 | A deploy doesn't serve the new commit, isn't healthy, or can't redirect | the previous image is deployed again and checked, if one exists |
 
 **What it doesn't do yet.** The AI check hasn't been evaluated on labelled data, so there is no claim that it improves detection. Once enforcement is on, its flag alone
@@ -247,7 +247,7 @@ but switched off. No custom domains or teams.
 
 | Page | Read it for |
 |---|---|
-| [Decisions](docs/adr/README.md) | 54 records: what was chosen, what else was considered, and why |
+| [Decisions](docs/adr/README.md) | 55 records: what was chosen, what else was considered, and why |
 | [Threat model](docs/linkguard/threat-model.md) | What LinkGuard defends against, and what it doesn't |
 | [Release checks](docs/linkguard/release-checks.md) | Each release gate with the test that proves it, or the gap |
 | [Load tests](loadtest/README.md) | The k6 scripts and the reproducible baseline |

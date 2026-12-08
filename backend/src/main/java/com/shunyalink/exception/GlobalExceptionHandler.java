@@ -2,7 +2,11 @@ package com.shunyalink.exception;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.dao.TransientDataAccessResourceException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -27,6 +31,7 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     static final String GENERIC_ERROR = "An unexpected error occurred. Please try again.";
+    static final String DATABASE_DOWN = "ShunyaLink's database isn't answering. Try again in a minute.";
 
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ProblemDetail> handleBadRequestException(BadRequestException ex) {
@@ -65,6 +70,20 @@ public class GlobalExceptionHandler {
                 .header("Retry-After", "60")
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem(ex.getMessage(), HttpStatus.TOO_MANY_REQUESTS));
+    }
+
+    /**
+     * PostgreSQL can't be reached or didn't answer in time (release check 9). That's an outage, not a bug: 503 with a
+     * Retry-After, so a person is told to wait, and no stack trace per request while it lasts.
+     */
+    @ExceptionHandler({DataAccessResourceFailureException.class, CannotCreateTransactionException.class,
+            QueryTimeoutException.class, TransientDataAccessResourceException.class})
+    public ResponseEntity<ProblemDetail> handleDatabaseDown(RuntimeException ex) {
+        log.warn("Database unavailable: {}", ex.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header("Retry-After", "30")
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem(DATABASE_DOWN, HttpStatus.SERVICE_UNAVAILABLE));
     }
 
     private ResponseEntity<ProblemDetail> buildResponse(String message, HttpStatus status) {

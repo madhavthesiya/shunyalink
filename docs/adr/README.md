@@ -59,6 +59,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0052](0052-coding-profile-as-a-portfolio.md) | The coding profile is laid out like the coding portfolios people know | Accepted |
 | [0053](0053-emails-in-html-with-a-text-copy.md) | Emails are HTML in the site's colours, with a plain-text copy, built in Java | Accepted |
 | [0054](0054-session-in-httponly-cookies.md) | The session lives in HttpOnly cookies, with a rotating refresh token and a CSRF header | Accepted |
+| [0055](0055-database-outage-liveness-and-503.md) | During a database outage, Render checks liveness, cached links stop asking, and the rest answers 503 | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.
