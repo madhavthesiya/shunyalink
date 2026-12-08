@@ -77,23 +77,42 @@ After a few days on Render with green deploys:
 
 ## Email (Resend)
 
-Render's free plan says it blocks outgoing SMTP (ports 25, 465 and 587). On 8 Dec 2026 Gmail SMTP still worked from our
-service, so email still goes that way. Resend's HTTP API is ready to switch on (ADR 0056): do it before relying on email
-for real users, or at once if the log shows SMTP connection timeouts. Once:
+Email goes out over Gmail SMTP (`MAIL_USERNAME`, `MAIL_PASSWORD`). Render's free plan says it blocks outgoing SMTP
+(ports 25, 465 and 587), but on 8 Dec 2026 it still worked from our service. **Owner decision, 8 Dec 2026: stay on Gmail.**
+Resend's HTTP API is built and switched off (ADR 0056); switch it on only when Gmail stops working.
+
+**How to tell Gmail stopped working.** People say the verification or password-reset email never came, or a blocked
+link's owner wasn't told. Check it yourself with **Forgot password** on the website, using your own account. About 10 s
+later, Render → Logs shows `Couldn't connect to host, port: smtp.gmail.com, 587` (or `MailConnectException`). If the email
+arrives, the problem is elsewhere: a wrong `MAIL_PASSWORD` shows as `AuthenticationFailedException` instead.
+
+**What switching changes.** With `RESEND_API_KEY` set, *every* email goes through Resend, from `no-reply@madhavv.me`.
+It isn't a backup that takes over when Gmail fails: the server picks one at startup and logs which. So set the key only
+after Resend shows the domain as **Verified**, or every email is refused.
+
+**Switching on** (about 15 minutes, plus DNS time). The DNS for `madhavv.me` is at Namecheap: Domain List → Manage →
+Advanced DNS. In the **Host** field, type only the part before `.madhavv.me`; Namecheap adds the rest.
 
 1. Make an account at resend.com.
-2. **Domains → Add domain** → `madhavv.me`. Resend lists a few DNS records: a TXT record at `resend._domainkey` (DKIM)
-   and an MX and a TXT record at `send` (for bounces and SPF). Add each at the DNS provider exactly as shown, then press
-   **Verify**. It usually takes minutes, sometimes a few hours.
+2. **Domains → Add domain** → `madhavv.me` (region: Tokyo, the nearest to India). Resend lists three records:
+   - TXT at `resend._domainkey` (DKIM) and TXT at `send` (SPF): add both under **Host Records → Add New Record**.
+   - MX at `send` (bounces), priority 10: Namecheap takes it only under **Mail Settings → Custom MX**. That dropdown
+     is one choice, and it is set to **Email Forwarding** now, so switching it most likely stops forwarding for
+     `@madhavv.me` addresses. First check **Domain → Redirect Email**: if a forwarder there is still needed, find
+     another way before switching.
+
+   Then press **Verify**. It usually takes minutes, sometimes a few hours.
 3. **API Keys → Create** with *Sending access* only, for `madhavv.me` only. Copy it straight into Render → the service
    → Environment as `RESEND_API_KEY`, and into the password manager. Never into a chat, a file or a commit.
 4. Optional: `MAIL_FROM` sets the sender (default `no-reply@madhavv.me`). It must be on the verified domain.
 5. Save, which redeploys. The log then says "Email goes out through Resend's HTTP API". Test it with **Forgot password**
    on the website, using your own account.
 
-If emails stop: the log line `Resend refused the email: 403 ...` gives Resend's reason (most often an unverified
+With Resend, if emails stop: the log line `Resend refused the email: 403 ...` gives Resend's reason (most often an unverified
 domain), and Resend → **Emails** lists every email it accepted. Once the key is set, `MAIL_USERNAME` and
 `MAIL_PASSWORD` are no longer used on Render; they only matter for SMTP from a laptop.
+
+**Switching back:** delete `RESEND_API_KEY` in Render and save. The server starts on Gmail again.
 
 ## Moving to another domain
 
