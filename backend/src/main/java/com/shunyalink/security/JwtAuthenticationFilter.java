@@ -4,18 +4,27 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 
+/**
+ * Who is calling. The token comes from an {@code Authorization: Bearer} header (API clients, and pages loaded before ADR
+ * 0054) or from the {@value SessionCookies#ACCESS} cookie. A browser sends cookies by itself, so a state-changing request
+ * that carries the session's cookies must also carry {@value SessionCookies#CSRF_HEADER}, which only this site's own
+ * scripts can add. A bearer header can't be sent by itself, so it needs no such check.
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
     private final JwtService jwtService;
     private final JwtBlacklistService blacklistService;
@@ -30,17 +39,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
-        // 1. Extract the Authorization header
         String authHeader = request.getHeader("Authorization");
+        String token = authHeader != null && authHeader.startsWith("Bearer ") ? authHeader.substring(7) : null;
 
-        // 2. If no token, let the request through (might be a public endpoint)
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            filterChain.doFilter(request, response);
+        if (token == null && sendsSessionCookies(request) && !SAFE_METHODS.contains(request.getMethod())
+                && request.getHeader(SessionCookies.CSRF_HEADER) == null) {
+            refuse(response);
             return;
         }
-
-        // 3. Extract and validate the token
-        String token = authHeader.substring(7); // Remove "Bearer "
+        if (token == null) {
+            token = SessionCookies.read(request, SessionCookies.ACCESS);
+        }
+        if (token == null) {
+            filterChain.doFilter(request, response); // might be a public endpoint
+            return;
+        }
 
         // Reject tokens revoked individually (logout) or user-wide (password reset, takeover remediation)
         if (jwtService.isTokenValid(token) && !blacklistService.isTokenBlacklisted(token)) {
@@ -50,15 +63,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            // 4. Create an authentication object and set it in the context
             UsernamePasswordAuthenticationToken authToken =
                     new UsernamePasswordAuthenticationToken(userId, null, List.of());
             authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
             SecurityContextHolder.getContext().setAuthentication(authToken);
         }
 
-        // 5. Continue to the next filter / controller
         filterChain.doFilter(request, response);
+    }
+
+    private static boolean sendsSessionCookies(HttpServletRequest request) {
+        return SessionCookies.read(request, SessionCookies.ACCESS) != null
+                || SessionCookies.read(request, SessionCookies.REFRESH) != null;
+    }
+
+    private static void refuse(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        response.getWriter().write("{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"This request didn't come from ShunyaLink's own pages.\"}");
     }
 }

@@ -4,7 +4,6 @@ import com.shunyalink.exception.BadRequestException;
 import com.shunyalink.exception.ConflictException;
 import com.shunyalink.exception.NotFoundException;
 import com.shunyalink.exception.ForbiddenException;
-import com.shunyalink.security.JwtBlacklistService;
 import com.shunyalink.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,7 +29,7 @@ public class AuthService {
     private final PasswordResetTokenRepository passwordResetTokenRepo;
     private final EmailService emailService;
     private final com.shunyalink.analytics.GlobalStatsRepository globalStatsRepository;
-    private final JwtBlacklistService jwtBlacklistService;
+    private final SessionService sessions;
     /** Compared against when no account matches, so login takes the same time either way. */
     private final String dummyPasswordHash;
 
@@ -55,7 +54,7 @@ public class AuthService {
             PasswordResetTokenRepository passwordResetTokenRepo,
             EmailService emailService,
             com.shunyalink.analytics.GlobalStatsRepository globalStatsRepository,
-            JwtBlacklistService jwtBlacklistService) {
+            SessionService sessions) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -64,7 +63,7 @@ public class AuthService {
         this.passwordResetTokenRepo = passwordResetTokenRepo;
         this.emailService = emailService;
         this.globalStatsRepository = globalStatsRepository;
-        this.jwtBlacklistService = jwtBlacklistService;
+        this.sessions = sessions;
         this.dummyPasswordHash = passwordEncoder.encode("timing-equalizer-" + UUID.randomUUID());
     }
 
@@ -98,7 +97,7 @@ public class AuthService {
 
         // Generate JWT and return
         String token = jwtService.generateToken(user.getId(), user.getEmail());
-        return new AuthResponse(token, user.getEmail(), user.getName());
+        return new AuthResponse(user.getId(), token, user.getEmail(), user.getName());
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -117,7 +116,7 @@ public class AuthService {
 
         // Generate JWT and return
         String token = jwtService.generateToken(user.getId(), user.getEmail());
-        return new AuthResponse(token, user.getEmail(), user.getName());
+        return new AuthResponse(user.getId(), token, user.getEmail(), user.getName());
     }
 
     public AuthResponse googleLogin(String idTokenString) {
@@ -165,14 +164,14 @@ public class AuthService {
                     user.setAuthProvider("GOOGLE");
                     user.setEmailVerified(true);
                     userRepository.save(user);
-                    jwtBlacklistService.revokeAllForUser(user.getId());
+                    sessions.revokeAll(user.getId());
                     emailService.sendWelcomeEmail(user.getEmail(), user.getName());
                 }
             }
 
             // Generate our JWT and return
             String token = jwtService.generateToken(user.getId(), user.getEmail());
-            return new AuthResponse(token, user.getEmail(), user.getName());
+            return new AuthResponse(user.getId(), token, user.getEmail(), user.getName());
 
         } catch (BadRequestException e) {
             throw e;
@@ -268,7 +267,7 @@ public class AuthService {
         // Consume this and any other outstanding links, and sign out every existing session:
         // a reset is often a response to a compromised password.
         passwordResetTokenRepo.deleteByUser(user);
-        jwtBlacklistService.revokeAllForUser(user.getId());
+        sessions.revokeAll(user.getId());
 
         return "Password reset successfully!";
     }

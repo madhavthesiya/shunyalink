@@ -23,13 +23,18 @@ public class JwtService{
         this.expirationMs = expirationMs;
     }
 
-    // Generate a JWT token for a user
+    /** A bearer token with the configured lifetime ({@code app.jwt.expiration-ms}): what the JSON login answer carries. */
     public String generateToken(Long userId, String email) {
+        return generateToken(userId, email, java.time.Duration.ofMillis(expirationMs));
+    }
+
+    /** A token with its own lifetime: the session cookie's access token is short-lived (ADR 0054). */
+    public String generateToken(Long userId, String email, java.time.Duration lifetime) {
         return Jwts.builder()
                 .subject(email)
                 .claim("userId", userId)
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + expirationMs))
+                .expiration(new Date(System.currentTimeMillis() + lifetime.toMillis()))
                 .signWith(signingKey)
                 .compact();
     }

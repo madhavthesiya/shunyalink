@@ -6,7 +6,6 @@ import com.google.api.client.json.webtoken.JsonWebSignature;
 import com.shunyalink.analytics.GlobalStatsRepository;
 import com.shunyalink.exception.BadRequestException;
 import com.shunyalink.exception.NotFoundException;
-import com.shunyalink.security.JwtBlacklistService;
 import com.shunyalink.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,14 +28,14 @@ class AuthServiceTest {
     private final EmailService emailService = mock(EmailService.class);
     private final GlobalStatsRepository globalStats = mock(GlobalStatsRepository.class);
     private final GoogleIdTokenVerifier googleVerifier = mock(GoogleIdTokenVerifier.class);
-    private final JwtBlacklistService blacklist = mock(JwtBlacklistService.class);
+    private final SessionService sessions = mock(SessionService.class);
 
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, passwordEncoder, jwtService, googleVerifier,
-                verificationTokens, resetTokens, emailService, globalStats, blacklist);
+                verificationTokens, resetTokens, emailService, globalStats, sessions);
         when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         when(jwtService.generateToken(any(), any())).thenReturn("new-jwt");
     }
@@ -179,7 +178,7 @@ class AuthServiceTest {
 
         assertThat(user.getPassword()).isEqualTo("$2a$10$new");
         assertThat(user.isEmailVerified()).isTrue(); // the reset link proved control of the inbox
-        verify(blacklist).revokeAllForUser(8L);
+        verify(sessions).revokeAll(8L);
         verify(resetTokens).deleteByUser(user);
     }
 
@@ -283,7 +282,7 @@ class AuthServiceTest {
         assertThat(account.getPassword()).isNull();
         assertThat(account.getAuthProvider()).isEqualTo("GOOGLE");
         assertThat(account.isEmailVerified()).isTrue();
-        verify(blacklist).revokeAllForUser(5L); // the attacker's registration token stops working
+        verify(sessions).revokeAll(5L); // the attacker's registration token stops working
         assertThat(response.getToken()).isEqualTo("new-jwt");
     }
 
@@ -295,7 +294,7 @@ class AuthServiceTest {
         authService.googleLogin("id-token");
 
         assertThat(account.getPassword()).isEqualTo("$2a$10$ownersHash");
-        verify(blacklist, never()).revokeAllForUser(anyLong());
+        verify(sessions, never()).revokeAll(anyLong());
     }
 
     @Test
