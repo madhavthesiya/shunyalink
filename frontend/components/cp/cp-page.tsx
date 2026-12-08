@@ -16,6 +16,8 @@ import { API_URL, SITE_URL } from "@/lib/site";
 type Profile = Schema<"ProfileResponse">;
 
 const grouped = (n: number) => n.toLocaleString("en-IN");
+/** A count the platform gave, 0 included; null if it gave none. */
+const count = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null);
 const card = "rounded-2xl border border-(--line) bg-(--card) p-5";
 const PLATFORM_NAMES: Record<string, string> = { leetcode: "LeetCode", codeforces: "Codeforces", codechef: "CodeChef", atcoder: "AtCoder", github: "GitHub" };
 
@@ -156,8 +158,13 @@ export function CpNumbers({ username, portfolio, today = new Date() }: { usernam
   const table = rows(portfolio);
   const gh = portfolio.github;
   const lc = portfolio.leetcode;
-  const ghNumbers = gh && (num(gh.publicRepos) || num(gh.followers));
-  if (table.length === 0 && !gh) {
+  const unavailable = new Set(portfolio.unavailablePlatforms ?? []);
+  // GitHub was asked if it answered or is listed as not answering: either way the card is shown and says which.
+  const ghAsked = Boolean(gh) || unavailable.has("github");
+  // Unlike ratings, 0 repositories and 0 followers are real answers.
+  const ghRepos = count(gh?.publicRepos);
+  const ghFollowers = count(gh?.followers);
+  if (table.length === 0 && !ghAsked) {
     return (
       <section className={card}>
         <h2 className="text-2xl font-extrabold">No coding accounts yet</h2>
@@ -166,7 +173,6 @@ export function CpNumbers({ username, portfolio, today = new Date() }: { usernam
     );
   }
 
-  const unavailable = new Set(portfolio.unavailablePlatforms ?? []);
   // A platform that didn't answer and has no row or card of its own to say so
   const silent = [...unavailable].filter((key) => key !== "github" && !table.some((row) => row.key === key)).map((key) => PLATFORM_NAMES[key] ?? key);
   const year = practice(portfolio, today);
@@ -260,17 +266,19 @@ export function CpNumbers({ username, portfolio, today = new Date() }: { usernam
           </section>
         )}
         <div className="flex flex-[1_1_16rem] flex-col gap-5">
-          {gh && (
+          {ghAsked && (
             <section aria-labelledby="github-title" className={card}>
               <h2 id="github-title" className="text-lg font-bold">GitHub</h2>
-              {unavailable.has("github") || !ghNumbers ? (
+              {gh?.error ? (
+                <p className="mt-2 text-(--ink-soft)">GitHub has no account with this name. The handle on the profile may be misspelt.</p>
+              ) : ghRepos === null || ghFollowers === null ? (
                 <p className="mt-2 text-(--ink-soft)">GitHub didn&apos;t answer this time.</p>
               ) : (
                 <dl className="mt-2 flex gap-8">
-                  {[["public repositories", num(gh.publicRepos)], ["followers", num(gh.followers)]].map(([label, n]) => (
-                    <div key={label as string} className="flex flex-col">
+                  {([["public repositories", ghRepos], ["followers", ghFollowers]] as const).map(([label, n]) => (
+                    <div key={label} className="flex flex-col">
                       <dt className="text-sm text-(--ink-soft)">{label}</dt>
-                      <dd className="order-first text-[1.75rem] leading-tight font-extrabold tabular-nums">{grouped((n as number | null) ?? 0)}</dd>
+                      <dd className="order-first text-[1.75rem] leading-tight font-extrabold tabular-nums">{grouped(n)}</dd>
                     </div>
                   ))}
                 </dl>

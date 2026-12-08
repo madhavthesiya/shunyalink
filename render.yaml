@@ -67,6 +67,8 @@ services:
         sync: false
       - key: SAFE_BROWSING_API_KEY
         sync: false
+      - key: GITHUB_TOKEN
+        sync: false
       - key: CLOUDINARY_URL
         sync: false
       - key: SCRAPER_API_KEY

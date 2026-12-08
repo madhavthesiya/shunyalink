@@ -262,6 +262,12 @@ test("the coding profile shows real numbers only, says who didn't answer, and ro
   await expect(page).toHaveURL("/@coder");
 });
 
+test("when GitHub doesn't answer, its card says so instead of the page saying there are no accounts", async ({ page }) => {
+  await open(page, "/cp/@octo");
+  await expect(page.getByRole("region", { name: "GitHub" })).toContainText("GitHub didn't answer this time.");
+  await expect(page.getByText("No coding accounts yet")).toHaveCount(0);
+});
+
 test("a coding profile for a name nobody has is a real 404", async ({ page }) => {
   expect((await open(page, "/cp/@nobody-here"))?.status()).toBe(404);
 });
