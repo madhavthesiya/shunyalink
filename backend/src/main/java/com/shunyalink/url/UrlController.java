@@ -4,6 +4,7 @@ import com.shunyalink.analytics.AnalyticsClickRecorder;
 import com.shunyalink.analytics.PublicStatsService;
 import com.shunyalink.analytics.PublicStatsService.PublicStats;
 import com.shunyalink.auth.AuthService;
+import com.shunyalink.exception.BadRequestException;
 import com.shunyalink.rate.RateLimiterService;
 import com.shunyalink.security.ClientIpResolver;
 import com.shunyalink.security.CurrentUser;
@@ -16,6 +17,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -94,8 +96,24 @@ public class UrlController {
             @CurrentUser Long userId,
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "false") boolean blocked,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return urlService.getMyLinks(userId, search, blocked, pageable);
+            @RequestParam(defaultValue = "newest") String order,
+            @PageableDefault(size = 10) Pageable pageable) {
+        return urlService.getMyLinks(userId, search, blocked,
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), linkOrder(order)));
+    }
+
+    private static final Sort NEWEST = Sort.by(Sort.Direction.DESC, "createdAt");
+
+    /**
+     * The list's order, from a fixed set. A raw ?sort= is ignored: Spring would put any column into the query, and a
+     * column that doesn't exist would be a 500.
+     */
+    static Sort linkOrder(String order) {
+        return switch (order) {
+            case "newest" -> NEWEST;
+            case "clicks" -> Sort.by(Sort.Direction.DESC, "clickCount").and(NEWEST);
+            default -> throw new BadRequestException("order must be newest or clicks");
+        };
     }
 
     @Operation(summary = "How your links stand", description = "Counts all of the authenticated user's links by safety state, for the dashboard's summary.", security = @SecurityRequirement(name = "Bearer Authentication"))

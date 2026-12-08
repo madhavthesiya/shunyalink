@@ -1563,6 +1563,7 @@ export interface operations {
                 userId: number;
                 search?: string;
                 blocked?: boolean;
+                order?: string;
                 pageable: components["schemas"]["Pageable"];
             };
             header?: never;
