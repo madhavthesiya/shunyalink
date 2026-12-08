@@ -1,0 +1,4 @@
+# Downloaded lists, sampled feed cases and recorded answers: licences, and live phishing links (README)
+data/
+# The owner's API keys for the collect step
+keys.env
