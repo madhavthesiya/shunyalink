@@ -28,6 +28,10 @@ be relied on. Both measurements were real; the second one is the one that decide
 
 The lesson I took twice in one day: one observation is a sample, not a property of the system.
 
+Switched the same evening: `madhavv.me` verified in Resend (region Tokyo; DKIM, two CNAMEs for SPF and bounces, and
+DMARC `p=none`, no MX), `RESEND_API_KEY` set in Render, and a password-reset email arrived from
+`no-reply@madhavv.me`. The privacy page now names Resend instead of Gmail.
+
 ## Options
 
 | Question | Options | Chosen |

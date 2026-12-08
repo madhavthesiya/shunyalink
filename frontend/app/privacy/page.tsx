@@ -51,7 +51,8 @@ export default function PrivacyPage() {
         <li><strong>Google Gemini</strong> and <strong>Groq</strong> (AI services) are given a link&apos;s destination to check it
           for phishing, and its page title and description to suggest a name. They also see the coding statistics on a profile when you ask for
           a roast.</li>
-        <li><strong>Gmail</strong> sends our emails. <strong>Cloudinary</strong> stores profile pictures.</li>
+        <li><strong>Resend</strong> sends our emails, so it is given your email address and what the email says.
+          <strong> Cloudinary</strong> stores profile pictures.</li>
         <li>For coding profiles, we read your public statistics from <strong>LeetCode</strong>, <strong>Codeforces</strong>,
           <strong> GitHub</strong>, <strong>CodeChef</strong> and <strong>AtCoder</strong> (AtCoder&apos;s solved count from
           <strong> AtCoder Problems</strong>, kenkoooo.com), using the usernames you add.</li>
