@@ -136,6 +136,28 @@ What this says:
    them, re-checks or an agent (PR 8), has to look beyond the URL string.
 5. **Our own cases overstate again, less this time:** C catches 76% of them against 37% of real phishing.
 
+## After the rule fixes (9 Dec): C no longer passes, and the AI is off
+
+Two fixes to the URL-shape rules: `MIXED_SCRIPT_HOST` follows Unicode's moderately restrictive profile, so the Japanese
+domain from the rules-only run is no longer a false alarm; and 21 brands were added, chosen from the dev split. The
+same recorded answers, re-scored:
+[`results/2026-12-09-sb-ai-rules-fixed.md`](../../eval/linkguard/results/2026-12-09-sb-ai-rules-fixed.md).
+
+| Test split | Adverse caught | Recall (95% CI) | False alarms | False-positive rate (95% CI) |
+|---|---|---|---|---|
+| B: Safe Browsing + URL-shape rules | 87 of 349 | 24.9% (20.7–29.7%) | 0 of 364 | 0.0% (0.0–1.0%) |
+| A: B + the AI on every link | 320 of 349 | 91.7% (88.3–94.2%) | 160 of 364 | 44.0% (38.9–49.1%) |
+| C: B + the AI on links with a shape signal | 137 of 349 | 39.3% (34.3–44.5%) | 4 of 364 | 1.1% (0.4–2.8%) |
+
+**Decision, by the same rule: `ai.mode=OFF`** ([ADR 0061](../adr/0061-ai-off-and-a-flag-only-holds-for-review.md)). C's
+four false alarms didn't change; B's one did, so C's rise is now 1.1 points against a limit of 1.0. Neither AI variant
+passes. The rule was not changed to keep the AI, and the Japanese fix was not undone to pass it.
+
+Two cautions on these numbers. The Japanese bug was found on the test split, so B's 0 false alarms is a little
+flattering; the brands came from dev only. And dev moved more than test (C: 35.1% → 45.7%), as tuning on dev should.
+
+Since then an AI flag only holds a link for review, in every mode; blocking is for Safe Browsing and operators.
+
 ## Known biases
 
 - **Feeds overlap Google's lists.** Phishing feeds are often built from the same reports that feed Safe Browsing, so B
@@ -155,6 +177,9 @@ What this says:
 
 1. ~~The owner runs `collect` with the keys, then `score`.~~ Done 8–9 Dec (Groq answers).
 2. ~~The A/B/C tables and the decision.~~ Above; `ai.mode=AMBIGUOUS` shipped with them (ADR 0060).
-3. A Gemini run, when Gemini answers, reported beside the Groq one. Needs the collect step to keep a second set of
-   answers.
-4. `MIXED_SCRIPT_HOST` on Japanese domains (finding 3 of the rules-only run), developed on the dev split.
+3. ~~`MIXED_SCRIPT_HOST` on Japanese domains.~~ Fixed 9 Dec; with it, C no longer passes and the AI is off (ADR 0061).
+4. **The AI's re-test, fixed before its answers exist.** A prompt without "when in doubt, answer true", asked once per
+   link with `-Dlinkguard.eval.provider=groq` (or `gemini`) and `-Dlinkguard.eval.label=prompt-v2`, which keep
+   those answers apart from the 8 Dec ones and reuse their Safe Browsing answers. Judged by the rule above, unchanged,
+   on the test split, against B with the rules as they are now. If C passes, `ai.mode=AMBIGUOUS` comes back, and its
+   flags only hold links for review.

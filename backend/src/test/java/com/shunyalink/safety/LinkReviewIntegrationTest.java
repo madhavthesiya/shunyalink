@@ -170,8 +170,8 @@ class LinkReviewIntegrationTest extends BaseIntegrationTest {
     }
 
     /**
-     * While LinkGuard observes, an AI flag alone blocks (ADR 0035, rule 5). It is still a doubt, not hard evidence: after a
-     * person allowed the page, the model saying "phishing" again on a re-check must not block it, or email its owner.
+     * An AI flag is a doubt, not hard evidence: it only holds a link for review (ADR 0061). After a person allowed the
+     * page, the model saying "phishing" again on a re-check must not even do that, or email its owner.
      */
     @Test
     void afterAnOperatorAllowsALink_anAiFlagOnTheSamePage_doesntBlockItAgain() throws Exception {
@@ -189,7 +189,7 @@ class LinkReviewIntegrationTest extends BaseIntegrationTest {
                 .containsEntry("security_state", "ALLOWED").containsEntry("status", "ACTIVE").containsEntry("told", false);
         assertThat(jdbc.queryForObject("SELECT r.decision FROM link_scan_result r JOIN urls u ON u.id = r.url_id"
                 + " WHERE u.short_id = 'it-rev-held' ORDER BY r.id DESC LIMIT 1", String.class))
-                .as("the check's own verdict is still recorded as it was").isEqualTo("BLOCKED");
+                .as("the check's own verdict is still recorded as it was").isEqualTo("REVIEW");
     }
 
     /** The allow was for the page the operator looked at. Pointed somewhere else, the link is judged afresh. */

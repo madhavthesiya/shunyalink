@@ -1,6 +1,6 @@
 # ADR 0060: The AI is asked only about links with a URL-shape signal
 
-- **Status:** Accepted (9 Dec 2026)
+- **Status:** Accepted (9 Dec 2026); its `ai.mode` superseded by [ADR 0061](0061-ai-off-and-a-flag-only-holds-for-review.md) the same day
 - **Code:** `app.linkguard.ai.mode=AMBIGUOUS` (`application.properties`, and the default in `LinkScanPipeline`)
 - **Evidence:** [evaluation.md](../linkguard/evaluation.md), [results](../../eval/linkguard/results/2026-12-08-sb-ai.md)
 - **Follows:** [ADR 0058](0058-evaluate-on-uncommitted-feeds-against-a-fixed-gate.md) (the decision rule, fixed in advance)

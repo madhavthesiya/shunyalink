@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Policy v1 as a table: each rule, the conflicts between them (first match wins), and missing evidence. Signals are
@@ -23,14 +22,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class PolicyV1Test {
 
-    private final PolicyV1 policy = new PolicyV1(SecurityState.BLOCKED);
+    private final PolicyV1 policy = new PolicyV1();
 
     @ParameterizedTest(name = "[{index}] {0} + {1} + AI {2} → {3} by {4}")
     @CsvSource(delimiter = '|', textBlock = """
             # reputation | signals                               | AI          | state   | rule
             # each rule on its own
             MATCH        | -                                     | NOT_ASKED   | BLOCKED | SAFE_BROWSING_MATCH
-            NO_MATCH     | -                                     | FLAGGED     | BLOCKED | AI_FLAGGED
+            NO_MATCH     | -                                     | FLAGGED     | REVIEW  | AI_FLAGGED
             NO_MATCH     | S:BRAND_LOOKALIKE                     | CLEAR       | REVIEW  | STRONG_SIGNAL
             UNAVAILABLE  | -                                     | CLEAR       | UNKNOWN | REPUTATION_UNAVAILABLE
             NO_MATCH     | W:CREDENTIAL_WORDS W:DEEP_SUBDOMAINS  | CLEAR       | REVIEW  | WEAK_SIGNALS_COMBINED
@@ -38,7 +37,7 @@ class PolicyV1Test {
             # conflicts: the first matching rule wins
             MATCH        | -                                     | CLEAR       | BLOCKED | SAFE_BROWSING_MATCH
             MATCH        | S:BRAND_LOOKALIKE                     | FLAGGED     | BLOCKED | SAFE_BROWSING_MATCH
-            NO_MATCH     | S:IP_LITERAL_HOST                     | FLAGGED     | BLOCKED | AI_FLAGGED
+            NO_MATCH     | S:IP_LITERAL_HOST                     | FLAGGED     | REVIEW  | AI_FLAGGED
             UNAVAILABLE  | S:USERINFO_IN_URL                     | CLEAR       | REVIEW  | STRONG_SIGNAL
             UNAVAILABLE  | W:CREDENTIAL_WORDS W:DEEP_SUBDOMAINS  | CLEAR       | UNKNOWN | REPUTATION_UNAVAILABLE
             # missing evidence
@@ -82,20 +81,13 @@ class PolicyV1Test {
         assertThat(decision.reasonCodes()).containsExactly("NO_ADVERSE_EVIDENCE", "SAFE_BROWSING_DISABLED");
     }
 
+    /** ADR 0061: a model's opinion alone holds a link for a person to look at, in every enforcement mode. */
     @Test
-    void fromPr6_anAiFlagOnlyHoldsTheLinkForReview_aModelAloneNeverBlocks() {
-        var reviewOnly = new PolicyV1(SecurityState.REVIEW);
-
-        assertThat(reviewOnly.decide(new Evidence(Reputation.NO_MATCH, List.of(), AiOpinion.FLAGGED)).state())
+    void anAiFlagOnlyHoldsTheLinkForReview_aModelAloneNeverBlocks() {
+        assertThat(policy.decide(new Evidence(Reputation.NO_MATCH, List.of(), AiOpinion.FLAGGED)).state())
                 .isEqualTo(SecurityState.REVIEW);
-        assertThat(reviewOnly.decide(new Evidence(Reputation.MATCH, List.of(), AiOpinion.FLAGGED)).state())
+        assertThat(policy.decide(new Evidence(Reputation.MATCH, List.of(), AiOpinion.FLAGGED)).state())
                 .as("an authoritative list still blocks").isEqualTo(SecurityState.BLOCKED);
-    }
-
-    @Test
-    void anAiFlag_canOnlyBlockOrHoldForReview() {
-        assertThatThrownBy(() -> new PolicyV1(SecurityState.ALLOWED)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PolicyV1(SecurityState.UNKNOWN)).isInstanceOf(IllegalArgumentException.class);
     }
 
     private static List<UrlSignal> signals(String spec) {

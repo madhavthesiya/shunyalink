@@ -6,7 +6,6 @@ import com.google.common.net.InternetDomainName;
 import com.shunyalink.cp.LlmIntegrationService;
 import com.shunyalink.safety.SafeBrowsingClient;
 import com.shunyalink.safety.SafeBrowsingClient.Verdict;
-import com.shunyalink.safety.SecurityState;
 import com.shunyalink.safety.job.ScanFailedException;
 import com.shunyalink.safety.job.ScanStage;
 import com.shunyalink.safety.job.ScanTrigger;
@@ -425,7 +424,7 @@ class LinkGuardEvaluation {
         SafeUrlFetcher noFetching = mock(SafeUrlFetcher.class); // finds no landing page: nothing is ever fetched
 
         LinkScanPipeline warmUp = new LinkScanPipeline(safeBrowsing, new UrlShapeSignals(), ai,
-                new PolicyV1(SecurityState.REVIEW), noFetching, AiMode.OFF);
+                new PolicyV1(), noFetching, AiMode.OFF);
         for (Case c : cases) { // so the timings below are steady-state, not class loading and the JIT
             try {
                 warmUp.scan(new ScanStage.Target(0, c.url(), 1, ScanTrigger.CREATED));
@@ -436,7 +435,7 @@ class LinkGuardEvaluation {
         Map<String, List<Result>> results = new LinkedHashMap<>();
         for (Variant v : variants) {
             LinkScanPipeline pipeline = new LinkScanPipeline(safeBrowsing, new UrlShapeSignals(), ai,
-                    new PolicyV1(SecurityState.REVIEW), noFetching, v.mode());
+                    new PolicyV1(), noFetching, v.mode());
             List<Result> list = new ArrayList<>();
             for (Case c : cases) {
                 Evidence e = byUrl.get(c.url());

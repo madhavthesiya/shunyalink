@@ -19,7 +19,7 @@ class LinkSafetyCheckTest {
 
     private final SafeBrowsingClient safeBrowsing = mock(SafeBrowsingClient.class);
     private final LinkSafetyCheck check =
-            new LinkSafetyCheck(safeBrowsing, new UrlShapeSignals(), new PolicyV1(SecurityState.BLOCKED));
+            new LinkSafetyCheck(safeBrowsing, new UrlShapeSignals(), new PolicyV1());
 
     @Test
     void aUrlOnGooglesLists_isRefused() {
