@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <PlainPage title="Privacy" updated="6 December 2026">
+    <PlainPage title="Privacy" updated="8 December 2026">
       <p>
         ShunyaLink is a free project built and run by one person, Madhav Thesiya. This page says what it keeps, why, who else
         sees it, and how to have it removed. It describes what the code does today.
@@ -53,8 +53,10 @@ export default function PrivacyPage() {
           a roast.</li>
         <li><strong>Gmail</strong> sends our emails. <strong>Cloudinary</strong> stores profile pictures.</li>
         <li>For coding profiles, we read your public statistics from <strong>LeetCode</strong>, <strong>Codeforces</strong>,
-          <strong> GitHub</strong> and <strong>CodeChef</strong> (CodeChef through <strong>ScraperAPI</strong>), using the
-          usernames you add.</li>
+          <strong> GitHub</strong>, <strong>CodeChef</strong> and <strong>AtCoder</strong> (AtCoder&apos;s solved count from
+          <strong> AtCoder Problems</strong>, kenkoooo.com), using the usernames you add.</li>
+        <li><strong>Google Forms</strong> collects feedback, if you choose to send it. It is a separate form: your name and email
+          are only included if you type them in.</li>
       </ul>
       <p>We don&apos;t sell anything about anyone, and there are no ads or trackers.</p>
 

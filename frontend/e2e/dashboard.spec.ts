@@ -276,3 +276,13 @@ test("the logo in the menu goes to the home page, and each page names itself in 
   await page.getByRole("navigation", { name: "Dashboard" }).getByRole("link", { name: "ShunyaLink home" }).click();
   await expect(page).toHaveURL("/");
 });
+
+test("feedback is one click away: in the wide menu, and on the account page where a phone's bar has no room", async ({ page }) => {
+  const form = "https://forms.gle/MsLPHbCpPorKKH9W7";
+  await open(page, "/dashboard/account");
+  await expect(page.getByRole("navigation", { name: "Dashboard" }).getByRole("link", { name: "Send feedback" })).toHaveAttribute("href", form);
+  await expect(page.getByRole("main").getByRole("link", { name: "Send feedback" })).toHaveAttribute("href", form);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.getByRole("navigation", { name: "Dashboard" }).getByRole("link", { name: "Send feedback" })).toBeHidden();
+  await expect(page.getByRole("main").getByRole("link", { name: "Send feedback" })).toBeVisible();
+});

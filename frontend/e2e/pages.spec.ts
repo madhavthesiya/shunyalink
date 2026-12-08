@@ -317,3 +317,10 @@ test("the footer leads to the report page", async ({ page }) => {
   await page.getByRole("contentinfo").getByRole("link", { name: "Report a link" }).click();
   await expect(page).toHaveURL("/report");
 });
+
+test("the footer offers the feedback form, and the privacy page says where feedback goes", async ({ page }) => {
+  await open(page, "/");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Send feedback" })).toHaveAttribute("href", "https://forms.gle/MsLPHbCpPorKKH9W7");
+  await open(page, "/privacy");
+  await expect(page.getByText(/Google Forms collects feedback, if you choose to send it/)).toBeVisible();
+});

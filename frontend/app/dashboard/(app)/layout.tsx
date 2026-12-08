@@ -12,6 +12,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import { useProfile } from "@/hooks/use-links";
 import { useLogOut } from "@/hooks/use-log-out";
+import { FEEDBACK_URL } from "@/lib/feedback";
 import { getToken } from "@/lib/session";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -53,6 +54,8 @@ function Frame({ children }: { children: React.ReactNode }) {
       menu={menu.map(({ name, href }) => <Link key={name} href={href} aria-current={path === href || (name === "Links" && path.startsWith("/dashboard/insights")) ? "page" : undefined} className={menuItem}>{name}</Link>)}
       end={
         <div className="flex items-center @5xl:w-full @5xl:flex-col @5xl:items-stretch @5xl:gap-1">
+          {/* a phone's bar has no room; the account page has it too */}
+          <a href={FEEDBACK_URL} className="hidden rounded-md px-2.5 py-2 hover:bg-deep-ink/10 @5xl:block">Send feedback</a>
           {/* Who is logged in, as every app's menu says; a phone's bar has no room, and the account page says it too */}
           {profile && (
             <Link href="/dashboard/account" className="hidden min-w-0 rounded-md px-2.5 py-2 hover:bg-deep-ink/10 @5xl:block">
