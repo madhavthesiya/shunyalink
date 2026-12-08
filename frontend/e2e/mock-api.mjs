@@ -82,6 +82,14 @@ const CHECKS = { ALLOWED: [fine], BLOCKED: [{ result: "BLOCKED", reasons: ["SAFE
 
 const received = [];
 const reported = new Set(); // like the server's one-a-day limit: a second report of the same link is refused
+const usage = {
+  readAt: "2026-12-08T18:00:00Z",
+  people: { signUps: 4, signUpsLast7Days: 3, verified: 2 },
+  links: { links: 9, madeLast7Days: 6, madeWithoutAccount: 2, creatorsLast7Days: 3, visitedLast7Days: 5, visits: 1241 },
+  linkGuard: { linksByState: { ALLOWED: 6, LEGACY: 2, REVIEW: 1 }, checksLast7Days: 7, checksThatAskedAiLast7Days: 1 },
+  reports: { reports: 1, reportsLast7Days: 1 },
+};
+
 let reviewQueue = [
   { shortId: "Hd7Rv2p", title: "Paypal login", longUrl: "https://paypa1-secure.com/login", state: "REVIEW", securityVersion: 3,
     lastCheckedAt: "2026-12-06T01:00:00Z", reports: 0, reasons: [], notes: [] },
@@ -146,6 +154,13 @@ http.createServer((req, res) => {
   if (pathname === "/api/v1/profile/me" && session.sl_access === "operator-token") {
     return res.writeHead(200, { "Content-Type": "application/json" })
       .end(JSON.stringify({ ...routes["GET /api/v1/profile/me"], operator: true }));
+  }
+  if (pathname === "/api/v1/admin/usage") {
+    // Like the server: to anyone but an operator, the numbers don't exist
+    if (session.sl_access !== "operator-token") {
+      return res.writeHead(404, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 404, detail: "Not found" }));
+    }
+    return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(usage));
   }
   if (pathname.startsWith("/api/v1/admin/review")) {
     // Like the server: to anyone but an operator, the review queue doesn't exist
