@@ -8,7 +8,7 @@
 <p align="center">
   <strong>Short links that are still checked after you share them.</strong><br>
   A link shortener with bio pages and coding profiles, built around LinkGuard: every link is checked<br>
-  before it works and again every 6 hours, and every number here links to how it was measured.
+  when it's made and again every 6 hours. Every number below links to how it was measured.
 </p>
 
 <p align="center">
@@ -23,6 +23,10 @@
   <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
   <a href="#whats-guaranteed">Guarantees</a> &nbsp;·&nbsp;
   <a href="#documentation">Documentation</a>
+</p>
+
+<p align="center">
+  <img alt="The dashboard: five links with when each was made, its clicks and its safety; one is marked Blocked, and a banner says four links are fine and one is blocked. Beside the list, the open link shows 'No issues, checked 4 minutes ago', its short address with a Copy button, and a chart of its clicks." src="docs/screenshots/dashboard.jpg" width="100%">
 </p>
 
 <p align="center">
@@ -50,41 +54,41 @@ password-protected and expiring links.
   <tr>
     <td width="50%" valign="top">
       <b>A job queue in PostgreSQL, not in memory</b><br>
-      Scans are rows, claimed with <code>FOR UPDATE SKIP LOCKED</code> and leased. Between claim and publish no transaction or connection is held, because the pool has two. A lease token, the destination's version and a lock on the link fence every publish: a scan can run twice, but only one result lands. <a href="docs/adr/0031-linkguard-in-the-monolith-with-a-postgres-job-queue.md">ADR 0031</a>
+      Scans are rows, claimed with <code>FOR UPDATE SKIP LOCKED</code> and leased, and no connection is held while one runs. A lease token, the destination's version and a row lock fence every publish: a scan can run twice, but only one result lands. <a href="docs/adr/0031-linkguard-in-the-monolith-with-a-postgres-job-queue.md">ADR 0031</a>
     </td>
     <td width="50%" valign="top">
       <b>Rules decide, and say why</b><br>
-      Policy v1 is six ordered rules in a pure function. Every verdict names the rule that matched and cites its evidence. An outage never makes a link "allowed", and a scan never lifts a block; only a person does. <a href="docs/adr/0035-policy-v1-deterministic-rules-ai-advisory.md">ADR 0035</a>
+      Policy v1 is six ordered rules in a pure function, and every verdict names the rule and the evidence. An outage never makes a link "allowed", and only a person lifts a block. <a href="docs/adr/0035-policy-v1-deterministic-rules-ai-advisory.md">ADR 0035</a>
     </td>
   </tr>
   <tr>
     <td valign="top">
       <b>Checked again, where it really leads</b><br>
-      Each link has its own due time, so a server that slept catches up. Every 6 hours (±10%) it goes back to Safe Browsing in batches of 250, with the page the link lands on, found by HEAD requests (at most 6 hops in 10 s). A new landing site gets a full check. <a href="docs/adr/0042-every-link-has-a-due-time.md">ADR 0042</a>, <a href="docs/adr/0043-follow-where-a-page-sends-visitors.md">0043</a>
+      Every link has its own due time and is checked every 6 hours, together with the page it really lands on (HEAD requests, up to 6 hops). A server that slept catches up; a new landing site gets a full check. <a href="docs/adr/0042-every-link-has-a-due-time.md">ADR 0042</a>, <a href="docs/adr/0043-follow-where-a-page-sends-visitors.md">0043</a>
     </td>
     <td valign="top">
       <b>One gate for every way in</b><br>
-      Redirects, cached or not, link previews for WhatsApp and Slack, the password page and bio pages all ask the same <code>VisitorGate</code>. The right password doesn't open a blocked link. In observe mode it counts what enforcement would have stopped. <a href="docs/adr/0038-one-visitor-gate-and-a-cache-that-is-rechecked.md">ADR 0038</a>
+      Redirects, cached or not, chat-app previews, the password page and bio pages all ask one <code>VisitorGate</code>. The right password doesn't open a blocked link. <a href="docs/adr/0038-one-visitor-gate-and-a-cache-that-is-rechecked.md">ADR 0038</a>
     </td>
   </tr>
   <tr>
     <td valign="top">
       <b>A cache that can't hide a block</b><br>
-      A cached redirect is trusted for 60 s after PostgreSQL was read; then one request refreshes it while the rest keep using it. Missing links are remembered for 60 s, and entries expire at 24 h ± 30 min so they don't all go at once. Redis sits behind a circuit breaker: if it fails, redirects read PostgreSQL. <a href="backend/src/main/java/com/shunyalink/cache/RedirectCache.java">Code</a>
+      A cached redirect is trusted for 60 s, then one request refreshes it while the rest carry on. Redis sits behind a circuit breaker: if it fails, redirects read PostgreSQL. <a href="backend/src/main/java/com/shunyalink/cache/RedirectCache.java">Code</a>
     </td>
     <td valign="top">
       <b>Fetching people's URLs without SSRF</b><br>
-      Only http(s) on ports 80 and 443, to hosts whose every address is public, each redirect checked again. The HTTP client resolves names only through the guard, so DNS rebinding can't swap in an internal address between the check and the connection. <a href="docs/adr/0032-connect-only-to-the-address-the-guard-checked.md">ADR 0032</a>
+      Only http(s) on ports 80 and 443, to public addresses, with every hop checked. Names are resolved only through the guard, so DNS rebinding can't slip in an internal address. <a href="docs/adr/0032-connect-only-to-the-address-the-guard-checked.md">ADR 0032</a>
     </td>
   </tr>
   <tr>
     <td valign="top">
       <b>Short codes that can't be counted</b><br>
-      Automatic codes are a keyed 4-round Feistel permutation of the row id: 7 characters, never a collision, never a retry, and they reveal neither the order links were made in nor how many exist. <a href="docs/adr/0034-unguessable-short-codes-keyed-feistel.md">ADR 0034</a>
+      A keyed Feistel permutation of the row id: 7 characters, no collisions, no retries, and no hint of how many links exist or in what order they were made. <a href="docs/adr/0034-unguessable-short-codes-keyed-feistel.md">ADR 0034</a>
     </td>
     <td valign="top">
       <b>Deploys that prove themselves</b><br>
-      CI publishes a non-root image that Trivy has scanned. The deploy waits until the API reports the new commit, checks health and a real redirect, and rolls back on its own if any of that fails. Tests run the previous release's own SQL against the new schema, so a rollback still blocks what was blocked. <a href="docs/adr/0045-render-free-with-ghcr.md">ADR 0045</a>
+      The deploy waits for the new commit, checks health and a real redirect, and rolls itself back if any of that fails. Tests run the previous release's SQL against the new schema, so a rollback still blocks what was blocked. <a href="docs/adr/0045-render-free-with-ghcr.md">ADR 0045</a>
     </td>
   </tr>
 </table>
@@ -97,16 +101,15 @@ password-protected and expiring links.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img alt="The home page: the headline 'Every link you share, under control', a field to paste a long link with a Shorten button, and four things every link gets: a short address, a QR code, a safety check, and an optional end date and password." src="docs/screenshots/home.jpg"></td>
-    <td width="50%" valign="top"><img alt="The dashboard: five links with when each was made, its clicks and its safety; one is marked Blocked, and a banner says four links are fine and one is blocked. Beside the list, the open link shows 'No issues, checked 3 minutes ago', its short address with a Copy button, and a chart of its clicks." src="docs/screenshots/dashboard.jpg"></td>
+    <td width="50%" valign="top"><img alt="The home page: the headline 'Every link you share, under control', a field to paste a long link with a Shorten button, and four things every link gets: a short address, a QR code, a safety check, and an optional end date and password." src="docs/screenshots/home.jpg"><br><sub>The home page: paste a link, get a short one.</sub></td>
+    <td width="50%" valign="top"><img alt="The page a visitor sees instead of a blocked link: 'This link is blocked', on orange, explaining that the destination was flagged and isn't shown so nobody opens it by accident." src="docs/screenshots/blocked.jpg"><br><sub>What a visitor sees instead of a blocked link.</sub></td>
   </tr>
   <tr>
-    <td valign="top"><img alt="The page a visitor sees instead of a blocked link: 'This link is blocked', on orange, explaining that the destination was flagged and isn't shown so nobody opens it by accident." src="docs/screenshots/blocked.jpg"></td>
-    <td valign="top" align="center"><img alt="A bio page on a phone, in dark mode: a name, a short bio and three links, each with its site and 'Checked 3 minutes ago'; below, a note that a link that turns dangerous disappears from the page." src="docs/screenshots/bio-mobile.jpg" width="240"></td>
+    <td colspan="2" align="center"><img alt="A bio page on a phone, in dark mode: a name, a short bio and three links, each with its site and 'Checked 4 minutes ago'; below, a note that a link that turns dangerous disappears from the page." src="docs/screenshots/bio-mobile.jpg" width="260"><br><sub>A bio page on a phone. Each link says when it was last checked.</sub></td>
   </tr>
 </table>
 
-<sub>A local copy with a seeded demo account, so the short addresses start with <code>127.0.0.1</code>.</sub>
+<sub>All from a local copy with a seeded demo account, so the short addresses start with <code>127.0.0.1</code>.</sub>
 
 ## Quick start
 
