@@ -155,9 +155,9 @@ Emails go out through Resend with `RESEND_API_KEY`, or over Gmail SMTP with an a
 <br>
 
 ```bash
-cd backend && ./mvnw verify      # 711 tests; the integration tests start PostgreSQL 16 and Redis in Docker
+cd backend && ./mvnw verify      # 715 tests; the integration tests start PostgreSQL 16 and Redis in Docker
 cd frontend && npm ci
-npm run typecheck && npm run lint && npm test       # 72 unit tests
+npm run typecheck && npm run lint && npm test       # 75 unit tests
 npx playwright install chromium && npm run test:e2e # 121 browser tests, against a mock API
 ```
 
