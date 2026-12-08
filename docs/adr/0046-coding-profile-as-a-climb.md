@@ -1,6 +1,6 @@
 # ADR 0046: The coding profile is drawn as a climb, rendered on the server
 
-- **Status:** Accepted (6 Dec 2026).
+- **Status:** Accepted (6 Dec 2026). The layout (point 1) and the difficulty colours (point 5) are superseded by [ADR 0052](0052-coding-profile-as-a-portfolio.md) (8 Dec 2026).
 - **Code:** `frontend/app/cp/[username]/page.tsx`, `frontend/components/cp/` (`cp-page.tsx`, `climb.tsx`, `roast.tsx`),
   `frontend/lib/cp.ts` (and its tests), `serverGet` in `frontend/lib/api.ts`.
 - **Design:** the owner chose it on 6 Dec from three concepts (A chain, B scorecard, C climb): C's climb as the hero, A's table under it.

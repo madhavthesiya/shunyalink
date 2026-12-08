@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cfRank, climb, contests, headline, nextRank, num, rows } from "./cp";
+import { cfRank, contests, level, nextRank, num, practice, ratingSeries, rows, scale, strongestTopics, tiles } from "./cp";
 
 describe("ranks", () => {
   it("puts a rating in the rank whose lower edge it has reached", () => {
@@ -33,49 +33,107 @@ describe("numbers from the platforms", () => {
   });
 });
 
-describe("the headline", () => {
-  it("leads with the distance to the next Codeforces rank", () => {
-    expect(headline({ codeforces: { rating: 1642 }, leetcode: { totalSolved: 412 } })).toBe("258 points from Candidate Master");
+describe("rating history", () => {
+  it("has a series per platform with two or more complete contests, oldest first", () => {
+    const series = ratingSeries({
+      codeforces: { ratingHistory: [
+        { contestName: "Round 2", newRating: 1300, oldRating: 1200, ratingUpdateTimeSeconds: 20 },
+        { contestName: "Round 1", newRating: 1200, oldRating: 0, ratingUpdateTimeSeconds: 10 },
+      ] },
+      leetcode: { ratingHistory: [
+        { contestName: "Weekly 402", time: 300, rating: 1560 },
+        { contestName: "Weekly 401", time: 200, rating: 1500 },
+        { contestName: "Weekly 403", time: 400 },
+      ] },
+    });
+    expect(series).toEqual([
+      { platform: "Codeforces", points: [{ name: "Round 1", time: 10, rating: 1200 }, { name: "Round 2", time: 20, rating: 1300 }] },
+      { platform: "LeetCode", points: [{ name: "Weekly 401", time: 200, rating: 1500 }, { name: "Weekly 402", time: 300, rating: 1560 }] },
+    ]);
   });
 
-  it("falls back in order: LeetCode, other solved problems, GitHub, nothing", () => {
-    expect(headline({ codeforces: { rating: 0 }, leetcode: { totalSolved: 1412 } })).toBe("1,412 problems solved on LeetCode");
-    expect(headline({ codechef: { totalSolved: 30, rating: "N/A" }, atcoder: { totalSolved: 12 } })).toBe("42 problems solved");
-    expect(headline({ github: { publicRepos: 38 } })).toBe("38 public repositories on GitHub");
-    expect(headline({ codechef: { totalSolved: 0, rating: "N/A" } })).toBeNull();
+  it("leaves out a platform with a single contest, since one point is not a line", () => {
+    expect(ratingSeries({ leetcode: { ratingHistory: [{ time: 1, rating: 1500 }] } })).toEqual([]);
+  });
+
+  it("frames the ratings in round hundreds with at most five lines", () => {
+    expect(scale([1180, 1410, 1718, 1642])).toEqual({ lo: 1100, hi: 1800, ticks: [1200, 1400, 1600, 1800] });
+    expect(scale([1500, 1520])).toEqual({ lo: 1400, hi: 1600, ticks: [1400, 1450, 1500, 1550, 1600] });
   });
 });
 
-describe("the climb", () => {
-  const history = [1180, 1410, 1718, 1642].map((newRating) => ({ newRating }));
-  const shape = climb(history, 1000, 400);
+describe("a year of practice", () => {
+  const today = new Date("2026-12-08T15:00:00Z"); // a Tuesday
+  const year = practice({
+    codeforces: { activity: { "2026-12-08": 2, "2026-12-07": 1, "2026-12-05": 3, "2025-11-30": 9 } },
+    leetcode: { activity: { "2026-12-07": 2, "2026-11-01": 1 } },
+  }, today)!;
 
-  it("draws every contest from left to right, higher ratings higher up", () => {
-    expect(shape.points.map((p) => p.x)).toEqual([0, 333, 667, 1000]);
-    expect(shape.points[2].y).toBeLessThan(shape.points[1].y);
-    expect(shape.peak.rating).toBe(1718);
-    expect(shape.last.rating).toBe(1642);
+  it("adds both platforms' submissions up, day by day, over the past year only", () => {
+    expect(year.total).toBe(9);
+    expect(year.activeDays).toBe(4);
+    expect(year.most).toBe(3);
   });
 
-  it("keeps the next rank in the picture, and a layer for every rank the line passes through", () => {
-    expect(shape.points.every((p) => p.y > 0 && p.y <= 400)).toBe(true);
-    expect(shape.layers.map((l) => l.name)).toEqual(["Newbie", "Pupil", "Specialist", "Expert", "Candidate Master"]);
-    const cm = shape.layers.find((l) => l.name === "Candidate Master")!;
-    expect(cm.top).toBe(0);
-    expect(cm.top + cm.height).toBeLessThan(shape.peak.y);
+  it("counts the streak that is still going, and the longest one", () => {
+    expect(year.current).toBe(2);
+    expect(year.longest).toBe(2);
+    const missedToday = practice({ leetcode: { activity: { "2026-12-07": 1, "2026-12-06": 1, "2026-12-04": 1 } } }, today)!;
+    expect(missedToday.current).toBe(2);
+    expect(practice({ leetcode: { activity: { "2026-12-05": 1 } } }, today)!.current).toBe(0);
   });
 
-  it("draws the next rank as the goal above the line, and none when it's far out of reach", () => {
-    expect(shape.goal).toEqual({ name: "Candidate Master", rating: 1900, y: expect.any(Number) });
-    expect(shape.goal!.y).toBeGreaterThan(0);
-    expect(shape.goal!.y).toBeLessThan(shape.peak.y);
-    expect(climb([{ newRating: 1000 }, { newRating: 1050 }], 1000, 400).goal).toEqual({ name: "Pupil", rating: 1200, y: expect.any(Number) });
-    expect(climb([{ newRating: 700 }, { newRating: 705 }], 1000, 400).goal).toBeNull();
-    expect(climb([{ newRating: 3100 }, { newRating: 3150 }], 1000, 400).goal).toBeNull();
+  it("lays the days out in weeks from Sunday, ending today; days before the year are blank", () => {
+    expect(year.weeks).toHaveLength(53);
+    expect(year.weeks[0][0]).toEqual({ date: "2025-12-07", count: null });
+    expect(year.weeks[0][2]).toEqual({ date: "2025-12-09", count: 0 });
+    expect(year.weeks[52].map((d) => d.date)).toEqual(["2026-12-06", "2026-12-07", "2026-12-08"]);
+    expect(year.weeks[52][1].count).toBe(3);
   });
 
-  it("draws a single contest in the middle", () => {
-    expect(climb([{ newRating: 1400 }], 1000, 400).points[0].x).toBe(500);
+  it("is nothing when neither platform sent its activity", () => {
+    expect(practice({ codeforces: { rating: 1500 }, leetcode: { activity: {} } }, today)).toBeNull();
+  });
+
+  it("shades a day in four steps up to the busiest day", () => {
+    expect([0, 1, 5, 8, 10].map((n) => level(n, 10))).toEqual([0, 1, 2, 4, 4]);
+  });
+});
+
+describe("topics", () => {
+  it("puts both platforms' tags under one name each, and keeps the strongest", () => {
+    const topics = strongestTopics({
+      codeforces: { topics: { greedy: 142, math: 80, dp: 76, "constructive algorithms": 61 } },
+      leetcode: { topics: { Math: 38, "Dynamic Programming": 20, Array: 150, "Hash Table": 60 } },
+    }, 5);
+    expect(topics).toEqual([
+      { name: "Array", solved: 150 },
+      { name: "Greedy", solved: 142 },
+      { name: "Math", solved: 118 },
+      { name: "Dynamic programming", solved: 96 },
+      { name: "Constructive algorithms", solved: 61 },
+    ]);
+  });
+});
+
+describe("the tiles", () => {
+  it("sums what every platform answered, and says where each number comes from", () => {
+    const portfolio = {
+      codeforces: { totalSolved: 612, ratingHistory: [1, 2, 3].map((i) => ({ newRating: 1200 + i, oldRating: 1200, ratingUpdateTimeSeconds: i })) },
+      leetcode: { totalSolved: 412, contests: 7 },
+      codechef: { totalSolved: 0, rating: "N/A" },
+    };
+    const year = { total: 9, activeDays: 187, longest: 21, current: 4, most: 3, weeks: [] };
+    expect(tiles(portfolio, year)).toEqual([
+      { label: "Problems solved", value: "1,024", note: "Codeforces 612, LeetCode 412" },
+      { label: "Contests", value: "10", note: "Codeforces 3, LeetCode 7" },
+      { label: "Active days", value: "187", note: "In the past year" },
+      { label: "Longest streak", value: "21 days", note: "4 days going now" },
+    ]);
+  });
+
+  it("leaves out a tile it has no number for", () => {
+    expect(tiles({ leetcode: { totalSolved: 1 } }, null)).toEqual([{ label: "Problems solved", value: "1", note: "LeetCode 1" }]);
   });
 });
 
@@ -89,10 +147,10 @@ describe("the platform table", () => {
       github: { publicRepos: 38 },
     });
     expect(table).toEqual([
-      { platform: "Codeforces", now: 1642, best: 1718, standing: "Expert", solved: 612 },
-      { platform: "LeetCode", now: 1876, best: 1876, standing: "Knight, rank 1,48,210", solved: 412 },
-      { platform: "CodeChef", now: null, best: null, standing: null, solved: null },
-      { platform: "AtCoder", now: 1104, best: 1130, standing: "5 Kyu", solved: null },
+      { key: "codeforces", platform: "Codeforces", now: 1642, best: 1718, standing: "Expert", solved: 612 },
+      { key: "leetcode", platform: "LeetCode", now: 1876, best: 1876, standing: "Knight, rank 1,48,210", solved: 412 },
+      { key: "codechef", platform: "CodeChef", now: null, best: null, standing: null, solved: null },
+      { key: "atcoder", platform: "AtCoder", now: 1104, best: 1130, standing: "5 Kyu", solved: null },
     ]);
   });
 

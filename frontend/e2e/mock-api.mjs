@@ -22,9 +22,19 @@ const RATINGS = [1180, 1236, 1301, 1265, 1342, 1388, 1410, 1376, 1442, 1489, 145
 const ratingHistory = RATINGS.map((newRating, i) => ({
   contestName: `Codeforces Round ${900 + i} (Div. 2)`, ratingUpdateTimeSeconds: 1736000000 + i * 2592000, oldRating: i ? RATINGS[i - 1] : 0, newRating,
 }));
+// A year of practice, counted back from today so the heatmap always has something to show: a steady pattern, the
+// last four days in a row, and one quiet day before them
+const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+const activity = (offset) => Object.fromEntries(Array.from({ length: 300 }, (_, n) => n)
+  .filter((n) => n < 4 || (n > 4 && (n * 7 + offset) % 5 < 2))
+  .map((n) => [daysAgo(n), 1 + ((n + offset) % 4)]));
+const LC_RATINGS = [1520, 1584, 1631, 1702, 1688, 1790, 1876];
 const portfolio = {
-  codeforces: { rating: 1642, maxRating: 1718, rank: "expert", totalSolved: 612, ratingHistory },
-  leetcode: { totalSolved: 412, easySolved: 180, mediumSolved: 196, hardSolved: 36, rating: 1876, maxRating: 1876, badgeName: "Knight", globalRanking: 48210 },
+  codeforces: { rating: 1642, maxRating: 1718, rank: "expert", totalSolved: 612, ratingHistory, activity: activity(0),
+    topics: { greedy: 142, math: 80, implementation: 104, dp: 56, "constructive algorithms": 61, graphs: 44, "binary search": 39 } },
+  leetcode: { totalSolved: 412, easySolved: 180, mediumSolved: 196, hardSolved: 36, rating: 1876, maxRating: 1876, badgeName: "Knight", globalRanking: 48210,
+    contests: 7, topPercentage: 6.12, activity: activity(2), topics: { Array: 150, Math: 38, "Dynamic Programming": 20, "Hash Table": 60 },
+    ratingHistory: LC_RATINGS.map((rating, i) => ({ contestName: `Weekly Contest ${395 + i}`, time: 1745000000 + i * 1209600, rating })) },
   codechef: { rating: "N/A", stars: "—", totalSolved: 0 },
   github: { publicRepos: 38, followers: 112 },
   unavailablePlatforms: ["codechef"],

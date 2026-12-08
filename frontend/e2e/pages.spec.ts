@@ -199,26 +199,46 @@ test("someone with an account isn't asked to sign up", async ({ page }) => {
   await expect(page).toHaveURL("/dashboard");
 });
 
-test("the coding profile's climb shows each contest, by pointer and by keyboard", async ({ page }) => {
+test("the coding profile's rating chart shows each contest, by pointer and by keyboard, on each platform", async ({ page }) => {
   await open(page, "/cp/@coder");
-  const climb = page.getByRole("group", { name: /Codeforces rating, 24 contests/ });
-  await climb.focus();
+  const chart = page.getByRole("group", { name: /Codeforces rating, 24 contests/ });
+  await chart.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("status")).toContainText("1642");
   await expect(page.getByRole("status")).toContainText("Codeforces Round 923");
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("status")).toContainText("1631");
   await expect(page.getByRole("status")).toContainText("−59");
-  await climb.hover({ position: { x: 5, y: 100 } });
+  await chart.hover({ position: { x: 5, y: 100 } });
   await expect(page.getByRole("status")).toContainText("first contest");
+
+  await page.getByRole("button", { name: "LeetCode", pressed: false }).click();
+  await page.getByRole("group", { name: /LeetCode rating, 7 contests/ }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("status")).toContainText("1876");
+  await expect(page.getByRole("status")).toContainText("Weekly Contest 401");
 });
 
 test("the coding profile shows real numbers only, says who didn't answer, and roasts on request", async ({ page }) => {
   await open(page, "/cp/@coder");
-  const codechef = page.getByRole("row", { name: /CodeChef/ });
+  await expect(page.getByText("Codeforces 612, LeetCode 412")).toBeVisible();
+  await expect(page.getByText("Codeforces 24, LeetCode 7")).toBeVisible();
+  await expect(page.getByText("4 days going now")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /submissions in the past year/ })).toBeVisible();
+
+  const codechef = page.getByRole("listitem", { name: "CodeChef" });
+  await expect(codechef).toContainText("Didn't answer this time");
   await expect(codechef).not.toContainText("N/A");
-  await expect(page.getByText("CodeChef didn't answer this time")).toBeVisible();
-  await expect(page.getByText("GitHub: 38 public repositories, 112 followers.")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Codeforces" })).toContainText("258 points from Candidate Master");
+
+  // Both platforms' "dp" and "Dynamic Programming" are one topic: 56 + 20
+  const topics = page.getByRole("region", { name: "Strongest topics" });
+  await expect(topics.getByRole("definition").filter({ hasText: "76" })).toHaveCount(1);
+  const github = page.getByRole("region", { name: "GitHub" });
+  await expect(github.getByRole("definition").first()).toHaveText("38");
+  await expect(github.getByRole("term").first()).toHaveText("public repositories");
+
+  await expect(page.getByRole("link", { name: /^Codeforces/ })).toHaveAttribute("href", "https://codeforces.com/profile/aarav");
   await page.getByRole("button", { name: "Roast my profile" }).click();
   await expect(page.getByText("still scared of Div. 1")).toBeVisible();
   await page.getByRole("link", { name: "Back to the bio page" }).click();

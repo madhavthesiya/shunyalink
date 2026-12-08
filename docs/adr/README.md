@@ -50,12 +50,13 @@ Each one states the context, the options considered, what was chosen and what it
 | [0043](0043-follow-where-a-page-sends-visitors.md) | Follow where a link's page sends its visitors, without opening it | Accepted |
 | [0044](0044-measured-speed-and-touch-targets.md) | Touch targets for thumbs, and speed changes only when measured | Accepted |
 | [0045](0045-render-free-with-ghcr.md) | The backend moves to Render's free plan, with images on GHCR | Accepted (amended: public image) |
-| [0046](0046-coding-profile-as-a-climb.md) | The coding profile is drawn as a climb, rendered on the server | Accepted |
+| [0046](0046-coding-profile-as-a-climb.md) | The coding profile is drawn as a climb, rendered on the server | Layout superseded by 0052 |
 | [0047](0047-public-bio-links-show-site-and-check.md) | A public bio link shows the site it goes to, and when it was last checked | Accepted |
 | [0048](0048-dashboard-summary-in-words.md) | The dashboard says how every link stands, in words, counted by the database | Accepted |
 | [0049](0049-visitor-reports-ask-for-a-check.md) | A visitor's report asks for a check; it never blocks a link | Accepted |
 | [0050](0050-operator-review.md) | A person decides what the checks couldn't settle, and a person's allow is remembered | Accepted |
 | [0051](0051-lost-keys-start-fresh.md) | The production keys were lost with the Azure app; start with new ones, and drop the legacy cipher | Accepted |
+| [0052](0052-coding-profile-as-a-portfolio.md) | The coding profile is laid out like the coding portfolios people know | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.
