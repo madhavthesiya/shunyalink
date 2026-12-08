@@ -163,8 +163,9 @@ npm run typecheck && npm run lint && npm test       # 78 unit tests
 npx playwright install chromium && npm run test:e2e # 126 browser tests, against a mock API
 ```
 
-CI runs all of these on every pull request, plus `actionlint`, a dependency review, CodeQL, the deploy scripts' own tests,
-and an image scan that first proves it rejects a known-vulnerable image.
+CI runs these on every pull request that changes their part (backend or frontend), plus `actionlint`, a dependency
+review, CodeQL, the deploy scripts' own tests, and an image scan that first proves it rejects a known-vulnerable image.
+A docs-only change skips the backend and frontend tests.
 
 </details>
 
