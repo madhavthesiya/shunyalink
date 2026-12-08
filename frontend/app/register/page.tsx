@@ -8,14 +8,15 @@ import { GoogleSignIn, OrWithEmail } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/button";
 import { useSkipIfLoggedIn } from "@/hooks/use-is-logged-in";
 import { useSubmit } from "@/hooks/use-submit";
-import { api, type Schema } from "@/lib/api";
+import { api } from "@/lib/api";
 import { startSession } from "@/lib/session";
 
 export default function RegisterPage() {
   const router = useRouter();
   useSkipIfLoggedIn();
   const signUp = async (path: string, json: object) => {
-    startSession(await api<Schema<"AuthResponse">>(path, { method: "POST", json }));
+    await api(path, { method: "POST", json }); // the answer sets the session's cookies
+    startSession();
     router.push("/dashboard");
   };
   const { busy, error, run, onSubmit } = useSubmit((form) => signUp("/api/v1/auth/register", Object.fromEntries(form)));

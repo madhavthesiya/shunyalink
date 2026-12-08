@@ -89,6 +89,7 @@ public class SecurityConfig {
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true); // Recommended for JWT/Cookie flows
+        config.setExposedHeaders(List.of("WWW-Authenticate")); // the page renews a session whose access ran out (ADR 0054)
         config.setMaxAge(3600L);
         
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

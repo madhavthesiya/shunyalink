@@ -43,7 +43,7 @@ Each one names its mitigation and the plan PR that delivers it. The paths and cl
 | T13 | **Enumeration:** sequential short codes let anyone list every link and its destination | **Mitigated** by PR 2b for new links (ADR 0034); old codes stay as created | Keyed Feistel codes for new links | 2b |
 | T14 | **Report abuse:** reports used to take down a rival's link | Not applicable yet | A report triggers a priority scan and never blocks on its own; rate-limited | 10 |
 | T15 | **Rollback unblocks a known-bad link** | **Mitigated** by PR 2: the database refuses BLOCKED without FLAGGED (ADR 0033) | Additive migrations; `BLOCKED` is mirrored into `status = FLAGGED`, which `576cfcc` honours | 2 |
-| T16 | **Session theft by XSS** (the token sits in `localStorage`) | **Open**, closing: the backend sets HttpOnly cookies (ADR 0054, step 1); closed when the site stops storing the token (step 2) | HttpOnly cookies, a rotating refresh token, a CSRF header | 7b |
+| T16 | **Session theft by XSS** (the token sits in `localStorage`) | **Mitigated** by PR 7b (ADR 0054): the session is in HttpOnly cookies, the site keeps nothing a script can read and wipes old copies; a browser test proves no script can read the login | HttpOnly cookies, a rotating refresh token, a CSRF header | 7b |
 | T17 | **Redirect availability under scanning load** | Not applicable yet | Scans never run on the redirect path; bounded worker concurrency; no connection held during provider calls; measured in k6 | 3, 12 |
 
 ## Out of scope

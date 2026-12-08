@@ -1,8 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { CORS, logIn } from "./login";
 
 async function open(page: Page, path = "/dashboard") {
-  await page.addInitScript(() => localStorage.setItem("authToken", "test-token"));
+  await logIn(page.context());
   await page.goto(path, { waitUntil: "networkidle" });
 }
 
@@ -138,11 +139,11 @@ test("an edit changes the link it was opened for, and leaves its password alone"
   const edits: [string, unknown][] = [];
   await page.route(/\/(metadata|tags)$/, (route) => {
     if (route.request().method() === "PATCH") edits.push([new URL(route.request().url()).pathname, route.request().postDataJSON()]);
-    return route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "PATCH" } });
+    return route.fulfill({ status: 200, headers: { ...CORS, "Access-Control-Allow-Headers": "content-type, x-requested-by", "Access-Control-Allow-Methods": "PATCH" } });
   });
   const link = (shortId: string) => ({ shortId, title: shortId, longUrl: "https://example.com", passwordProtected: true, securityState: "PENDING" });
   let links = [link("first")];
-  await page.route("**/my-links**", (route) => route.fulfill({ json: { content: links, totalPages: 1, totalElements: links.length }, headers: { "Access-Control-Allow-Origin": "*" } }));
+  await page.route("**/my-links**", (route) => route.fulfill({ json: { content: links, totalPages: 1, totalElements: links.length }, headers: { ...CORS } }));
   await open(page);
   await page.getByRole("button", { name: "Edit" }).click();
   links = [link("newer"), ...links]; // made on another device; the list picks it up while the dialog is open
@@ -165,7 +166,7 @@ test("the bio page is built in one place, next to what visitors will see", async
   const shown: Record<string, boolean> = { Zr5Bn1c: true }; // a blocked link that was put on the page earlier
   await page.route("**/bio-visibility", (route) => {
     if (route.request().method() === "PUT") shown[route.request().url().split("/").at(-2)!] = route.request().postDataJSON().showOnBio;
-    return route.fulfill({ status: 200, json: {}, headers: { "Access-Control-Allow-Origin": "*" } });
+    return route.fulfill({ status: 200, json: {}, headers: { ...CORS } });
   });
   await page.route("**/my-links**", async (route) => {
     const response = await route.fetch(), json = await response.json();
@@ -219,7 +220,7 @@ test("the summary says how every link stands, and leads to the blocked one", asy
 
 test("a new check is followed until it's done, and its result appears everywhere", async ({ page }) => {
   let asked = 0, running = false;
-  const security = (body: object) => ({ json: { state: "ALLOWED", checks: [], ...body }, headers: { "Access-Control-Allow-Origin": "*" } });
+  const security = (body: object) => ({ json: { state: "ALLOWED", checks: [], ...body }, headers: { ...CORS } });
   await page.route("**/Kx9Qa2m/security/recheck", (route) => { running = true; return route.fulfill(security({ checking: true })); });
   await page.route("**/Kx9Qa2m/security", (route) => {
     if (running) asked++;
@@ -246,7 +247,7 @@ test("emails about blocked links can be switched off, and the switch goes back i
   await emails.click();
   await expect(emails).not.toBeChecked();
   await expect.poll(() => sent).toEqual(['{"securityEmails":false}']); // nothing else of the profile
-  await page.route("**/profile/settings", (route) => route.fulfill({ status: 500, contentType: "application/problem+json", body: '{"detail":"Not now."}', headers: { "Access-Control-Allow-Origin": "*" } }));
+  await page.route("**/profile/settings", (route) => route.fulfill({ status: 500, contentType: "application/problem+json", body: '{"detail":"Not now."}', headers: { ...CORS } }));
   await emails.click();
   await expect(page.getByText("Not now.")).toBeVisible();
   await expect(emails).not.toBeChecked();

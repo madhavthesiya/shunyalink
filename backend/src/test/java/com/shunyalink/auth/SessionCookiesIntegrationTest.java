@@ -15,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -153,6 +154,31 @@ class SessionCookiesIntegrationTest extends BaseIntegrationTest {
 
         assertThat(refresh(mine).getStatus()).isEqualTo(401);
         assertThat(refresh(myOtherDevice).getStatus()).isEqualTo(401);
+    }
+
+    /*
+     * The access cookie lasts 15 minutes, then the browser stops sending it. Shortening is open to strangers, so
+     * without this the home page would make a logged-in person's link anonymous, and it would never reach their
+     * dashboard. The page reads the header (RFC 6750), renews the session and asks again.
+     */
+    @Test
+    void aSignedInBrowserWhoseAccessRanOut_isToldToRenew_evenOnAnOpenEndpoint() throws Exception {
+        Cookie signedIn = new Cookie("sl_signed_in", "1");
+        Cookie expired = new Cookie("sl_access", jwt.generateToken(user, EMAIL, Duration.ofSeconds(-60)));
+
+        MockHttpServletResponse shorten = http.perform(post("/api/v1/url/shorten").cookie(signedIn)
+                .header("Origin", "http://localhost:3000").header("X-Requested-By", "shunyalink")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"longUrl\":\"https://example.com\"}")).andReturn().getResponse();
+        assertThat(shorten.getStatus()).isEqualTo(401);
+        assertThat(shorten.getHeader("WWW-Authenticate")).contains("error=\"invalid_token\"");
+        assertThat(shorten.getHeader("Access-Control-Expose-Headers")).as("or the page can't read it").contains("WWW-Authenticate");
+        http.perform(get("/api/v1/profile/nobody-here").cookie(signedIn, expired)).andExpect(status().isUnauthorized());
+
+        http.perform(get("/api/v1/profile/nobody-here")).andExpect(status().isNotFound()); // a stranger is still a stranger
+        assertThat(http.perform(get("/Zz9nope").cookie(signedIn)).andReturn().getResponse().getStatus())
+                .as("a short link isn't the API").isNotEqualTo(401);
+        http.perform(post("/api/v1/auth/login").cookie(signedIn).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(EMAIL, PASSWORD))).andExpect(status().isOk()); // logging in again
     }
 
     @Test

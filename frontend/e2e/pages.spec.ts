@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { logIn } from "./login";
 
 // `shows` is content that appears only once the page has its data. Every check waits for it: measured earlier, a page
 // that is still loading passes everything.
@@ -27,10 +28,8 @@ const pages = [
 ];
 
 async function open(page: Page, path: string, { theme = "light", loggedIn = false } = {}) {
-  await page.addInitScript(([theme, loggedIn]) => {
-    localStorage.setItem("theme", theme as string);
-    if (loggedIn) localStorage.setItem("authToken", "test-token");
-  }, [theme, loggedIn]);
+  await page.addInitScript((theme) => localStorage.setItem("theme", theme), theme);
+  if (loggedIn) await logIn(page.context());
   return page.goto(path, { waitUntil: "networkidle" });
 }
 
@@ -185,7 +184,7 @@ test("a wrong link password says so, and doesn't log the visitor out", async ({ 
   await page.getByRole("textbox").fill("wrong");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Incorrect password")).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("authToken"))).toBe("test-token");
+  expect(await page.evaluate(() => document.cookie)).toContain("sl_signed_in=1");
 });
 
 test("public pages don't poll the backend's health", async ({ page }) => {

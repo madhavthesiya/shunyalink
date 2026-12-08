@@ -74,7 +74,6 @@ const routes = {
   "GET /api/v1/portfolio/octo": { totalGloballySolved: 0, unavailablePlatforms: ["github"] },
   "GET /api/v1/profile/username-check": { available: true },
   "POST /api/v1/url/shorten": { shortId: "Kx9Qa2m", shortUrl: "https://sl.example/Kx9Qa2m", longUrl: "https://example.com", securityState: "ALLOWED", createdAt: hoursAgo(0) },
-  "POST /api/v1/auth/login": { token: "test-token", email: "demo@example.com", name: "Demo User" },
 };
 
 const fine = { result: "ALLOWED", reasons: ["NO_ADVERSE_EVIDENCE", "SAFE_BROWSING_CLEAR", "AI_CLEAR"], checkedAt: "2026-11-20T10:00:09Z" };
@@ -90,14 +89,45 @@ let reviewQueue = [
   { shortId: "Stale77", title: "Changed meanwhile", longUrl: "https://changed.example/", state: "UNKNOWN", securityVersion: 1,
     reports: 0, reasons: [], notes: [] },
 ];
+const renewals = []; // the refresh tokens the site renewed with, for the session tests
+
+// The session's cookies, as the server sets them, but without Secure: the tests run over plain http
+const sessionCookies = (access, refresh) => [`sl_access=${access}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=900`,
+  `sl_refresh=${refresh}; Path=/api/v1/auth; HttpOnly; SameSite=Lax; Max-Age=2592000`, "sl_signed_in=1; Path=/; SameSite=Lax; Max-Age=2592000"];
+const NO_SESSION = ["sl_access=; Path=/api; Max-Age=0", "sl_refresh=; Path=/api/v1/auth; Max-Age=0", "sl_signed_in=; Path=/; Max-Age=0"];
+const cookies = (req) => Object.fromEntries((req.headers.cookie ?? "").split("; ").filter(Boolean)
+  .map((cookie) => [cookie.slice(0, cookie.indexOf("=")), cookie.slice(cookie.indexOf("=") + 1)]));
+
 const port = Number(process.env.MOCK_API_PORT ?? 18081);
 http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "http://127.0.0.1:3101");
   res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Headers", "authorization, content-type");
+  res.setHeader("Access-Control-Allow-Headers", "authorization, content-type, x-requested-by");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE");
   if (req.method === "OPTIONS") return res.writeHead(204).end();
   const { pathname, searchParams } = new URL(req.url, "http://mock");
+  const session = cookies(req);
+  // Like the server (ADR 0054): a change made with the session's cookies must come from our own pages
+  if (req.method !== "GET" && (session.sl_access || session.sl_refresh) && !req.headers["x-requested-by"]) {
+    return res.writeHead(403, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 403, detail: "This request didn't come from ShunyaLink's own pages." }));
+  }
+  // A browser that says it's signed in, but whose access has run out, is told to renew
+  if (session.sl_signed_in === "1" && pathname.startsWith("/api/") && !pathname.startsWith("/api/v1/auth/")
+      && (!session.sl_access || session.sl_access === "expired-token")) {
+    return res.writeHead(401, { "WWW-Authenticate": 'Bearer error="invalid_token"', "Access-Control-Expose-Headers": "WWW-Authenticate" }).end();
+  }
+  if (pathname === "/api/v1/auth/login") {
+    // The token is still in the answer, as the server sends it until PR 7b's last step; the page must not keep it
+    return res.writeHead(200, { "Content-Type": "application/json", "Set-Cookie": sessionCookies("test-token", "first-refresh") })
+      .end(JSON.stringify({ token: "test-token", email: "demo@example.com", name: "Demo User" }));
+  }
+  if (pathname === "/api/v1/auth/refresh") {
+    renewals.push(session.sl_refresh);
+    if (session.sl_refresh === "dead-refresh") return res.writeHead(401, { "Set-Cookie": NO_SESSION }).end();
+    return res.writeHead(204, { "Set-Cookie": sessionCookies("test-token", "next-refresh") }).end();
+  }
+  if (pathname === "/api/v1/auth/logout") return res.writeHead(200, { "Set-Cookie": NO_SESSION }).end();
+  if (pathname === "/renewals") return res.end(JSON.stringify(renewals));
   if (pathname.startsWith("/api/v1/url/qr/")) return res.writeHead(200, { "Content-Type": "image/png" }).end(QR);
   if (pathname === "/received") return res.end(JSON.stringify(received)); // for tests whose page is gone by then
   if (pathname === "/api/v1/url/bulk-delete") req.on("data", (body) => received.push(body.toString()));
@@ -112,13 +142,13 @@ http.createServer((req, res) => {
     return req.on("end", () => res.writeHead(202).end());
   }
   // Like the server: only an operator's own profile says so
-  if (pathname === "/api/v1/profile/me" && req.headers.authorization === "Bearer operator-token") {
+  if (pathname === "/api/v1/profile/me" && session.sl_access === "operator-token") {
     return res.writeHead(200, { "Content-Type": "application/json" })
       .end(JSON.stringify({ ...routes["GET /api/v1/profile/me"], operator: true }));
   }
   if (pathname.startsWith("/api/v1/admin/review")) {
     // Like the server: to anyone but an operator, the review queue doesn't exist
-    if (req.headers.authorization !== "Bearer operator-token") {
+    if (session.sl_access !== "operator-token") {
       return res.writeHead(404, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ status: 404, detail: "Not found" }));
     }
     if (req.method === "GET") return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(reviewQueue));
