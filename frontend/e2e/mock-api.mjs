@@ -117,9 +117,9 @@ http.createServer((req, res) => {
     return res.writeHead(401, { "WWW-Authenticate": 'Bearer error="invalid_token"', "Access-Control-Expose-Headers": "WWW-Authenticate" }).end();
   }
   if (pathname === "/api/v1/auth/login") {
-    // The token is still in the answer, as the server sends it until PR 7b's last step; the page must not keep it
+    // As the server answers: the session in cookies, and only who signed in in the body
     return res.writeHead(200, { "Content-Type": "application/json", "Set-Cookie": sessionCookies("test-token", "first-refresh") })
-      .end(JSON.stringify({ token: "test-token", email: "demo@example.com", name: "Demo User" }));
+      .end(JSON.stringify({ email: "demo@example.com", name: "Demo User" }));
   }
   if (pathname === "/api/v1/auth/refresh") {
     renewals.push(session.sl_refresh);

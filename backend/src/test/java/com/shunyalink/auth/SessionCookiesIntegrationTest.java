@@ -66,6 +66,8 @@ class SessionCookiesIntegrationTest extends BaseIntegrationTest {
         assertThat(set.get("sl_refresh")).contains("Path=/api/v1/auth;").contains("HttpOnly").contains("Secure")
                 .contains("SameSite=Lax").contains("Max-Age=2592000");
         assertThat(set.get("sl_signed_in")).startsWith("sl_signed_in=1;").contains("Path=/;").doesNotContain("HttpOnly");
+        assertThat(response.getContentAsString()).as("the body says who signed in, and holds no credential")
+                .contains("\"email\":\"" + EMAIL + "\"").doesNotContain("token").doesNotContain(value(set, "sl_access"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM auth_refresh_token WHERE token_hash = ?", Integer.class,
                 value(set, "sl_refresh"))).as("the token itself is never stored, only its hash").isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM auth_refresh_token WHERE token_hash = ?", Integer.class,

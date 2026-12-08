@@ -1,6 +1,7 @@
 # ADR 0054: The session lives in HttpOnly cookies, with a rotating refresh token and a CSRF header
 
-- **Status:** Accepted (8 Dec 2026). Steps 1 and 2 of 3 shipped: the backend sets the cookies, and the site uses only them.
+- **Status:** Accepted (8 Dec 2026). All three steps shipped: the backend sets the cookies, the site uses only them, and
+  no answer carries a token any more.
 - **Code:** `backend/.../auth/SessionService.java`, `RefreshTokens.java`, `security/SessionCookies.java`,
   `JwtAuthenticationFilter.java`, `V26__auth_refresh_token.sql`; `frontend/lib/session.ts`, `lib/api.ts`, `proxy.ts`;
   tests `SessionCookiesIntegrationTest`, `SessionCookiesTest`, `frontend/lib/api.test.ts`, `e2e/session.spec.ts`
@@ -64,7 +65,8 @@ browser they are the **same site**, so a cookie on `madhavv.me` with `SameSite=L
    2. *Site* (shipped with point 4): calls with `credentials: "include"` and the header, renews as point 4 says, keeps
       nothing in `localStorage` and wipes the old token; the site's server (`proxy.ts`) sends a visitor without
       `sl_signed_in` from `/dashboard` to the login page before the page is sent.
-   3. *Contract:* the `token` leaves the JSON, once step 2 is live.
+   3. *Contract* (shipped once step 2 was live): the `token` left the JSON. A bearer header is still accepted, for
+      API clients and the tests, but nothing hands one out any more.
 
 ## Consequences
 

@@ -802,11 +802,6 @@ export interface components {
         AuthResponse: {
             email?: string;
             name?: string;
-            /**
-             * @deprecated
-             * @description Bearer token for pages that predate the session cookies. Going away.
-             */
-            token?: string;
         };
         BioVisibilityRequest: {
             showOnBio: boolean;

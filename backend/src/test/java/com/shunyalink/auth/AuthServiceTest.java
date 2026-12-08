@@ -6,7 +6,6 @@ import com.google.api.client.json.webtoken.JsonWebSignature;
 import com.shunyalink.analytics.GlobalStatsRepository;
 import com.shunyalink.exception.BadRequestException;
 import com.shunyalink.exception.NotFoundException;
-import com.shunyalink.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,7 +21,6 @@ class AuthServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
-    private final JwtService jwtService = mock(JwtService.class);
     private final VerificationTokenRepository verificationTokens = mock(VerificationTokenRepository.class);
     private final PasswordResetTokenRepository resetTokens = mock(PasswordResetTokenRepository.class);
     private final EmailService emailService = mock(EmailService.class);
@@ -34,10 +32,9 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository, passwordEncoder, jwtService, googleVerifier,
+        authService = new AuthService(userRepository, passwordEncoder, googleVerifier,
                 verificationTokens, resetTokens, emailService, globalStats, sessions);
         when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        when(jwtService.generateToken(any(), any())).thenReturn("new-jwt");
     }
 
     private void googleSaysToken(String email, boolean emailVerified) throws Exception {
@@ -114,7 +111,7 @@ class AuthServiceTest {
         request.setEmail("MADHAV@gmail.com");
         request.setPassword("pw");
 
-        assertThat(authService.login(request).getToken()).isEqualTo("new-jwt");
+        assertThat(authService.login(request).getUserId()).isEqualTo(9L);
     }
 
     @Test
@@ -283,7 +280,7 @@ class AuthServiceTest {
         assertThat(account.getAuthProvider()).isEqualTo("GOOGLE");
         assertThat(account.isEmailVerified()).isTrue();
         verify(sessions).revokeAll(5L); // the attacker's registration token stops working
-        assertThat(response.getToken()).isEqualTo("new-jwt");
+        assertThat(response.getUserId()).isEqualTo(5L);
     }
 
     @Test
