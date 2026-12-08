@@ -1,5 +1,8 @@
+import { FEEDBACK_URL } from "@/lib/feedback";
+
 const LINKS = [
   { label: "Report a link", href: "/report" },
+  { label: "Send feedback", href: FEEDBACK_URL },
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
   { label: "Source code", href: "https://github.com/madhavthesiya/shunyalink" },

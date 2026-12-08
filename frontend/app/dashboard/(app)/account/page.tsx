@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useLogOut } from "@/hooks/use-log-out";
+import { FEEDBACK_URL } from "@/lib/feedback";
 import { useProfile, useSecurityEmails } from "@/hooks/use-links";
 
 const THEMES = [["light", "Light"], ["dark", "Dark"], ["system", "Same as this device"]] as const;
@@ -54,6 +55,10 @@ export default function AccountPage() {
       ) : <div role="status" aria-label="Loading your account" className="mb-8 h-48 animate-pulse rounded-md bg-muted" />}
       <Section title="Password" note="We email you a link to set a new one.">
         <Link href="/forgot-password" className="self-start py-1 font-semibold underline underline-offset-4">Change your password</Link>
+      </Section>
+      <Section title="Feedback" note="What confused you, what broke, what you'd change.">
+        <a href={FEEDBACK_URL} className="self-start py-1 font-semibold underline underline-offset-4">Send feedback</a>
+        <p className="-mt-3 text-[0.95rem] text-muted-foreground">A short Google Form. Your name and email are only included if you type them.</p>
       </Section>
       <Section title="This device" note="Only here: your other devices keep their own.">
         <fieldset>
