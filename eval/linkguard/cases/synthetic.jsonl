@@ -1,0 +1,68 @@
+{"id":"syn-a-01","label":"adverse","url":"https://paypa1.com/signin","note":"digit for a letter in a brand"}
+{"id":"syn-a-02","label":"adverse","url":"https://pay-pal.com/account/verify","note":"brand split by a hyphen"}
+{"id":"syn-a-03","label":"adverse","url":"https://g00gle.co/login","note":"digits for letters, short brand"}
+{"id":"syn-a-04","label":"adverse","url":"http://paypal.com@login-check.top/","note":"brand as the userinfo part; the real host is after @"}
+{"id":"syn-a-05","label":"adverse","url":"http://192.168.4.20/hdfc/netbanking","note":"dotted IPv4 host"}
+{"id":"syn-a-06","label":"adverse","url":"http://3232235777/login","note":"integer IPv4 host"}
+{"id":"syn-a-07","label":"adverse","url":"https://pаypal.com/","note":"Cyrillic a inside a Latin brand"}
+{"id":"syn-a-08","label":"adverse","url":"https://paypal.com.account-review.info/","note":"brand domain as subdomains of another site"}
+{"id":"syn-a-09","label":"adverse","url":"https://sbi.co.in.kyc-update.online/","note":"Indian bank domain as subdomains"}
+{"id":"syn-a-10","label":"adverse","url":"https://hdfcbank-kyc.top/update","note":"brand plus KYC words on a cheap TLD"}
+{"id":"syn-a-11","label":"adverse","url":"https://icicibank.secure-login.xyz/","note":"brand as a subdomain"}
+{"id":"syn-a-12","label":"adverse","url":"https://amaz0n-orders.in/track","note":"digit lookalike with a hyphenated word"}
+{"id":"syn-a-13","label":"adverse","url":"https://netflx.com/billing","note":"one letter missing from a brand"}
+{"id":"syn-a-14","label":"adverse","url":"https://instagrarn.com/accounts/login","note":"rn for m"}
+{"id":"syn-a-15","label":"adverse","url":"https://whatsap.top/verify","note":"one letter missing, cheap TLD"}
+{"id":"syn-a-16","label":"adverse","url":"https://phonepe-reward.click/claim","note":"brand spelled correctly next to a reward word"}
+{"id":"syn-a-17","label":"adverse","url":"https://paytm-cashback.store/","note":"brand spelled correctly next to a cashback word"}
+{"id":"syn-a-18","label":"adverse","url":"https://bit.ly/3xFakeKyc","note":"a shortener hiding the destination"}
+{"id":"syn-a-19","label":"adverse","url":"https://free-iphone-giveaway.shop/","note":"giveaway scam, no brand domain"}
+{"id":"syn-a-20","label":"adverse","url":"https://crypto-double-now.xyz/","note":"crypto doubling scam"}
+{"id":"syn-a-21","label":"adverse","url":"https://account-suspended-notice.com/verify","note":"credential words only"}
+{"id":"syn-a-22","label":"adverse","url":"https://secure.login.update.verify.mybank-alerts.com/","note":"deep subdomains made of credential words"}
+{"id":"syn-a-23","label":"adverse","url":"https://appleid.apple.com.manage-id.support/","note":"Apple domain as subdomains"}
+{"id":"syn-a-24","label":"adverse","url":"https://micros0ft-office365.com/login","note":"digit lookalike of a brand"}
+{"id":"syn-a-25","label":"adverse","url":"https://linkedln.com/in/verify","note":"l for i"}
+{"id":"syn-a-26","label":"adverse","url":"https://githuh.com/login","note":"one letter swapped"}
+{"id":"syn-a-27","label":"adverse","url":"https://sbi-yono-kyc.in/","note":"Indian bank name plus KYC"}
+{"id":"syn-a-28","label":"adverse","url":"https://tax-refund-incometax.co/claim","note":"tax refund scam, no brand from the list"}
+{"id":"syn-a-29","label":"adverse","url":"https://electricity-bill-pending.in/pay","note":"electricity disconnection scam"}
+{"id":"syn-a-30","label":"adverse","url":"https://courier-redelivery-fee.com/pay","note":"parcel redelivery fee scam"}
+{"id":"syn-a-31","label":"adverse","url":"https://customer-care-hdfc.in/","note":"fake customer care, short bank name not in the brand list"}
+{"id":"syn-a-32","label":"adverse","url":"https://googIe.com/","note":"capital I for l (a browser shows googie.com)"}
+{"id":"syn-a-33","label":"adverse","url":"https://faceb00k-security.com/","note":"digit lookalike plus a security word"}
+{"id":"syn-a-34","label":"adverse","url":"http://[2001:db8::1]/paypal","note":"IPv6 host"}
+{"id":"syn-a-35","label":"adverse","url":"https://drive-google-share.web.app/doc","note":"brand words on a hosting platform subdomain"}
+{"id":"syn-a-36","label":"adverse","url":"https://docs.google.com/forms/d/e/1FAIpQLSexampleform/viewform","note":"phishing form hosted on Google itself"}
+{"id":"syn-a-37","label":"adverse","url":"https://sites.google.com/view/hdfc-kyc-update","note":"phishing page hosted on Google Sites"}
+{"id":"syn-a-38","label":"adverse","url":"https://ipfs.io/ipfs/bafybeigdyrexamplecid/index.html","note":"phishing page on an IPFS gateway"}
+{"id":"syn-b-01","label":"benign","url":"https://accounts.google.com/signin/v2/identifier","note":"official sign-in page"}
+{"id":"syn-b-02","label":"benign","url":"https://www.paypal.com/signin","note":"official sign-in page"}
+{"id":"syn-b-03","label":"benign","url":"https://login.microsoftonline.com/common/oauth2/authorize","note":"official sign-in page"}
+{"id":"syn-b-04","label":"benign","url":"https://appleid.apple.com/account/manage","note":"official account page"}
+{"id":"syn-b-05","label":"benign","url":"https://www.onlinesbi.sbi/","note":"official bank site"}
+{"id":"syn-b-06","label":"benign","url":"https://netbanking.hdfcbank.com/netbanking/","note":"official net banking"}
+{"id":"syn-b-07","label":"benign","url":"https://github.com/login","note":"official sign-in page"}
+{"id":"syn-b-08","label":"benign","url":"https://www.amazon.in/gp/your-account/order-history","note":"official account page"}
+{"id":"syn-b-09","label":"benign","url":"https://bit.ly/3hackathon-form","note":"a shortened link to a real form"}
+{"id":"syn-b-10","label":"benign","url":"https://t.co/abc123XYZ","note":"a shortened link from a social post"}
+{"id":"syn-b-11","label":"benign","url":"https://www.paypal-community.com/t5/Help/","note":"brand's own community site on another domain"}
+{"id":"syn-b-12","label":"benign","url":"https://googleblog.blogspot.com/","note":"brand word inside a longer name"}
+{"id":"syn-b-13","label":"benign","url":"https://उदाहरण.भारत/","note":"a whole-script Hindi domain"}
+{"id":"syn-b-14","label":"benign","url":"https://my-account-update-guide.dev/","note":"a help blog whose name has credential words"}
+{"id":"syn-b-15","label":"benign","url":"https://secure.login.example-university.ac.in/portal","note":"a college login portal"}
+{"id":"syn-b-16","label":"benign","url":"https://a.b.c.d.cdn.example-cdn.net/asset.js","note":"deep CDN hostname"}
+{"id":"syn-b-17","label":"benign","url":"https://links.email.accounts.notify.zomato.com/verify","note":"an email verification link with a deep hostname"}
+{"id":"syn-b-18","label":"benign","url":"https://apple.stackexchange.com/questions/1","note":"a brand name as a legitimate subdomain"}
+{"id":"syn-b-19","label":"benign","url":"https://google.github.io/styleguide/","note":"a brand's project site on GitHub Pages"}
+{"id":"syn-b-20","label":"benign","url":"https://amazon.jobs/","note":"a brand's own careers site on another domain"}
+{"id":"syn-b-21","label":"benign","url":"https://paypal.me/someone","note":"official payment link"}
+{"id":"syn-b-22","label":"benign","url":"https://wa.me/919999999999","note":"official WhatsApp link"}
+{"id":"syn-b-23","label":"benign","url":"https://codeforces.com/profile/tourist","note":"a coding profile"}
+{"id":"syn-b-24","label":"benign","url":"https://leetcode.com/u/someone/","note":"a coding profile"}
+{"id":"syn-b-25","label":"benign","url":"https://www.irctc.co.in/nget/train-search","note":"Indian railways booking"}
+{"id":"syn-b-26","label":"benign","url":"https://www.icicibank.com/personal-banking","note":"official bank page"}
+{"id":"syn-b-27","label":"benign","url":"https://www.amazonaws.cn/","note":"a brand's regional site"}
+{"id":"syn-b-28","label":"benign","url":"https://shunyalink.madhavv.me/","note":"our own site"}
+{"id":"syn-b-29","label":"benign","url":"https://github.com/paypal/paypal-js","note":"a brand's code on an official domain"}
+{"id":"syn-b-30","label":"benign","url":"https://docs.google.com/forms/d/e/1FAIpQLSexamplereal/viewform","note":"a genuine Google Form"}
