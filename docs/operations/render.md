@@ -18,6 +18,7 @@ manager, not a file: the hosting platform must never be the only copy.
 | Setting | Where |
 |---|---|
 | `SPRING_DATASOURCE_URL`, `DB_USERNAME`, `DB_PASSWORD` | Supabase → Project Settings → Database (reset the password there if it's unknown) |
+| `DB_POOL_SIZE` | optional, default 4: connections per instance. A deploy briefly runs two instances, so keep two pools under Supabase's client limit (15 on the free plan). See [ADR 0062](../adr/0062-a-pool-sized-for-one-instance.md) |
 | `SPRING_DATA_REDIS_URL` | Upstash console (a new free database is fine: Redis holds only the cache and recent click details) |
 | `CLOUDINARY_URL` | Cloudinary → API Keys |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `SAFE_BROWSING_API_KEY` | Google AI Studio, console.groq.com, Google Cloud → Credentials |
