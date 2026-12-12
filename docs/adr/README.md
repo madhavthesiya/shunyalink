@@ -66,6 +66,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0059](0059-usage-numbers-are-totals-read-on-demand.md) | Usage numbers are totals read on demand, without the owner, for the operator only | Accepted |
 | [0060](0060-ask-the-ai-only-about-ambiguous-links.md) | The AI is asked only about links with a URL-shape signal | Accepted; `ai.mode` superseded by 0061 |
 | [0061](0061-ai-off-and-a-flag-only-holds-for-review.md) | The AI is off, and when it comes back its flag only holds a link for review | Accepted |
+| [0062](0062-a-pool-sized-for-one-instance.md) | A database pool sized for one instance (4), and logs that say what they saw | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.
