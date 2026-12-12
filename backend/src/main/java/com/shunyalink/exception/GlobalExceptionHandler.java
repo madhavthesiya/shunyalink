@@ -18,11 +18,14 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import com.shunyalink.logging.LogSafe;
 import com.shunyalink.logging.RequestIdFilter;
+import org.springframework.core.NestedExceptionUtils;
 import org.slf4j.MDC;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import java.sql.SQLTransientConnectionException;
 import java.time.Instant;
 
 @ControllerAdvice
@@ -79,11 +82,27 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({DataAccessResourceFailureException.class, CannotCreateTransactionException.class,
             QueryTimeoutException.class, TransientDataAccessResourceException.class})
     public ResponseEntity<ProblemDetail> handleDatabaseDown(RuntimeException ex) {
-        log.warn("Database unavailable: {}", ex.getClass().getSimpleName());
+        // A busy pool and a database that stopped answering look the same here: every connection in use, none back
+        // within the connection timeout (ADR 0062). So log what was seen, the pool's own words included, not a guess.
+        log.warn("No database answer in time: {} ({})", ex.getClass().getSimpleName(), rootMessage(ex));
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header("Retry-After", "30")
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem(DATABASE_DOWN, HttpStatus.SERVICE_UNAVAILABLE));
+    }
+
+    /**
+     * What to log about a database failure. The pool's own timeout message is logged whole: it says how many
+     * connections were busy and how many requests waited ("total=4, active=4, idle=0, waiting=3"). Anything else
+     * logs only the innermost exception's class: a driver's message can quote the values in a query (ADR 0019).
+     */
+    static String rootMessage(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof SQLTransientConnectionException && t.getMessage() != null && t.getMessage().startsWith("HikariPool")) {
+                return LogSafe.value(t.getMessage());
+            }
+        }
+        return NestedExceptionUtils.getMostSpecificCause(ex).getClass().getSimpleName();
     }
 
     private ResponseEntity<ProblemDetail> buildResponse(String message, HttpStatus status) {

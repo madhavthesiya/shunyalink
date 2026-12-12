@@ -43,6 +43,22 @@ class GlobalExceptionHandlerTest {
                             "idx_long_url_non_custom"));
         }
 
+        /** The 12 Dec production failure: the pool had no free connection within its timeout. */
+        @GetMapping("/pool-busy")
+        String poolBusy() {
+            throw new org.springframework.transaction.CannotCreateTransactionException("Could not open JPA EntityManager",
+                    new org.hibernate.exception.JDBCConnectionException("Unable to acquire JDBC Connection",
+                            new java.sql.SQLTransientConnectionException("HikariPool-1 - Connection is not available, "
+                                    + "request timed out after 2000ms (total=4, active=4, idle=0, waiting=3)")));
+        }
+
+        /** A driver message that quotes a value from the query. */
+        @GetMapping("/db-timeout")
+        String dbTimeout() {
+            throw new org.springframework.dao.QueryTimeoutException("query timed out",
+                    new java.sql.SQLException("ERROR: canceling statement for long_url=https://bank.example/reset?token=s3cr3t"));
+        }
+
         @PostMapping("/json")
         String json(@RequestBody java.util.Map<String, String> body) {
             return "ok";
@@ -77,6 +93,33 @@ class GlobalExceptionHandlerTest {
         org.assertj.core.api.Assertions.assertThat(logs.getAll())
                 .contains("idx_long_url_non_custom")
                 .doesNotContain("s3cr3t-reset-token")
+                .doesNotContain("bank.example");
+    }
+
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void aBusyPool_answers503_andLogsThePoolsOwnCounts(org.springframework.boot.test.system.CapturedOutput logs)
+            throws Exception {
+        mockMvc.perform(get("/pool-busy"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.message").value(GlobalExceptionHandler.DATABASE_DOWN));
+
+        // Busy or not answering can't be told apart from the exception (ADR 0062), so the log shows what was seen
+        org.assertj.core.api.Assertions.assertThat(logs.getAll())
+                .contains("total=4, active=4, idle=0, waiting=3")
+                .doesNotContain("Database unavailable");
+    }
+
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void aDatabaseFailure_logsTheExceptionClass_neverTheDriversMessage(org.springframework.boot.test.system.CapturedOutput logs)
+            throws Exception {
+        mockMvc.perform(get("/db-timeout")).andExpect(status().isServiceUnavailable());
+
+        org.assertj.core.api.Assertions.assertThat(logs.getAll())
+                .contains("QueryTimeoutException (SQLException)")
+                .doesNotContain("s3cr3t")
                 .doesNotContain("bank.example");
     }
 

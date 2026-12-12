@@ -35,8 +35,9 @@ import static org.awaitility.Awaitility.await;
 /**
  * The scan queue (ADR 0031, plan PR 3) against real PostgreSQL 17, the version production runs.
  *
- * <p>Every connection here uses a 2-connection pool, as production does, and a session time zone of UTC+14: a
- * comparison that silently depends on the session's zone gives a wrong answer here instead of passing by luck.
+ * <p>Every connection here uses a 2-connection pool, on purpose tighter than production's 4 (ADR 0062), and a
+ * session time zone of UTC+14: a comparison that silently depends on the session's zone gives a wrong answer here
+ * instead of passing by luck.
  * Lease expiry and backoff are moved forward with SQL ("time travel") rather than waited for.
  */
 class ScanQueueIntegrationTest {
