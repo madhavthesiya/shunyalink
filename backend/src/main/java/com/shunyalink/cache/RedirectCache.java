@@ -70,7 +70,7 @@ public class RedirectCache {
 
     /**
      * True for the one request that should re-read a link whose entry is no longer fresh. The others keep using the entry
-     * meanwhile: a popular link must not send all its clicks to a 2-connection pool at once, every minute.
+     * meanwhile: a popular link must not send all its clicks to a small connection pool at once, every minute.
      */
     public boolean claimRefresh(String shortId) {
         return guard.call(() -> !Boolean.FALSE.equals(redis.opsForValue().setIfAbsent(REFRESHING + shortId, "1", REFRESH_TTL)), () -> true);
@@ -117,8 +117,13 @@ public class RedirectCache {
         }
     }
 
-    /** For a newly created link: at worst it answers 404 until a stale marker expires (60 s). */
+    /** Best-effort, for a change that is already saved: if it fails, a stale copy or marker lasts at most a minute (ADR 0038). */
     public void forgetQuietly(String shortId) {
         guard.run(() -> forget(shortId));
+    }
+
+    /** {@link #forgetQuietly} for many links at once. */
+    public void forgetAllQuietly(java.util.Collection<String> shortIds) {
+        guard.run(() -> forgetAll(shortIds));
     }
 }

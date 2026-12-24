@@ -40,3 +40,20 @@
 - An `ALLOWED` verdict past its 24 hours still opens, for the same reason: nothing renews it until PR 9.
 - The 60 seconds is a choice, not a measurement. PR 12's load test checks its cost.
 - **Rollback:** no schema change. `576cfcc` ignores the new cache fields, and this build reloads entries without them.
+
+## Update (24 Dec 2026): a saved change drops the copy after its commit
+
+Two gaps meant "at once in the normal case" wasn't true for everything:
+- **An operator's decision never dropped the cached copy.** A blocked link could keep opening for up to a minute.
+- **Edits and deletes dropped it only before their commit.** A visitor in between read the old row and cached it again, so a
+  link just given a password could open without it for up to a minute.
+
+Now the copy is dropped after the commit in each case. Edits and deletes keep the strict drop before it too: if Redis is
+down, nothing is saved, and the owner sees an error instead of a "deleted" link that still opens. That costs one more Redis
+command per edit or delete, and none per visit.
+
+**Still open, and bounded by the 60 seconds:** a visitor who read the old row before the commit and stores it after the last
+drop. Closing that needs versioned writes, rejected above for the same reasons.
+
+Tests, red before the change: `LinkReviewIntegrationTest.aDecisionOnACachedLink…` and three in
+`RedirectCacheIntegrationTest` (`…WhileSomeoneVisits…`).

@@ -1,5 +1,6 @@
 package com.shunyalink.safety;
 
+import com.shunyalink.cache.RedirectCache;
 import com.shunyalink.exception.NotFoundException;
 import com.shunyalink.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,9 +24,11 @@ import java.util.List;
 public class LinkReviewController {
 
     private final LinkReview review;
+    private final RedirectCache redirectCache;
 
-    public LinkReviewController(LinkReview review) {
+    public LinkReviewController(LinkReview review, RedirectCache redirectCache) {
         this.review = review;
+        this.redirectCache = redirectCache;
     }
 
     @Operation(summary = "See what needs a decision")
@@ -40,7 +43,10 @@ public class LinkReviewController {
     public ReviewOutcome decide(@PathVariable String shortId, @Valid @RequestBody ReviewDecisionRequest request,
                                 @CurrentUser Long userId) {
         operator(userId);
-        return review.decide(shortId, userId, request);
+        ReviewOutcome outcome = review.decide(shortId, userId, request);
+        // Here, not in decide(): its transaction has committed by now, so a visitor can't cache the old answer again
+        redirectCache.forgetQuietly(shortId);
+        return outcome;
     }
 
     private void operator(long userId) {
