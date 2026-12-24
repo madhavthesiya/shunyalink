@@ -157,10 +157,10 @@ Emails go out through Resend with `RESEND_API_KEY`, or over Gmail SMTP with an a
 <br>
 
 ```bash
-cd backend && ./mvnw verify      # 737 tests; the integration tests start PostgreSQL 16 and Redis in Docker
+cd backend && ./mvnw verify      # 700+ tests; the integration tests start PostgreSQL 16 and Redis in Docker
 cd frontend && npm ci
-npm run typecheck && npm run lint && npm test       # 78 unit tests
-npx playwright install chromium && npm run test:e2e # 126 browser tests, against a mock API
+npm run typecheck && npm run lint && npm test       # 80+ unit tests
+npx playwright install chromium && npm run test:e2e # 120+ browser tests, against a mock API
 ```
 
 CI runs these on every pull request that changes their part (backend or frontend), plus `actionlint`, a dependency
@@ -247,8 +247,8 @@ but switched off. No custom domains or teams.
 
 | When | What changed |
 |---|---|
-| Mar 2026 | First version in a month: shortener and accounts on Azure. Caching each redirect as a Redis hash took local p95 from 90 to 35 ms |
-| Apr–Jul | Bio pages, the coding-profile page, AI link titles |
+| Mar 2026 | First version in a month: shortener and accounts on Azure |
+| Apr–Jul | Bio pages, the coding-profile page, AI link titles. Caching each redirect as a Redis hash took local p95 from 90 to 35 ms (May) |
 | Nov 2026 | Hardening: circuit breakers, the SSRF guard, timeouts everywhere, a self-checking deploy. A startup cache warm-up took production down for 22 minutes; it now runs after the app is up |
 | Dec 2026 | LinkGuard, which turned a shortener into a platform that keeps watching its links; the move from Azure to Render, losing two keys on the way ([what that cost](docs/adr/0051-lost-keys-start-fresh.md)); a new design and an accessibility pass |
 
@@ -256,7 +256,7 @@ but switched off. No custom domains or teams.
 
 | Page | Read it for |
 |---|---|
-| [Decisions](docs/adr/README.md) | 61 records: what was chosen, what else was considered, and why |
+| [Decisions](docs/adr/README.md) | 60+ records: what was chosen, what else was considered, and why |
 | [Threat model](docs/linkguard/threat-model.md) | What LinkGuard defends against, and what it doesn't |
 | [Evaluation](docs/linkguard/evaluation.md) | How well the checks catch real phishing, measured on labelled links |
 | [Release checks](docs/linkguard/release-checks.md) | Each release gate with the test that proves it, or the gap |
