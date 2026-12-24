@@ -68,6 +68,7 @@ Each one states the context, the options considered, what was chosen and what it
 | [0061](0061-ai-off-and-a-flag-only-holds-for-review.md) | The AI is off, and when it comes back its flag only holds a link for review | Accepted |
 | [0062](0062-a-pool-sized-for-one-instance.md) | A database pool sized for one instance (4), and logs that say what they saw | Accepted |
 | [0063](0063-click-chart-for-a-few-busy-days.md) | A click chart that reads right when the clicks came on only a few days | Accepted |
+| [0064](0064-jjwt-jwe-decompression-not-reachable.md) | jjwt's unbounded JWE decompression (CVE-2026-142242) can't be reached here; a test keeps it that way | Accepted |
 
 Format: *Context → Options → Decision → Consequences*. A superseded decision stays in place with
 its status changed, so the history of *why* is never lost.
