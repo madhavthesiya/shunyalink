@@ -39,7 +39,7 @@ public class LinkSafetyReview implements ScanPublicationListener {
     }
 
     /**
-     * Blocks a link found unsafe after creation ({@code source}: today the daily Safe Browsing re-check). Sets the
+     * Blocks a link found unsafe after creation ({@code source}: today the Safe Browsing re-check). Sets the
      * security state to BLOCKED and its mirror status FLAGGED in one statement ({@link UrlRepository#block}).
      * Returns false if it was already blocked, or deleted meanwhile.
      */

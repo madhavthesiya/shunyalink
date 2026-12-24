@@ -279,9 +279,9 @@ public class ScanJobRepository {
     }
 
     /**
-     * A verdict a person's allow can overrule: REVIEW, or a block that rests on the AI's flag alone. While LinkGuard only
-     * observes, an AI flag blocks (ADR 0035, rule 5), but the model is still a doubt, not evidence: without this, a person's
-     * allow lasted only until the next check that asked the model.
+     * A verdict a person's allow can overrule: REVIEW, or a block that rests on the AI's flag alone. Policy v1 no longer
+     * blocks on that flag (ADR 0061), so the second case only guards against its return: the model is a doubt, not evidence.
+     * Without this, a person's allow lasted only until the next check.
      */
     static boolean onlyADoubt(ScanVerdict verdict) {
         return verdict.decision() == SecurityState.REVIEW

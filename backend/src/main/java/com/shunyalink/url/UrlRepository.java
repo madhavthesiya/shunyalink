@@ -30,7 +30,7 @@ public interface UrlRepository extends JpaRepository<UrlEntity, Long>, UrlReposi
      * alone is brought up to BLOCKED. Returns 1 if this call blocked it.
      *
      * <p>The same statement records the reason as a finished check, so a block never exists without its explanation. Only the
-     * daily Safe Browsing re-check blocks this way; a scan job records its own result.
+     * Safe Browsing re-check blocks this way; a scan job records its own result.
      */
     @Modifying
     @Transactional
