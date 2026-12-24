@@ -21,14 +21,14 @@ import java.util.Set;
 
 /**
  * Google Safe Browsing Lookup API (v4): is this URL on Google's lists of malware, phishing ("social engineering") or
- * unwanted software? Unlike the AI check, the answer is deterministic and the lists are maintained by Google. Free for
+ * unwanted software? Unlike an AI check, the answer is deterministic and the lists are maintained by Google. Free for
  * non-commercial use; Google's Web Risk API is the commercial equivalent.
  *
- * <p>Privacy: the Lookup API sends the full URL to Google, as the AI check already does with its providers. The Update
+ * <p>Privacy: the Lookup API sends the full URL to Google. The Update
  * API would send only hash prefixes, but needs a local copy of the lists kept in sync (ADR 0024).
  *
- * <p>Off without an API key ({@code SAFE_BROWSING_API_KEY}): every check is then {@link Verdict#DISABLED}, and the AI
- * check screens links alone, as before. An outage is {@link Verdict#UNAVAILABLE} and is counted, never silent.
+ * <p>Off without an API key ({@code SAFE_BROWSING_API_KEY}): every check is then {@link Verdict#DISABLED}, and only
+ * the URL-shape rules screen links. An outage is {@link Verdict#UNAVAILABLE} and is counted, never silent.
  */
 @Component
 public class SafeBrowsingClient {
@@ -49,7 +49,7 @@ public class SafeBrowsingClient {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.metrics = metrics;
         if (!isEnabled()) {
-            log.warn("Safe Browsing is off: SAFE_BROWSING_API_KEY is not set, so only the AI check screens new links");
+            log.warn("Safe Browsing is off: SAFE_BROWSING_API_KEY is not set, so only the URL-shape rules screen links");
         }
     }
 
@@ -75,7 +75,7 @@ public class SafeBrowsingClient {
                     .body(request(url))
                     .retrieve().body(JsonNode.class));
             if (reply == null || !reply.isObject()) {
-                log.warn("Safe Browsing replied without a JSON object; the AI check decides alone");
+                log.warn("Safe Browsing replied without a JSON object; counted as unavailable");
                 return Verdict.UNAVAILABLE;
             }
             JsonNode matches = reply.path("matches");
@@ -86,7 +86,7 @@ public class SafeBrowsingClient {
             }
             return Verdict.CLEAR; // Google answers {} when the URL is on no list
         } catch (RuntimeException e) {
-            log.warn("Safe Browsing unavailable ({}); the AI check decides alone", describe(e));
+            log.warn("Safe Browsing unavailable ({}); no verdict from it", describe(e));
             return Verdict.UNAVAILABLE;
         }
     }

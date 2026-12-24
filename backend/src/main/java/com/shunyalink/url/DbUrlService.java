@@ -113,7 +113,7 @@ public class DbUrlService implements UrlService {
 
     /**
      * The synchronous checks run first, before the transaction (Safe Browsing and URL shape, policy v1, plan PR 5), so
-     * a slow provider never holds one of the pool's two connections; only the database work below is transactional.
+     * a slow provider never holds one of the pool's few connections; only the database work below is transactional.
      * (An annotation could not express this: the check would sit inside the transaction.) A listed URL is refused; any
      * other link starts with policy v1's provisional verdict. The full scan, with the AI, is queued in the same
      * transaction as the link and runs on the scan queue's worker (plan PR 4).
@@ -165,6 +165,15 @@ public class DbUrlService implements UrlService {
         } else {
             task.run();
         }
+    }
+
+    /**
+     * Drops cached copies of changed links once the change is committed. The strict drop inside the transaction isn't enough
+     * by itself: a visitor who comes between it and the commit reads the old row and caches it again, and that copy would be
+     * trusted for a minute (a link just given a password would still open without it). Quiet: the change is already saved.
+     */
+    private void forgetAgainAfterCommit(List<String> shortIds) {
+        afterCommit(() -> redirectCache.forgetAllQuietly(shortIds));
     }
 
     /** A preview is optional, so a full queue never fails link creation. */
@@ -303,8 +312,9 @@ public class DbUrlService implements UrlService {
         }
 
         urlRepository.save(entity);
-        // Password or title may have changed
+        // Password or title may have changed. Strict: if Redis fails, nothing is saved
         redirectCache.forget(shortId);
+        forgetAgainAfterCommit(List.of(shortId));
     }
 
     @Override
@@ -532,12 +542,14 @@ public class DbUrlService implements UrlService {
                 .orElseThrow(() -> new NotFoundException("URL not found or not owned by you"));
         redirectCache.forget(shortId);
         urlRepository.delete(entity);
+        forgetAgainAfterCommit(List.of(shortId));
     }
 
     /**
      * One query to find which of these links the user owns, one Redis command to drop their cache entries, one DELETE.
      * It used to be a lookup and a delete per link: 200 links meant 400 round trips to the database in Sydney.
-     * As in {@link #deleteUrl}, the cache is cleared first and strictly: if Redis fails, nothing is deleted.
+     * As in {@link #deleteUrl}, the cache is cleared first and strictly: if Redis fails, nothing is deleted. Then once more
+     * after the commit.
      */
     @Override
     @Transactional
@@ -548,6 +560,7 @@ public class DbUrlService implements UrlService {
         }
         redirectCache.forgetAll(owned);
         urlRepository.deleteAllOwnedBy(owned, userId);
+        forgetAgainAfterCommit(owned);
     }
 
     @Override

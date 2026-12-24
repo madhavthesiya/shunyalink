@@ -32,9 +32,9 @@ import com.shunyalink.security.ClientIpResolver;
 @Tag(name = "Redirect & Previews", description = "Endpoints for handling short URL redirects and social media rich previews (OG tags)")
 public class RedirectController {
 
-    private static final String DEFAULT_TITLE = "ShunyaLink | Smart URL Shortener & Digital Identity";
+    private static final String DEFAULT_TITLE = "ShunyaLink: link management and security";
     private static final String DEFAULT_DESCRIPTION =
-            "AI-secured short link by ShunyaLink — smart URL shortener with analytics and Bio-Link profiles.";
+            "Keep your links in one place, see how they are used, and stop the ones that turn dangerous.";
     private static final String PROTECTED_TITLE = "Password-protected link | ShunyaLink";
     private static final String PROTECTED_DESCRIPTION =
             "This link is password-protected. Open it to enter the password.";
