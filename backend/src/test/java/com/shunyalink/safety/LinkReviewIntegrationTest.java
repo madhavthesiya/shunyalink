@@ -20,11 +20,13 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -122,6 +124,18 @@ class LinkReviewIntegrationTest extends BaseIntegrationTest {
         assertThat(jdbc.queryForMap("SELECT security_state, status, owner_notice_due IS NOT NULL AS told FROM urls WHERE short_id = 'it-rev-reported'"))
                 .containsEntry("security_state", "BLOCKED").containsEntry("status", "FLAGGED").containsEntry("told", true);
         as(operator, get(QUEUE)).andExpect(jsonPath("$[*].shortId", not(hasItem("it-rev-reported")))); // decided: blocked stays out
+    }
+
+    /** A cached link is trusted for a minute (ADR 0038), so a decision has to drop the copy, or visitors see the old answer. */
+    @Test
+    void aDecisionOnACachedLink_reachesVisitorsAtOnce() throws Exception {
+        http.perform(get("/it-rev-reported")).andExpect(header().string("Location", "https://reported.example/page")); // cached now
+
+        as(operator, decide("it-rev-reported", "BLOCK", "Fake recharge offer", version("it-rev-reported"))).andExpect(status().isOk());
+        http.perform(get("/it-rev-reported")).andExpect(header().string("Location", endsWith("/blocked/it-rev-reported"))); // cached again
+
+        as(operator, decide("it-rev-reported", "ALLOW", "The owner fixed the page", version("it-rev-reported"))).andExpect(status().isOk());
+        http.perform(get("/it-rev-reported")).andExpect(header().string("Location", "https://reported.example/page"));
     }
 
     @Test

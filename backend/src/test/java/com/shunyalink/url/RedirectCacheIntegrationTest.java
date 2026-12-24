@@ -10,9 +10,11 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,9 +43,13 @@ class RedirectCacheIntegrationTest extends BaseIntegrationTest {
     @Autowired
     private UrlService urls;
 
+    @Autowired
+    private TransactionOperations transactions;
+
     @AfterEach
     void removeTestLinks() {
         jdbc.update("DELETE FROM urls WHERE short_id LIKE 'it-c-%'");
+        jdbc.update("DELETE FROM users WHERE email = 'owner@cache.example'");
     }
 
     @Test
@@ -104,6 +110,60 @@ class RedirectCacheIntegrationTest extends BaseIntegrationTest {
         redis.opsForHash().put("url:entity:it-c-lost", "readAt", String.valueOf(System.currentTimeMillis() - 61_000)); // a minute later
 
         http.perform(get("/it-c-lost")).andExpect(header().string("Location", endsWith("/blocked/it-c-lost")));
+    }
+
+    /**
+     * The owner's change drops the cached copy, but until it commits, a visitor still reads the old row and caches it again.
+     * That copy used to be trusted for a minute after the owner was told the change was saved.
+     */
+    @Test
+    void aPasswordAddedWhileSomeoneVisits_isAskedForAsSoonAsItIsSaved() throws Exception {
+        long owner = ownerOf("it-c-secret");
+
+        changeWhileSomeoneVisits("it-c-secret", () -> urls.updateUrlMetadata("it-c-secret", owner, null, "open-sesame"));
+
+        http.perform(get("/it-c-secret")).andExpect(header().string("Location", endsWith("/p/it-c-secret")));
+    }
+
+    @Test
+    void aLinkDeletedWhileSomeoneVisits_isGoneAsSoonAsItIsDeleted() throws Exception {
+        long owner = ownerOf("it-c-del");
+
+        changeWhileSomeoneVisits("it-c-del", () -> urls.deleteUrl("it-c-del", owner));
+
+        http.perform(get("/it-c-del")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void linksDeletedTogetherWhileSomeoneVisits_areGoneAsSoonAsTheyAreDeleted() throws Exception {
+        long owner = ownerOf("it-c-bulk");
+
+        changeWhileSomeoneVisits("it-c-bulk", () -> urls.deleteUrls(List.of("it-c-bulk"), owner));
+
+        http.perform(get("/it-c-bulk")).andExpect(status().isNotFound());
+    }
+
+    /** A new account with this one link. */
+    private long ownerOf(String shortId) {
+        long owner = jdbc.queryForObject("INSERT INTO users (email, name) VALUES ('owner@cache.example', 'C') RETURNING id", Long.class);
+        urls.shortenUrl("https://example.com/" + shortId, shortId, null, owner, null, null, false, null);
+        return owner;
+    }
+
+    /** Makes the change, then has a visitor open the link just before it commits: on another thread, so outside the transaction. */
+    private void changeWhileSomeoneVisits(String shortId, Runnable change) {
+        transactions.executeWithoutResult(status -> {
+            change.run();
+            CompletableFuture.runAsync(() -> {
+                try {
+                    http.perform(get("/" + shortId)).andExpect(header().string("Location", "https://example.com/" + shortId));
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }).orTimeout(20, TimeUnit.SECONDS).join();
+        });
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM urls WHERE short_id = ? AND password IS NULL", Integer.class, shortId))
+                .as("the change is saved").isZero();
     }
 
     @Test
