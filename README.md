@@ -27,6 +27,16 @@
 </p>
 
 <p align="center">
+  <a href="https://www.youtube.com/watch?v=3wk2gObJ3wY"><img alt="A link that was fine turns dangerous: the dashboard changes from 'No issues' to 'Blocked', and the same short link, on the same poster, now opens an orange page that says 'This link is blocked'. Opens the 75-second demo video on YouTube." src="docs/demo/preview.gif" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=3wk2gObJ3wY"><b>Watch the demo (75 seconds)</b></a> &nbsp;·&nbsp;
+  <a href="https://www.youtube.com/watch?v=SsctaxOxN0E">The longer version (2 minutes)</a><br>
+  <sub>Made from screens of a local copy with sample data; the longer one also shows one test on the live site. Google's warning is simulated, and the month in between is skipped.</sub>
+</p>
+
+<p align="center">
   <img alt="The dashboard: five links with when each was made, its clicks and its safety; one is marked Blocked, and a banner says four links are fine and one is blocked. Beside the list, the open link shows 'No issues, checked 4 minutes ago', its short address with a Copy button, and a chart of its clicks." src="docs/screenshots/dashboard.jpg" width="100%">
 </p>
 
